@@ -46,3 +46,6 @@
 
 **结论：本索引不是 GA 证书。** 在 §4 全部完成并在最终 SHA 上重跑门禁前，
 `release_status` 必须保持 `RELEASE_CANDIDATE_BLOCKED`。
+
+> CI 备注：本证据 PR 的 PR body 在首次工作流触发后补交了 Traceability 必填字段；
+> 为让 `pull_request` 事件重新读取 PR body，追加本说明触发新一次 workflow run。
