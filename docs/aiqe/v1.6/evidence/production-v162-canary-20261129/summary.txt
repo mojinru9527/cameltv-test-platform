@@ -1,0 +1,13 @@
+captured_at=2026-11-29T23:02:43+08:00
+target_commit=c6b150f141b8a48f744c9ef1ee17410f455289a5
+image_digest=sha256:98568e381f8b1ba6e9e4057f53976740ee286920762fb00c97b56fde64421dd6
+shadow_container=cameltv-tp-production-backend-v162 ip=172.18.0.8
+direct_health={"status":"ok","version":"2.1.0"}
+direct_dogfood projects=20/20 runs=20/20
+5pct old=95 new=5 dogfood_projects=20/20 dogfood_runs=20/20
+50pct old=50 new=50 dogfood_projects=20/20 dogfood_runs=20/20
+rollback_health=200 rollback_openapi=200 header_after_restore=0
+final_at=2026-11-29T23:04:49+08:00
+final_health=200 final_openapi=200 final_home=200
+final_dogfood_projects=20/20 final_dogfood_runs=20/20
+upstream=upstream backend_pool {     server backend-v162:8000; }  
