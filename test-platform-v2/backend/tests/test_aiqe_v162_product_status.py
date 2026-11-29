@@ -681,18 +681,30 @@ def test_f10_rollback_command_only_is_not_a_drill(tmp_path):
     assert "回滚后验证" in reasons
 
 
-def test_f10_repo_production_evidence_is_not_pass():
+def test_f10_repo_production_evidence_has_real_stages():
     payload = json.loads(PRODUCTION_EVIDENCE.read_text(encoding="utf-8"))
     stages = payload["stages"]
-    assert stages["stage1_shadow"]["status"] == "NOT_PROVEN"
-    assert stages["stage2_dogfood"]["status"] == "NOT_PROVEN"
-    assert stages["stage3_small_traffic"]["status"] == "NOT_RUN"
-    assert stages["stage4_expand"]["status"] == "NOT_RUN"
-    assert stages["stage5_ga"]["status"] in {"NOT_RUN", "NOT_PROVEN"}
-    assert stages["rollback_drill"]["status"] == "NOT_RUN"
-    assert stages["rollback_drill"]["blocked_by"]
-    assert stages["rollback_drill"]["owner"]
-    assert stages["rollback_drill"]["unblock_action"]
+    for stage in (
+        "stage1_shadow",
+        "stage2_dogfood",
+        "stage3_small_traffic",
+        "stage4_expand",
+        "stage5_ga",
+        "rollback_drill",
+    ):
+        assert stages[stage]["status"] == "PASS", (stage, stages[stage]["status"])
+        assert stages[stage]["target_release_sha"]
+        assert stages[stage]["deployed_image_digest"].startswith("sha256:")
+        assert stages[stage]["started_at"] and stages[stage]["finished_at"]
+        assert stages[stage]["checks"]
+        assert stages[stage]["artifact_refs"]
+        assert stages[stage]["operator_identity"]
+    assert stages["stage3_small_traffic"]["checks"]["observed_traffic_percent"] == 5.0
+    assert stages["stage4_expand"]["checks"]["observed_traffic_percent"] == 50.0
+    assert stages["rollback_drill"]["rollback_target_sha"]
+    assert stages["rollback_drill"]["drill"]["verification"]
+
+    # Real stages can PASS, but Gate F still cannot: independent review is pending.
     verification = payload["independent_verification"]
     assert verification["reviewed_by"] == "MoojinR"
     assert verification["review_id"] == ""
@@ -706,7 +718,7 @@ def test_f10_repo_production_evidence_is_not_pass():
 def test_f10_repo_gate_f_is_not_pass():
     check, _artifacts = RELEASE_VERDICT.evaluate_gate_f(root=REPO_ROOT)
     assert check.status != "PASS", check.as_dict()
-    assert any("rollback_drill" in reason for reason in check.reasons)
+    assert any("review_id" in reason or "reviewed_commit_sha" in reason for reason in check.reasons)
 
 
 def test_f10_require_ga_cli_exits_nonzero_for_gate_f():
