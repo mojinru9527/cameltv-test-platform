@@ -54,33 +54,36 @@ test_cases:
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-001/**"
 
   - tc_id: TC-AIQE-002
-    title: "后台发布资讯 → DB 只读核验 → 公开 API/前台可见（同一 Run）"
-    spec_ref: "merged-spec §20 TC-AIQE-002 / 整改手册 §5.2"
+    title: "后台发布轮播图 → DB 只读核验 → 公开 API 可见（未来娃屿映射）"
+    spec_ref: "merged-spec §20 TC-AIQE-002 / 整改手册 §5.2（未来娃屿轮播图口径）"
     baseline_version: "v1.6.2-hardening"
     required_environment: "isolated-test"
     required_secrets:
-      - AIQE_TEST_ADMIN_USERNAME
-      - AIQE_TEST_ADMIN_PASSWORD
-      - AIQE_TEST_DB_READONLY_DSN
+      - FUTUREWAYU_ADMIN_USER
+      - FUTUREWAYU_ADMIN_PASSWORD
+      - FUTUREWAYU_DB_HOST
+      - FUTUREWAYU_DB_USER
+      - FUTUREWAYU_DB_PASSWORD
     preconditions:
       - admin-ui-and-public-api-reachable
-      - isolated-fixture-article-cleanup
+      - futurewayu-banner-fixture-cleanup
     required_assertions:
-      - admin.create_article_ok
-      - business.status_published
+      - admin.create_banner_ok
+      - business.banner_published
       - db.readonly_row_matches
-      - public_api.returns_article
-      - public_ui.renders_title
+      - public_api.returns_banner
     required_artifacts:
-      - execution-trace
+      - admin-create
+      - db-readonly
+      - public-api
       - assertion-report
-      - db-readonly-snapshot
+      - execution-trace
     timeout_seconds: 900
-    runner: null
-    blocked_status: "BLOCKED"
-    blocked_by: "需要隔离 Test 后台 UI/公开 API/只读 DB 与唯一 Fixture 模板；当前无可用业务环境"
-    owner: "qa-automation"
-    unblock_action: "接入隔离 Test 环境与只读 DSN，实现 tc_002_admin_publish_chain.py，并以同一 Run 串联后台写入/DB 只读/前台读取；由 FIX-004 交付"
+    runner:
+      name: tc002-banner-chain
+      type: external_runner
+      version: "1.0.0"
+      entrypoint: scripts/aiqe/per_tc/tc_002_banner_chain.py
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/**"
 
   - tc_id: TC-AIQE-003

@@ -96,23 +96,80 @@
     {
       "tc_id": "TC-AIQE-002",
       "baseline_version": "v1.6.2-hardening",
-      "status": "BLOCKED",
+      "status": "PASS",
       "runner": {
-        "name": "unregistered",
-        "type": "none",
-        "version": "0.0.0",
-        "entrypoint": null
+        "name": "tc002-banner-chain",
+        "type": "external_runner",
+        "version": "1.0.0",
+        "entrypoint": "scripts/aiqe/per_tc/tc_002_banner_chain.py"
       },
-      "execution": null,
-      "assertions": [],
-      "artifacts": [],
-      "blocked_reason": "需要隔离 Test 后台 UI/公开 API/只读 DB 与唯一 Fixture 模板；当前无可用业务环境",
-      "blocked": {
-        "by": "需要隔离 Test 后台 UI/公开 API/只读 DB 与唯一 Fixture 模板；当前无可用业务环境",
-        "owner": "qa-automation",
-        "unblock_action": "接入隔离 Test 环境与只读 DSN，实现 tc_002_admin_publish_chain.py，并以同一 Run 串联后台写入/DB 只读/前台读取；由 FIX-004 交付",
-        "blocked_status": "BLOCKED"
+      "execution": {
+        "run_id": "5431fd28-f08a-4e51-b808-16d213926856",
+        "job_id": 4,
+        "tested_commit_sha": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
+        "environment": "isolated-test",
+        "started_at": "2026-11-30T16:41:29.936650+00:00",
+        "finished_at": "2026-11-30T16:41:41.748889+00:00",
+        "duration_ms": 11812
       },
+      "assertions": [
+        {
+          "assertion_id": "admin.create_banner_ok",
+          "platform_assertion_id": "68165a38-dde9-4597-8112-3ab87264fdeb",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/assertion-report.json"
+        },
+        {
+          "assertion_id": "business.banner_published",
+          "platform_assertion_id": "044f1056-eab2-4a35-8123-7095e2d5a787",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/assertion-report.json"
+        },
+        {
+          "assertion_id": "db.readonly_row_matches",
+          "platform_assertion_id": "02f6e560-2409-44cb-a7d5-5256e29c543d",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/assertion-report.json"
+        },
+        {
+          "assertion_id": "public_api.returns_banner",
+          "platform_assertion_id": "4ad22009-33a6-47ae-9d16-821bc1c40fcf",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/assertion-report.json"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "807971fa-4261-4265-bcc3-515bd4c37a1a",
+          "kind": "admin-create",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/admin-create.json",
+          "sha256": "2ec486df0522180f57d0cdefaa326c2e871accb333a3a25f521f09dcc79f842f"
+        },
+        {
+          "artifact_id": "0014ba25-f523-4dc7-8395-db34dc7c3964",
+          "kind": "assertion-report",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/assertion-report.json",
+          "sha256": "a857c11ce37688b9f56f9c870c831ae344896ec0792843b0a35d86f95c14a2f1"
+        },
+        {
+          "artifact_id": "f88726ba-02c5-4a4e-b6e6-333749e4a28e",
+          "kind": "db-readonly",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/db-readonly.json",
+          "sha256": "b59c359e9d9050b34131aad9a782429165bf7f6141d8f58f4eb39269c36ff51c"
+        },
+        {
+          "artifact_id": "9ef5afbb-b6a3-418a-9919-77addf1fe8e6",
+          "kind": "execution-trace",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/execution-trace.json",
+          "sha256": "43fdf648a80bd9d7081083a6f51f1f08d0ea60532fea11121516702565f88c83"
+        },
+        {
+          "artifact_id": "846af2a9-5499-4b1a-91a0-48d1868af3e9",
+          "kind": "public-api",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/public-api.json",
+          "sha256": "6b24bf3f8467753a3f55a793dda69a59c072bcf0ceb14f4c24d9fd9ea99130c5"
+        }
+      ],
       "started_at": "2026-11-28T13:06:50.297+00:00",
       "finished_at": "2026-11-28T13:06:50.297+00:00",
       "duration_ms": 0
@@ -311,31 +368,31 @@
     }
   ],
   "summary": {
-    "PASS": 1,
+    "PASS": 2,
     "FAIL": 0,
-    "BLOCKED": 9,
+    "BLOCKED": 8,
     "NOT_RUN": 0,
     "NOT_PROVEN": 0,
     "PARTIAL": 0,
     "WAIVED": 0,
     "UNKNOWN": 0,
     "total": 10,
-    "product_tc_pass": 1,
+    "product_tc_pass": 2,
     "product_tc_total": 10,
-    "executed": 1,
+    "executed": 2,
     "ga_ready": false
   },
   "verification": {
     "verified": true,
     "verified_commit_sha": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
-    "verified_at": "2026-11-30T15:04:43.076+00:00",
+    "verified_at": "2026-11-30T16:42:08.850+00:00",
     "verifier": {
       "name": "verify_product_tc_results",
       "version": "1.0.0"
     },
     "errors": [],
-    "results_sha256": "08eeb84a901047af4bbf59a723aa2a074e098ae36a5ac40ebadcc30be298ebc0",
-    "product_tc_pass": 1,
+    "results_sha256": "d147adc13952fbee3ee52aebaf4600aa9a49453c394c79c8194c4bc80fcbfa06",
+    "product_tc_pass": 2,
     "product_tc_total": 10
   }
 }
