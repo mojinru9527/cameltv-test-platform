@@ -704,24 +704,26 @@ def test_f10_repo_production_evidence_has_real_stages():
     assert stages["rollback_drill"]["rollback_target_sha"]
     assert stages["rollback_drill"]["drill"]["verification"]
 
-    # Real stages can PASS, but Gate F still cannot: independent review is pending.
+    # Real stages PASS and MoojinR review is bound to the exact PR #645 head.
     verification = payload["independent_verification"]
     assert verification["reviewed_by"] == "MoojinR"
-    assert verification["review_id"] == ""
-    assert verification["reviewed_commit_sha"] == ""
-    assert verification["status"] == "PENDING"
+    assert verification["review_id"]
+    assert verification["reviewed_commit_sha"]
+    assert verification["status"] == "REVIEWED"
+    assert verification["pr_number"] == 645
 
     check = PRODUCTION.validate_production_evidence(payload, root=REPO_ROOT)
-    assert check.status in {"FAIL", "NOT_PROVEN", "BLOCKED", "NOT_RUN"}, check.as_dict()
+    assert check.status == "PASS", check.as_dict()
 
 
-def test_f10_repo_gate_f_is_not_pass():
-    check, _artifacts = RELEASE_VERDICT.evaluate_gate_f(root=REPO_ROOT)
-    assert check.status != "PASS", check.as_dict()
-    assert any("review_id" in reason or "reviewed_commit_sha" in reason for reason in check.reasons)
+def test_f10_repo_gate_f_passes_with_bound_signoff():
+    check, _artifacts = RELEASE_VERDICT.evaluate_gate_f(root=REPO_ROOT, expected_commit="c6b150f141b8a48f744c9ef1ee17410f455289a5")
+    assert check.status == "PASS", check.as_dict()
 
 
-def test_f10_require_ga_cli_exits_nonzero_for_gate_f():
+def test_f10_require_ga_cli_still_exits_nonzero_without_product_gate():
     result = _run_script(RELEASE_VERDICT_SCRIPT, ["--require-ga"])
     assert result.returncode != 0, result.stdout + result.stderr
-    assert "Gate F" in (result.stdout or "")
+    assert "Gate E" in (result.stdout or "")
+
+

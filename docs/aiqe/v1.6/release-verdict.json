@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-30T15:04:47.269216+00:00",
+  "generated_at": "2026-11-30T16:10:00.088303+00:00",
   "release": "aiqe-v1.6",
-  "commit_sha": "7cb350bb4bc5ee303e7592afd78ea8abf4b117b1",
+  "commit_sha": "e09e06fc361537a0c4ee8ac9d7cc9d518126c6a7",
   "baseline_release_commit": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
   "migration_head": "20261122_v16_catalog_post_merge",
   "summary": {
@@ -141,14 +141,13 @@
     "F": {
       "gate": "F",
       "title": "生产运行",
-      "status": "NOT_PROVEN",
-      "evidence": "NOT_PROVEN",
-      "acceptance": "PENDING",
-      "reasons": [
-        "独立验收缺少 review_id，不能证明签署的是当前 SHA",
-        "独立验收缺少 reviewed_commit_sha，不能证明签署的是当前 SHA"
+      "status": "PASS",
+      "evidence": "PASS",
+      "acceptance": "REVIEWED",
+      "reasons": [],
+      "notes": [
+        "生产阶段逐项通过：SHA/digest/原始观测/artifact/操作者/回滚演练齐全"
       ],
-      "notes": [],
       "artifacts": [
         "docs/aiqe/v1.6/governance/production-evidence.json"
       ]
@@ -235,8 +234,6 @@
     "Gate E: 矩阵产品 PASS 0 与本次执行 PASS 1 不一致，禁止混用历史结论",
     "Gate E: 产品 TC 本次真实 PASS 仅 1/10，Gate E 不得 PASS",
     "Gate E: 独立验收未完成: TC-AIQE-001, TC-AIQE-002, TC-AIQE-003, TC-AIQE-004, TC-AIQE-005, TC-AIQE-006, TC-AIQE-007, TC-AIQE-008, TC-AIQE-009, TC-AIQE-010",
-    "Gate F: 独立验收缺少 review_id，不能证明签署的是当前 SHA",
-    "Gate F: 独立验收缺少 reviewed_commit_sha，不能证明签署的是当前 SHA",
     "Gate G: 独立验收未完成: V16-025-R1",
     "Gate G: acceptance 记录无效: TC-AIQE-001: 缺少 review_submitted_at（真实 GitHub review 提交时间）; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 reviewer_login; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 reviewer_user_id; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 pr_number; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 review_id"
   ],
