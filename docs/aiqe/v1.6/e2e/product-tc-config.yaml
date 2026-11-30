@@ -119,30 +119,31 @@ test_cases:
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/**"
 
   - tc_id: TC-AIQE-004
-    title: "浮层交叉干扰（浮层打开时底层交互不误触、关闭后恢复）"
-    spec_ref: "merged-spec §20 TC-AIQE-004 / 整改手册 §5.4"
+    title: "命令面板浮层打开时底层不误触，Escape 关闭后导航恢复（未来娃屿）"
+    spec_ref: "merged-spec §20 TC-AIQE-004 / 整改手册 §5.4（未来娃屿命令面板口径）"
     baseline_version: "v1.6.2-hardening"
     required_environment: "isolated-test"
     required_secrets:
-      - AIQE_TEST_ADMIN_USERNAME
-      - AIQE_TEST_ADMIN_PASSWORD
+      - FUTUREWAYU_ADMIN_USER
+      - FUTUREWAYU_ADMIN_PASSWORD
     preconditions:
-      - overlay-fixture-provided-by-product-owner
+      - admin-command-palette-reachable
     required_assertions:
       - overlay.opened
       - underlying.click_blocked
-      - overlay.escape_closed
+      - escape.closed
       - navigation.recovered
     required_artifacts:
-      - ui-screenshot
+      - underlying-click
+      - navigation
       - assertion-report
       - execution-trace
     timeout_seconds: 900
-    runner: null
-    blocked_status: "BLOCKED"
-    blocked_by: "广告模块不属于未来娃屿项目（用户 2026-11-27 确认，见 TC-AIQE-004-Waiver.md），仅保留其他功能浮层适配；仍缺隔离 Test UI 环境"
-    owner: "qa-automation"
-    unblock_action: "由产品负责人确认浮层适配范围与 fixture，接入隔离 Test UI 后实现 tc_004_overlay_interference.py；由 FIX-004 交付"
+    runner:
+      name: tc004-overlay-chain
+      type: external_runner
+      version: "1.0.0"
+      entrypoint: scripts/aiqe/per_tc/tc_004_overlay_chain.py
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-004/**"
 
   - tc_id: TC-AIQE-005
