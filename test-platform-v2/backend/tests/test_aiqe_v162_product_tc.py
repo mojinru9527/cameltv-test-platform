@@ -234,10 +234,14 @@ def test_config_is_schema_2_0_with_required_case_contract():
             "timeout_seconds",
         ):
             assert case.get(field), f"{case['tc_id']} 缺少 {field}"
-        assert case["runner"] is None
-        for field in ("blocked_by", "owner", "unblock_action"):
-            assert str(case.get(field) or "").strip(), f"{case['tc_id']} 缺少 {field}"
-        assert case["blocked_status"] == "BLOCKED"
+        if case["tc_id"] == "TC-AIQE-001":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_001_contract_chain.py"
+            assert case["runner"]["type"] == "external_runner"
+        else:
+            assert case["runner"] is None
+            for field in ("blocked_by", "owner", "unblock_action"):
+                assert str(case.get(field) or "").strip(), f"{case['tc_id']} 缺少 {field}"
+            assert case["blocked_status"] == "BLOCKED"
         assert case["baseline_version"] == config["baseline_version"]
 
 
@@ -269,7 +273,8 @@ def test_plan_lists_ten_cases_without_executing(tmp_path):
     payload = json.loads(result.stdout)
     assert [case["tc_id"] for case in payload["cases"]] == list(TC_IDS)
     assert payload["summary"]["total"] == 10
-    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"])
+    assert payload["cases"][0]["planned_status"] == "RUNNABLE"
+    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][1:])
     assert not output.exists()
 
 
@@ -427,21 +432,26 @@ def test_runner_types_match_release_verdict_validator():
 
 
 # --------------------------------------------------------------------------- #
-# 仓库内提交的结果文件必须是机器生成的 BLOCKED
+# 仓库内提交的结果文件必须是机器生成的；TC-001 已真实 PASS，其余保留 BLOCKED
 # --------------------------------------------------------------------------- #
-def test_committed_product_results_are_machine_blocked():
+def test_committed_product_results_are_machine_generated():
     payload = json.loads(RESULTS.read_text(encoding="utf-8"))
     assert payload["artifact_kind"] == ARTIFACT_KIND
     assert payload["baseline_version"] == BASELINE
     assert payload["environment"] == ENVIRONMENT
     assert len(payload["commit_sha"]) == 40
-    assert payload["summary"]["product_tc_pass"] == 0
+    assert payload["summary"]["product_tc_pass"] == 1
     assert payload["summary"]["ga_ready"] is False
     assert [item["tc_id"] for item in payload["tests"]] == list(TC_IDS)
-    assert all(item["status"] == "BLOCKED" for item in payload["tests"])
-    assert not any(item["status"] == "PASS" for item in payload["tests"])
+    tc001 = payload["tests"][0]
+    assert tc001["status"] == "PASS"
+    assert tc001["execution"]["run_id"]
+    assert tc001["execution"]["job_id"]
+    assert len(tc001["assertions"]) == 4
+    assert len(tc001["artifacts"]) >= 3
+    assert all(item["status"] == "BLOCKED" for item in payload["tests"][1:])
     assert payload["verification"]["verified"] is True
-    assert payload["verification"]["product_tc_pass"] == 0
+    assert payload["verification"]["product_tc_pass"] == 1
     assert payload["verification"]["product_tc_total"] == 10
 
 
@@ -465,7 +475,8 @@ def test_committed_product_results_pass_verification_but_not_require_pass():
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads(result.stdout)
     assert report["verified"] is True
-    assert report["status_counts"]["BLOCKED"] == 10
+    assert report["status_counts"]["BLOCKED"] == 9
+    assert report["status_counts"]["PASS"] == 1
     require_pass = _run(
         VERIFY_SCRIPT,
         [

@@ -1,0 +1,25 @@
+{
+  "id": "1d8209d0-17cb-4b71-ba86-fe9d575c0378",
+  "project_id": 2,
+  "requirement_id": "futurewayu-srs-v1-v5",
+  "revision": 10,
+  "title": "未来娃屿需求契约 V5.0（变更影响生效）",
+  "status": "DRAFT",
+  "revision_checksum": "sha256:4ee8da5aab26b82d7598954f4833a45b149058f8ec8921cc119438bfc894b51c",
+  "source_refs": [
+    "doc:docs/aiqe/v1.6/product/futurewayu/source-index.yaml"
+  ],
+  "ambiguities": [],
+  "approved_by": null,
+  "frozen_at": null,
+  "acceptance_criteria": [
+    {
+      "ac_id": "AC-WWY-V5-CHANGED",
+      "priority": "P0",
+      "oracle_type": "REQ",
+      "oracle_ref": "WWY-SRS-V5.0",
+      "platforms": [],
+      "approval_status": "PENDING"
+    }
+  ]
+}

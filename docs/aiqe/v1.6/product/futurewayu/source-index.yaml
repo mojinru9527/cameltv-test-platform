@@ -1,0 +1,60 @@
+schema_version: "1.0"
+product: "未来娃屿"
+generated_at: "2026-11-29T23:20:52+08:00"
+purpose: "TC-AIQE-001 需求变更影响清单与用例 re-review 范围"
+source_root: "C:/Users/26029/Desktop/未来娃娃"
+documents:
+  - version: "V1.0"
+    path: "未来娃屿软件需求规格说明V1.0.pdf"
+    sha256: "1c06f8407e1e2143d6a9e134385bad3dd5fd05fea42ce075ee2a5e56bf4cf8a8"
+    requirement_count: 102
+  - version: "V2.0"
+    path: "未来娃屿软件需求规格说明V2.0(3).pdf"
+    sha256: "be27c966a3d86ee11ab280cb4ab8ea5e57db24c3b530ab6f0ad2ffab7bcf3d11"
+    requirement_count: 106
+  - version: "V3.0"
+    path: null
+    note: "无独立 PDF；其变更包含在 V2.0→V4.0 差异中"
+  - version: "V4.0"
+    path: "未来娃屿软件需求规格说明V4.0.pdf"
+    sha256: "ba01d768089e6ec6d80eea474349c6f19e14005ad128e7612c08d4d8d0e98a28"
+    requirement_count: 154
+  - version: "V5.0"
+    path: "未来娃屿软件需求规格说明V5.0.pdf"
+    sha256: "1f8401cbc29c3c23defacdf51728fe15cfb027c497ffe7536004a483b8c822e2"
+    requirement_count: 162
+case_source:
+  path: "C:/Users/26029/Desktop/最终用例.xlsx"
+  sha256: "a5afc9468031376d9345fd93671c4aab3d0f01c383381687680fa9ba7e2feb4f"
+  sheet: "Sheet1"
+  case_count: 583
+  status_counts:
+    "通过": 401
+    "NaN": 104
+    "阻塞": 58
+    "失败": 20
+transitions:
+  - from: "V1.0"
+    to: "V2.0"
+    added: 4
+    removed: 0
+    renamed: 0
+    candidate_cases: 16
+  - from: "V2.0"
+    to: "V4.0"
+    added: 49
+    removed: 1
+    renamed: 10
+    candidate_cases: 207
+  - from: "V4.0"
+    to: "V5.0"
+    added: 9
+    removed: 1
+    renamed: 1
+    candidate_cases: 40
+artifacts:
+  - "change-impact-v1-v5.md"
+  - "change-impact-v1-v5.json"
+  - "case-rereview-candidates.csv"
+mapping_note: "候选用例为自动匹配建议，QA 需复核后再将 re_review_required 作为最终签署依据。"
+
