@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-28T13:07:25.719481+00:00",
+  "generated_at": "2026-11-29T15:14:21.046089+00:00",
   "release": "aiqe-v1.6",
-  "commit_sha": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
+  "commit_sha": "b5d8a2ca55e3656e7f1bedf3df8308ebfdfc6b28",
   "baseline_release_commit": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
   "migration_head": "20261122_v16_catalog_post_merge",
   "summary": {
@@ -144,11 +144,6 @@
       "evidence": "NOT_PROVEN",
       "acceptance": "PENDING",
       "reasons": [
-        "stage1_shadow: 状态 NOT_PROVEN 不是可接受的生产阶段状态",
-        "stage2_dogfood: 状态 NOT_PROVEN 不是可接受的生产阶段状态",
-        "stage3_small_traffic: NOT_RUN，Gate F 不得 PASS",
-        "stage4_expand: NOT_RUN，Gate F 不得 PASS",
-        "rollback_drill: NOT_RUN，Gate F 不得 PASS",
         "独立验收缺少 review_id，不能证明签署的是当前 SHA",
         "独立验收缺少 reviewed_commit_sha，不能证明签署的是当前 SHA"
       ],
@@ -239,11 +234,6 @@
     "Gate E: TC-PLATFORM-010: NOT_RUN 不能计入平台链路 PASS",
     "Gate E: 产品 TC 本次真实 PASS 仅 0/10，Gate E 不得 PASS",
     "Gate E: 独立验收未完成: TC-AIQE-001, TC-AIQE-002, TC-AIQE-003, TC-AIQE-004, TC-AIQE-005, TC-AIQE-006, TC-AIQE-007, TC-AIQE-008, TC-AIQE-009, TC-AIQE-010",
-    "Gate F: stage1_shadow: 状态 NOT_PROVEN 不是可接受的生产阶段状态",
-    "Gate F: stage2_dogfood: 状态 NOT_PROVEN 不是可接受的生产阶段状态",
-    "Gate F: stage3_small_traffic: NOT_RUN，Gate F 不得 PASS",
-    "Gate F: stage4_expand: NOT_RUN，Gate F 不得 PASS",
-    "Gate F: rollback_drill: NOT_RUN，Gate F 不得 PASS",
     "Gate F: 独立验收缺少 review_id，不能证明签署的是当前 SHA",
     "Gate F: 独立验收缺少 reviewed_commit_sha，不能证明签署的是当前 SHA",
     "Gate G: 独立验收未完成: V16-025-R1",
