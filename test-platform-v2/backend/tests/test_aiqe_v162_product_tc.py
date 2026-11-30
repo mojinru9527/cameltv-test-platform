@@ -427,21 +427,26 @@ def test_runner_types_match_release_verdict_validator():
 
 
 # --------------------------------------------------------------------------- #
-# 仓库内提交的结果文件必须是机器生成的 BLOCKED
+# 仓库内提交的结果文件必须是机器生成的；TC-001 已真实 PASS，其余保留 BLOCKED
 # --------------------------------------------------------------------------- #
-def test_committed_product_results_are_machine_blocked():
+def test_committed_product_results_are_machine_generated():
     payload = json.loads(RESULTS.read_text(encoding="utf-8"))
     assert payload["artifact_kind"] == ARTIFACT_KIND
     assert payload["baseline_version"] == BASELINE
     assert payload["environment"] == ENVIRONMENT
     assert len(payload["commit_sha"]) == 40
-    assert payload["summary"]["product_tc_pass"] == 0
+    assert payload["summary"]["product_tc_pass"] == 1
     assert payload["summary"]["ga_ready"] is False
     assert [item["tc_id"] for item in payload["tests"]] == list(TC_IDS)
-    assert all(item["status"] == "BLOCKED" for item in payload["tests"])
-    assert not any(item["status"] == "PASS" for item in payload["tests"])
+    tc001 = payload["tests"][0]
+    assert tc001["status"] == "PASS"
+    assert tc001["execution"]["run_id"]
+    assert tc001["execution"]["job_id"]
+    assert len(tc001["assertions"]) == 4
+    assert len(tc001["artifacts"]) >= 3
+    assert all(item["status"] == "BLOCKED" for item in payload["tests"][1:])
     assert payload["verification"]["verified"] is True
-    assert payload["verification"]["product_tc_pass"] == 0
+    assert payload["verification"]["product_tc_pass"] == 1
     assert payload["verification"]["product_tc_total"] == 10
 
 
@@ -465,7 +470,8 @@ def test_committed_product_results_pass_verification_but_not_require_pass():
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads(result.stdout)
     assert report["verified"] is True
-    assert report["status_counts"]["BLOCKED"] == 10
+    assert report["status_counts"]["BLOCKED"] == 9
+    assert report["status_counts"]["PASS"] == 1
     require_pass = _run(
         VERIFY_SCRIPT,
         [
