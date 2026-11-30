@@ -286,11 +286,13 @@
   },
   "independent_verification": {
     "reviewed_by": "MoojinR",
-    "reviewed_at": "",
-    "review_id": "",
-    "reviewed_commit_sha": "",
-    "status": "PENDING",
+    "reviewed_at": "2026-11-30T14:54:50Z",
+    "review_id": "PRR_kwDOTJWgD88AAAABbHKmDQ",
+    "reviewed_commit_sha": "e39babe0841513c6fe01bf18e4b29049cfe0b183",
+    "status": "REVIEWED",
     "artifact": "docs/aiqe/v1.6/evidence/production-v162-canary-20261129/summary.txt",
-    "note": "真实生产证据已齐，但仍缺 MoojinR 对当前 SHA 的独立验收 review_id/reviewed_commit_sha；不得编造。"
+    "pr_number": 645,
+    "merge_commit_sha": "7cb350bb4bc5ee303e7592afd78ea8abf4b117b1",
+    "note": "MoojinR 于 2026-11-30T14:54:50Z 对 PR #645 head e39babe 给出 APPROVED；该 head 包含本生产证据与 FIX-010 守卫测试，squash 合并为 7cb350b。review_id 来自 GitHub API。"
   }
 }
