@@ -1,0 +1,2810 @@
+{
+ "schema_version": "1.0",
+ "source": {
+  "requirements": "未来娃屿软件需求规格说明V1.0/V2.0/V4.0/V5.0.pdf",
+  "cases": "C:/Users/26029/Desktop/最终用例.xlsx"
+ },
+ "transitions": [
+  {
+   "from": "V1.0",
+   "to": "V2.0",
+   "added": 4,
+   "removed": 0,
+   "renamed": 0,
+   "items": [
+    {
+     "change": "added",
+     "id": "ADM-29",
+     "name": "层级调整",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 209,
+       "end": "通用要求",
+       "title": "订单时间按北京时间显示",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 301,
+       "end": "微信小程序",
+       "title": "扫平板订单码确认订单并支付成功",
+       "status": "NaN",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 404,
+       "end": "通用要求",
+       "title": "订单时间按北京时间显示",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 496,
+       "end": "微信小程序",
+       "title": "扫平板订单码确认订单并支付成功",
+       "status": "NaN",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-68",
+     "name": "扫描平板会员码",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 299,
+       "end": "微信小程序",
+       "title": "扫平板会员码自动登录并确认",
+       "status": "通过",
+       "score": 19,
+       "re_review_required": true
+      },
+      {
+       "row": 494,
+       "end": "微信小程序",
+       "title": "扫平板会员码自动登录并确认",
+       "status": "通过",
+       "score": 19,
+       "re_review_required": true
+      },
+      {
+       "row": 300,
+       "end": "微信小程序",
+       "title": "未授权手机号扫码后弹窗授权",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 495,
+       "end": "微信小程序",
+       "title": "未授权手机号扫码后弹窗授权",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-69",
+     "name": "积分抵现",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 287,
+       "end": "微信小程序",
+       "title": "打开积分开关抵扣并提交前复核",
+       "status": "NaN",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 482,
+       "end": "微信小程序",
+       "title": "打开积分开关抵扣并提交前复核",
+       "status": "NaN",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 328,
+       "end": "门店平板",
+       "title": "绑会员后点积分行开关抵现",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 376,
+       "end": "跨端联动",
+       "title": "改勾选数量后1分钟内复用积分余额",
+       "status": "NaN",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-90",
+     "name": "导购员",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 288,
+       "end": "微信小程序",
+       "title": "确认订单页选导购员并下单记业绩",
+       "status": "NaN",
+       "score": 23,
+       "re_review_required": true
+      },
+      {
+       "row": 483,
+       "end": "微信小程序",
+       "title": "确认订单页选导购员并下单记业绩",
+       "status": "NaN",
+       "score": 23,
+       "re_review_required": true
+      },
+      {
+       "row": 289,
+       "end": "微信小程序",
+       "title": "导购员调离门店后提交被拦",
+       "status": "阻塞",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 484,
+       "end": "微信小程序",
+       "title": "导购员调离门店后提交被拦",
+       "status": "NaN",
+       "score": 12,
+       "re_review_required": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "from": "V2.0",
+   "to": "V4.0",
+   "added": 49,
+   "removed": 1,
+   "renamed": 10,
+   "items": [
+    {
+     "change": "added",
+     "id": "ADM-03",
+     "name": "首页",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 50,
+       "end": "管理后台",
+       "title": "登录跳转与换账号回首页规则",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 66,
+       "end": "管理后台",
+       "title": "导购业绩页面与净额口径",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 52,
+       "end": "管理后台",
+       "title": "无权限菜单/页面/按钮的可见性",
+       "status": "通过",
+       "score": 5,
+       "re_review_required": true
+      },
+      {
+       "row": 5,
+       "end": "管理后台",
+       "title": "审核通过、组件页直接处理与管理员直上架",
+       "status": "阻塞",
+       "score": 4,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-04",
+     "name": "命令面板",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 82,
+       "end": "门店平板",
+       "title": "付款面板活动优惠行与支付方式布局",
+       "status": "阻塞",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 90,
+       "end": "门店平板",
+       "title": "开屏测试打印三按钮与调试面板",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 238,
+       "end": "微信小程序",
+       "title": "点N色角标卡片先穿色再开面板",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 239,
+       "end": "微信小程序",
+       "title": "颜色面板每行3个并标价无货置灰",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-05",
+     "name": "修改密码",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 118,
+       "end": "管理后台",
+       "title": "修改密码的空格校验",
+       "status": "通过",
+       "score": 13,
+       "re_review_required": true
+      },
+      {
+       "row": 297,
+       "end": "微信小程序",
+       "title": "平板扫码下单后本人小程序可付款",
+       "status": "NaN",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 301,
+       "end": "微信小程序",
+       "title": "扫平板订单码确认订单并支付成功",
+       "status": "NaN",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 311,
+       "end": "微信小程序",
+       "title": "扫门店分享码保存娃娃并看日记",
+       "status": "NaN",
+       "score": 4,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-06",
+     "name": "角色与菜单可见性",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 20,
+       "re_review_required": true
+      },
+      {
+       "row": 124,
+       "end": "管理后台",
+       "title": "AI 精修/模型流程的角色可见性与名称校验",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 58,
+       "end": "管理后台",
+       "title": "工作台入口按角色显示去审核/看效果",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 59,
+       "end": "管理后台",
+       "title": "默认穿着复选框的角色差异",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-07",
+     "name": "开发视图",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 119,
+       "end": "管理后台",
+       "title": "上新角色可使用开发视图",
+       "status": "通过",
+       "score": 16,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-08",
+     "name": "AI处理提醒",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 124,
+       "end": "管理后台",
+       "title": "AI 精修/模型流程的角色可见性与名称校验",
+       "status": "通过",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      },
+      {
+       "row": 266,
+       "end": "微信小程序",
+       "title": "生成失败点这里重试后恢复",
+       "status": "通过",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-18",
+     "name": "上新审核开关",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 5,
+       "end": "管理后台",
+       "title": "审核通过、组件页直接处理与管理员直上架",
+       "status": "阻塞",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 51,
+       "end": "管理后台",
+       "title": "审核角色首页“待审核”待办",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 4,
+       "end": "管理后台",
+       "title": "审核在工作台看效果并填写审核意见",
+       "status": "阻塞",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 223,
+       "end": "微信小程序",
+       "title": "选自提后确认门店开始搭配",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-45",
+     "name": "自提点微信收款",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 387,
+       "end": "跨端联动",
+       "title": "自提点未配微信收款不提供付款",
+       "status": "NaN",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 582,
+       "end": "跨端联动",
+       "title": "自提点未配微信收款不提供付款",
+       "status": "NaN",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 386,
+       "end": "跨端联动",
+       "title": "平板与自提订单收款进自提点商户",
+       "status": "NaN",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 581,
+       "end": "跨端联动",
+       "title": "平板与自提订单收款进自提点商户",
+       "status": "NaN",
+       "score": 9,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-46",
+     "name": "自提点支付宝收款",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 335,
+       "end": "门店平板",
+       "title": "选支付宝扫码付款并打印小票",
+       "status": "阻塞",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 530,
+       "end": "门店平板",
+       "title": "选支付宝扫码付款并打印小票",
+       "status": "阻塞",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 336,
+       "end": "门店平板",
+       "title": "支付宝出码失败提示稍后再试",
+       "status": "阻塞",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 531,
+       "end": "门店平板",
+       "title": "支付宝出码失败提示稍后再试",
+       "status": "阻塞",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-47",
+     "name": "快递收款自提点",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 386,
+       "end": "跨端联动",
+       "title": "平板与自提订单收款进自提点商户",
+       "status": "NaN",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 581,
+       "end": "跨端联动",
+       "title": "平板与自提订单收款进自提点商户",
+       "status": "NaN",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 64,
+       "end": "管理后台",
+       "title": "门店店员只能看本自提点设备",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 387,
+       "end": "跨端联动",
+       "title": "自提点未配微信收款不提供付款",
+       "status": "NaN",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-48",
+     "name": "开店检查",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 352,
+       "end": "门店自提叫号",
+       "title": "门店店员打开叫号屏只看到本店",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 547,
+       "end": "门店自提叫号",
+       "title": "门店店员打开叫号屏只看到本店",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 386,
+       "end": "跨端联动",
+       "title": "平板与自提订单收款进自提点商户",
+       "status": "NaN",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 581,
+       "end": "跨端联动",
+       "title": "平板与自提订单收款进自提点商户",
+       "status": "NaN",
+       "score": 3,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-49",
+     "name": "订单详情",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 359,
+       "end": "身份卡",
+       "title": "订单详情查看身份卡大图",
+       "status": "通过",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 554,
+       "end": "身份卡",
+       "title": "订单详情查看身份卡大图",
+       "status": "NaN",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 42,
+       "end": "微信小程序",
+       "title": "订单详情“退款/售后”区块",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 165,
+       "end": "店员备货",
+       "title": "显示备货中订单卡片",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-50",
+     "name": "款列表",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 49,
+       "end": "安全性",
+       "title": "上新角色权限边界",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 56,
+       "end": "管理后台",
+       "title": "批量上传头发逐组选择所属脸片",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-51",
+     "name": "新增编辑与自动归款",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-52",
+     "name": "款详情",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 108,
+       "end": "微信小程序",
+       "title": "退款详情页三步进度与退款信息",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 57,
+       "end": "管理后台",
+       "title": "挂植发的脸片显示“随植发卖”",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 4,
+       "end": "管理后台",
+       "title": "审核在工作台看效果并填写审核意见",
+       "status": "阻塞",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 5,
+       "end": "管理后台",
+       "title": "审核通过、组件页直接处理与管理员直上架",
+       "status": "阻塞",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-53",
+     "name": "整款操作",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 55,
+       "end": "管理后台",
+       "title": "审核角色看不到处理记录的危险操作",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-54",
+     "name": "合并款与移动组件",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-55",
+     "name": "按款看",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 246,
+       "end": "微信小程序",
+       "title": "更换娃娃后没有同款换成默认款",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 441,
+       "end": "微信小程序",
+       "title": "更换娃娃后没有同款换成默认款",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 51,
+       "end": "管理后台",
+       "title": "审核角色首页“待审核”待办",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 5,
+       "end": "管理后台",
+       "title": "审核通过、组件页直接处理与管理员直上架",
+       "status": "阻塞",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-56",
+     "name": "编辑组件",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 259,
+       "end": "微信小程序",
+       "title": "选系列后右侧只剩该系列组件",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 454,
+       "end": "微信小程序",
+       "title": "选系列后右侧只剩该系列组件",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 236,
+       "end": "微信小程序",
+       "title": "其他步骤未选滚动到缺失分组",
+       "status": "通过",
+       "score": 5,
+       "re_review_required": true
+      },
+      {
+       "row": 431,
+       "end": "微信小程序",
+       "title": "其他步骤未选滚动到缺失分组",
+       "status": "通过",
+       "score": 5,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-57",
+     "name": "多系列与批量设置",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 56,
+       "end": "管理后台",
+       "title": "批量上传头发逐组选择所属脸片",
+       "status": "通过",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      },
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-58",
+     "name": "已上架买不了提示",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 22,
+       "end": "门店平板",
+       "title": "平板买不了统一显示“无货”",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 26,
+       "end": "跨端联动",
+       "title": "未到开售时间时换装/详情/确认订单按买不了处理",
+       "status": "阻塞",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 41,
+       "end": "微信小程序",
+       "title": "买不了商品自动取消勾选、其余照常下单",
+       "status": "阻塞",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 106,
+       "end": "微信小程序",
+       "title": "全部商品买不了时的弹窗",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-59",
+     "name": "系列管理",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 49,
+       "end": "安全性",
+       "title": "上新角色权限边界",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 78,
+       "end": "管理后台",
+       "title": "板块改名与拖动排序",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 119,
+       "end": "管理后台",
+       "title": "上新角色可使用开发视图",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-60",
+     "name": "分类上新默认值",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 233,
+       "end": "微信小程序",
+       "title": "点组件立即穿上并同步已选总价",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 234,
+       "end": "微信小程序",
+       "title": "穿脸片后加头发仍覆盖在脸片上",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 240,
+       "end": "微信小程序",
+       "title": "头发面板按发质分段选色",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 428,
+       "end": "微信小程序",
+       "title": "点组件立即穿上并同步已选总价",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-61",
+     "name": "账号管理",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 13,
+       "end": "管理后台",
+       "title": "订单管理权限：运营只读、审核可退款",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 45,
+       "end": "安全性",
+       "title": "账号只能分配权限不超过自己的角色",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 14,
+       "end": "管理后台",
+       "title": "角色下拉限制与修改高权限账号",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 21,
+       "end": "管理后台",
+       "title": "帖子管理的角色权限",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-62",
+     "name": "账号停用与恢复",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 46,
+       "end": "安全性",
+       "title": "停用/换角色/重置密码后立即下线",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 140,
+       "end": "微信小程序",
+       "title": "背景音乐开关本机记忆与恢复",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 12,
+       "end": "管理后台",
+       "title": "停用活动确认与下单不再带活动",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 16,
+       "end": "管理后台",
+       "title": "停用立即下线与不能停用自己",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-63",
+     "name": "身份卡设置",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 326,
+       "end": "门店平板",
+       "title": "订单超时取消后点换装扮回身份卡",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 353,
+       "end": "身份卡",
+       "title": "身份卡生成中购买按钮置灰",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 354,
+       "end": "身份卡",
+       "title": "整套购买身份卡随单不重生成",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 357,
+       "end": "身份卡",
+       "title": "有赞后台查看身份卡图片地址",
+       "status": "阻塞",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-64",
+     "name": "门店店员账号",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 64,
+       "end": "管理后台",
+       "title": "门店店员只能看本自提点设备",
+       "status": "通过",
+       "score": 13,
+       "re_review_required": true
+      },
+      {
+       "row": 117,
+       "end": "安全性",
+       "title": "门店店员设备数据范围",
+       "status": "失败",
+       "score": 13,
+       "re_review_required": true
+      },
+      {
+       "row": 114,
+       "end": "安全性",
+       "title": "门店店员数据范围包含门店设备",
+       "status": "阻塞",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 352,
+       "end": "门店自提叫号",
+       "title": "门店店员打开叫号屏只看到本店",
+       "status": "通过",
+       "score": 12,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-70",
+     "name": "有赞同步中心",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 96,
+       "end": "跨端联动",
+       "title": "定时开售异常不出“下单结果确认中”",
+       "status": "阻塞",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 66,
+       "end": "管理后台",
+       "title": "导购业绩页面与净额口径",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 124,
+       "end": "管理后台",
+       "title": "AI 精修/模型流程的角色可见性与名称校验",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-71",
+     "name": "AI精修方案与AI模型流程",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 124,
+       "end": "管理后台",
+       "title": "AI 精修/模型流程的角色可见性与名称校验",
+       "status": "通过",
+       "score": 14,
+       "re_review_required": true
+      },
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 99,
+       "end": "微信小程序",
+       "title": "收货地址识别直辖市与重复省市",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 49,
+       "end": "安全性",
+       "title": "上新角色权限边界",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-72",
+     "name": "有赞应用凭证",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 372,
+       "end": "跨端联动",
+       "title": "小程序取消订单同步关闭有赞单",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 373,
+       "end": "跨端联动",
+       "title": "有赞取消失败订单仍不可付款",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 379,
+       "end": "跨端联动",
+       "title": "有赞拒单时积分订单创建失败",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 380,
+       "end": "跨端联动",
+       "title": "有赞主动退款后补建记录并原路退回",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-80",
+     "name": "订单退款",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 47,
+       "end": "安全性",
+       "title": "低权限账号绕过界面直调退款被拒",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 350,
+       "end": "门店自提叫号",
+       "title": "无订单备货权限角色看不到备货按钮",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 545,
+       "end": "门店自提叫号",
+       "title": "无订单备货权限角色看不到备货按钮",
+       "status": "NaN",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 13,
+       "end": "管理后台",
+       "title": "订单管理权限：运营只读、审核可退款",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-81",
+     "name": "退款状态与重新退款",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 385,
+       "end": "跨端联动",
+       "title": "有赞不受理退款失败可重新退款",
+       "status": "通过",
+       "score": 11,
+       "re_review_required": true
+      },
+      {
+       "row": 580,
+       "end": "跨端联动",
+       "title": "有赞不受理退款失败可重新退款",
+       "status": "NaN",
+       "score": 11,
+       "re_review_required": true
+      },
+      {
+       "row": 42,
+       "end": "微信小程序",
+       "title": "订单详情“退款/售后”区块",
+       "status": "通过",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 381,
+       "end": "跨端联动",
+       "title": "金额不符时退款失败需人工处理",
+       "status": "NaN",
+       "score": 9,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-82",
+     "name": "导购提成规则",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 125,
+       "end": "管理后台",
+       "title": "恢复默认规则",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 48,
+       "end": "安全性",
+       "title": "审核修改推荐规则被拒",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 73,
+       "end": "管理后台",
+       "title": "推荐规则参数设置与保存",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 75,
+       "end": "管理后台",
+       "title": "审核角色对推荐规则只读",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-83",
+     "name": "导购提成汇总与明细",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 66,
+       "end": "管理后台",
+       "title": "导购业绩页面与净额口径",
+       "status": "通过",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 288,
+       "end": "微信小程序",
+       "title": "确认订单页选导购员并下单记业绩",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 483,
+       "end": "微信小程序",
+       "title": "确认订单页选导购员并下单记业绩",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 13,
+       "end": "管理后台",
+       "title": "订单管理权限：运营只读、审核可退款",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-15",
+     "name": "换娃娃限时",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 230,
+       "end": "微信小程序",
+       "title": "换娃娃超15秒放弃并提示重试",
+       "status": "通过",
+       "score": 17,
+       "re_review_required": true
+      },
+      {
+       "row": 425,
+       "end": "微信小程序",
+       "title": "换娃娃超15秒放弃并提示重试",
+       "status": "通过",
+       "score": 17,
+       "re_review_required": true
+      },
+      {
+       "row": 231,
+       "end": "微信小程序",
+       "title": "快速连切娃娃只按最后一次处理",
+       "status": "通过",
+       "score": 11,
+       "re_review_required": true
+      },
+      {
+       "row": 426,
+       "end": "微信小程序",
+       "title": "快速连切娃娃只按最后一次处理",
+       "status": "通过",
+       "score": 11,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-46",
+     "name": "名字与性格检测",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 39,
+       "end": "微信小程序",
+       "title": "名字/性格检测时机与被拦表现",
+       "status": "通过",
+       "score": 11,
+       "re_review_required": true
+      },
+      {
+       "row": 24,
+       "end": "门店平板",
+       "title": "名字检测前移到起名步骤“下一步”",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 265,
+       "end": "微信小程序",
+       "title": "性格点下一步弹出搭配完成卡",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 460,
+       "end": "微信小程序",
+       "title": "性格点下一步弹出搭配完成卡",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-83",
+     "name": "日记详情",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 309,
+       "end": "微信小程序",
+       "title": "无预览图日记用娃娃叠加背景显示",
+       "status": "NaN",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 504,
+       "end": "微信小程序",
+       "title": "无预览图日记用娃娃叠加背景显示",
+       "status": "NaN",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 365,
+       "end": "身份卡",
+       "title": "日记页点身份卡入口看大图",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 560,
+       "end": "身份卡",
+       "title": "日记页点身份卡入口看大图",
+       "status": "NaN",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-84",
+     "name": "扫描门店分享码",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 311,
+       "end": "微信小程序",
+       "title": "扫门店分享码保存娃娃并看日记",
+       "status": "NaN",
+       "score": 21,
+       "re_review_required": true
+      },
+      {
+       "row": 506,
+       "end": "微信小程序",
+       "title": "扫门店分享码保存娃娃并看日记",
+       "status": "NaN",
+       "score": 21,
+       "re_review_required": true
+      },
+      {
+       "row": 318,
+       "end": "门店平板",
+       "title": "点分享显示门店分享码并扫码",
+       "status": "通过",
+       "score": 14,
+       "re_review_required": true
+      },
+      {
+       "row": 513,
+       "end": "门店平板",
+       "title": "点分享显示门店分享码并扫码",
+       "status": "通过",
+       "score": 14,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-91",
+     "name": "扫码订单页",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 301,
+       "end": "微信小程序",
+       "title": "扫平板订单码确认订单并支付成功",
+       "status": "NaN",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 496,
+       "end": "微信小程序",
+       "title": "扫平板订单码确认订单并支付成功",
+       "status": "NaN",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 292,
+       "end": "微信小程序",
+       "title": "切订单页签并展开组合优惠商品",
+       "status": "阻塞",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 487,
+       "end": "微信小程序",
+       "title": "切订单页签并展开组合优惠商品",
+       "status": "阻塞",
+       "score": 9,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-92",
+     "name": "换装前选择取货方式",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 222,
+       "end": "微信小程序",
+       "title": "首搭弹出取货方式并确认快递",
+       "status": "通过",
+       "score": 23,
+       "re_review_required": true
+      },
+      {
+       "row": 417,
+       "end": "微信小程序",
+       "title": "首搭弹出取货方式并确认快递",
+       "status": "通过",
+       "score": 23,
+       "re_review_required": true
+      },
+      {
+       "row": 221,
+       "end": "微信小程序",
+       "title": "冷启动立即选购先出新手引导大图",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 416,
+       "end": "微信小程序",
+       "title": "冷启动立即选购先出新手引导大图",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-93",
+     "name": "换装页取货方式胶囊",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 232,
+       "end": "微信小程序",
+       "title": "胶囊切门店自提后刷新价格库存",
+       "status": "通过",
+       "score": 16,
+       "re_review_required": true
+      },
+      {
+       "row": 427,
+       "end": "微信小程序",
+       "title": "胶囊切门店自提后刷新价格库存",
+       "status": "通过",
+       "score": 16,
+       "re_review_required": true
+      },
+      {
+       "row": 222,
+       "end": "微信小程序",
+       "title": "首搭弹出取货方式并确认快递",
+       "status": "通过",
+       "score": 14,
+       "re_review_required": true
+      },
+      {
+       "row": 417,
+       "end": "微信小程序",
+       "title": "首搭弹出取货方式并确认快递",
+       "status": "通过",
+       "score": 14,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-94",
+     "name": "商品勾选与件数",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 285,
+       "end": "微信小程序",
+       "title": "件数加满库存提示只剩N个",
+       "status": "阻塞",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 480,
+       "end": "微信小程序",
+       "title": "件数加满库存提示只剩N个",
+       "status": "NaN",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 278,
+       "end": "微信小程序",
+       "title": "到店自提抽屉选门店并确认",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 473,
+       "end": "微信小程序",
+       "title": "到店自提抽屉选门店并确认",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-95",
+     "name": "组合优惠",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 43,
+       "end": "微信小程序",
+       "title": "换装卡片显示组合优惠价",
+       "status": "阻塞",
+       "score": 14,
+       "re_review_required": true
+      },
+      {
+       "row": 292,
+       "end": "微信小程序",
+       "title": "切订单页签并展开组合优惠商品",
+       "status": "阻塞",
+       "score": 14,
+       "re_review_required": true
+      },
+      {
+       "row": 487,
+       "end": "微信小程序",
+       "title": "切订单页签并展开组合优惠商品",
+       "status": "阻塞",
+       "score": 14,
+       "re_review_required": true
+      },
+      {
+       "row": 23,
+       "end": "门店平板",
+       "title": "组合优惠价与活动角标联动",
+       "status": "阻塞",
+       "score": 12,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-96",
+     "name": "系列侧栏",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 259,
+       "end": "微信小程序",
+       "title": "选系列后右侧只剩该系列组件",
+       "status": "通过",
+       "score": 18,
+       "re_review_required": true
+      },
+      {
+       "row": 454,
+       "end": "微信小程序",
+       "title": "选系列后右侧只剩该系列组件",
+       "status": "通过",
+       "score": 18,
+       "re_review_required": true
+      },
+      {
+       "row": 337,
+       "end": "门店平板",
+       "title": "选系列筛选并叠加只看有货",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 532,
+       "end": "门店平板",
+       "title": "选系列筛选并叠加只看有货",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-97",
+     "name": "头部特写",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 261,
+       "end": "微信小程序",
+       "title": "切脸片步舞台变头部特写",
+       "status": "通过",
+       "score": 24,
+       "re_review_required": true
+      },
+      {
+       "row": 456,
+       "end": "微信小程序",
+       "title": "切脸片步舞台变头部特写",
+       "status": "通过",
+       "score": 24,
+       "re_review_required": true
+      },
+      {
+       "row": 262,
+       "end": "微信小程序",
+       "title": "特写下左右滑动跳过无货款",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 457,
+       "end": "微信小程序",
+       "title": "特写下左右滑动跳过无货款",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-98",
+     "name": "图片加载",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 263,
+       "end": "微信小程序",
+       "title": "换脸片等下载完成才穿上",
+       "status": "通过",
+       "score": 16,
+       "re_review_required": true
+      },
+      {
+       "row": 458,
+       "end": "微信小程序",
+       "title": "换脸片等下载完成才穿上",
+       "status": "通过",
+       "score": 16,
+       "re_review_required": true
+      },
+      {
+       "row": 88,
+       "end": "门店平板",
+       "title": "换装图片加载最长 10 秒超时后继续",
+       "status": "通过",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 236,
+       "end": "微信小程序",
+       "title": "其他步骤未选滚动到缺失分组",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "SEC-06",
+     "name": "图片内容审核",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 308,
+       "end": "微信小程序",
+       "title": "违规照片审核不通过日记不保存",
+       "status": "NaN",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      },
+      {
+       "row": 124,
+       "end": "管理后台",
+       "title": "AI 精修/模型流程的角色可见性与名称校验",
+       "status": "通过",
+       "score": 0,
+       "re_review_required": true,
+       "match_type": "manual_fallback"
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "SEC-07",
+     "name": "敏感配置",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 73,
+       "end": "管理后台",
+       "title": "推荐规则参数设置与保存",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 245,
+       "end": "微信小程序",
+       "title": "换头壳自动佩戴并取第一个脸片",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 440,
+       "end": "微信小程序",
+       "title": "换头壳自动佩戴并取第一个脸片",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "SEC-08",
+     "name": "门店数据范围",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 114,
+       "end": "安全性",
+       "title": "门店店员数据范围包含门店设备",
+       "status": "阻塞",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 117,
+       "end": "安全性",
+       "title": "门店店员设备数据范围",
+       "status": "失败",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 346,
+       "end": "门店自提叫号",
+       "title": "自提订单付款后四端出现取货号",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 348,
+       "end": "门店自提叫号",
+       "title": "平板小票号码标题显示提货码",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "removed",
+     "id": "ADM-32",
+     "name": "资产管理",
+     "priority": "低",
+     "candidate_cases": []
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-15",
+     "name": "头发发质",
+     "from_name": "头发整件绑定",
+     "candidate_cases": [
+      {
+       "row": 36,
+       "end": "微信小程序",
+       "title": "换脸片时植发自动跟随或脱下",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      },
+      {
+       "row": 76,
+       "end": "管理后台",
+       "title": "新增板块与名称长度校验",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-17",
+     "name": "处理记录",
+     "from_name": "精修日志",
+     "candidate_cases": [
+      {
+       "row": 55,
+       "end": "管理后台",
+       "title": "审核角色看不到处理记录的危险操作",
+       "status": "通过",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 159,
+       "end": "门店平板",
+       "title": "二维码过期与刷新",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 260,
+       "end": "微信小程序",
+       "title": "切步骤后系列栏回到全部系列",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 266,
+       "end": "微信小程序",
+       "title": "生成失败点这里重试后恢复",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-28",
+     "name": "保存并上架与导出",
+     "from_name": "提交审核与导出",
+     "candidate_cases": [
+      {
+       "row": 5,
+       "end": "管理后台",
+       "title": "审核通过、组件页直接处理与管理员直上架",
+       "status": "阻塞",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 20,
+       "end": "管理后台",
+       "title": "下架/恢复上架与作者侧表现",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 206,
+       "end": "通用要求",
+       "title": "后台保存连点只新增一条",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 401,
+       "end": "通用要求",
+       "title": "后台保存连点只新增一条",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-33",
+     "name": "换装背景",
+     "from_name": "背景图",
+     "candidate_cases": [
+      {
+       "row": 26,
+       "end": "跨端联动",
+       "title": "未到开售时间时换装/详情/确认订单按买不了处理",
+       "status": "阻塞",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 309,
+       "end": "微信小程序",
+       "title": "无预览图日记用娃娃叠加背景显示",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 504,
+       "end": "微信小程序",
+       "title": "无预览图日记用娃娃叠加背景显示",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 271,
+       "end": "微信小程序",
+       "title": "右上角菜单转发并还原装扮",
+       "status": "通过",
+       "score": 4,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-36",
+     "name": "平板App发版",
+     "from_name": "资源包版本",
+     "candidate_cases": [
+      {
+       "row": 342,
+       "end": "门店平板",
+       "title": "重启App清掉1小时前临时文件",
+       "status": "阻塞",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 537,
+       "end": "门店平板",
+       "title": "重启App清掉1小时前临时文件",
+       "status": "阻塞",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 2,
+       "end": "管理后台",
+       "title": "六类角色的菜单与操作矩阵",
+       "status": "通过",
+       "score": 3,
+       "re_review_required": true
+      },
+      {
+       "row": 332,
+       "end": "门店平板",
+       "title": "安装包签名不符时提示重新尝试",
+       "status": "阻塞",
+       "score": 3,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-41",
+     "name": "自提点可选条件",
+     "from_name": "门店可自提条件",
+     "candidate_cases": [
+      {
+       "row": 346,
+       "end": "门店自提叫号",
+       "title": "自提订单付款后四端出现取货号",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 541,
+       "end": "门店自提叫号",
+       "title": "自提订单付款后四端出现取货号",
+       "status": "NaN",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 278,
+       "end": "微信小程序",
+       "title": "到店自提抽屉选门店并确认",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 344,
+       "end": "门店自提叫号",
+       "title": "次日与换自提点序号重新从001起",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-43",
+     "name": "设备列表、停用与更换门店",
+     "from_name": "停用设备与更换门店",
+     "candidate_cases": [
+      {
+       "row": 105,
+       "end": "微信小程序",
+       "title": "换门店清券、券不可用提示与付款前暂停",
+       "status": "阻塞",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 311,
+       "end": "微信小程序",
+       "title": "扫门店分享码保存娃娃并看日记",
+       "status": "NaN",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 318,
+       "end": "门店平板",
+       "title": "点分享显示门店分享码并扫码",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 352,
+       "end": "门店自提叫号",
+       "title": "门店店员打开叫号屏只看到本店",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "MP-23",
+     "name": "无货与不可购买",
+     "from_name": "无货与暂未上架",
+     "candidate_cases": [
+      {
+       "row": 22,
+       "end": "门店平板",
+       "title": "平板买不了统一显示“无货”",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 339,
+       "end": "门店平板",
+       "title": "不可购买卡片长按无反应",
+       "status": "失败",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 534,
+       "end": "门店平板",
+       "title": "不可购买卡片长按无反应",
+       "status": "失败",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 33,
+       "end": "微信小程序",
+       "title": "自提“无货”、植发价格与活动角标",
+       "status": "阻塞",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "MP-26",
+     "name": "头发发质分段",
+     "from_name": "发质选择",
+     "candidate_cases": [
+      {
+       "row": 240,
+       "end": "微信小程序",
+       "title": "头发面板按发质分段选色",
+       "status": "通过",
+       "score": 22,
+       "re_review_required": true
+      },
+      {
+       "row": 435,
+       "end": "微信小程序",
+       "title": "头发面板按发质分段选色",
+       "status": "通过",
+       "score": 22,
+       "re_review_required": true
+      },
+      {
+       "row": 237,
+       "end": "微信小程序",
+       "title": "开启只看有货隐藏无货组件",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      },
+      {
+       "row": 238,
+       "end": "微信小程序",
+       "title": "点N色角标卡片先穿色再开面板",
+       "status": "通过",
+       "score": 2,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "renamed",
+     "id": "MP-37",
+     "name": "长按与商品详情",
+     "from_name": "长按浮层",
+     "candidate_cases": [
+      {
+       "row": 256,
+       "end": "微信小程序",
+       "title": "长按有价格卡片弹出查看详情",
+       "status": "通过",
+       "score": 18,
+       "re_review_required": true
+      },
+      {
+       "row": 451,
+       "end": "微信小程序",
+       "title": "长按有价格卡片弹出查看详情",
+       "status": "通过",
+       "score": 18,
+       "re_review_required": true
+      },
+      {
+       "row": 338,
+       "end": "门店平板",
+       "title": "长按有价格卡片查看商品详情",
+       "status": "失败",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 533,
+       "end": "门店平板",
+       "title": "长按有价格卡片查看商品详情",
+       "status": "失败",
+       "score": 15,
+       "re_review_required": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "from": "V4.0",
+   "to": "V5.0",
+   "added": 9,
+   "removed": 1,
+   "renamed": 1,
+   "items": [
+    {
+     "change": "added",
+     "id": "ADM-19",
+     "name": "植发",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 6,
+       "end": "管理后台",
+       "title": "上传头发时选择所属脸片（植发）",
+       "status": "通过",
+       "score": 13,
+       "re_review_required": true
+      },
+      {
+       "row": 7,
+       "end": "管理后台",
+       "title": "植发按“娃体页签+肤色行”绑定有赞商品",
+       "status": "通过",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 8,
+       "end": "管理后台",
+       "title": "已绑商品植发修改所属脸片的解绑确认",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 57,
+       "end": "管理后台",
+       "title": "挂植发的脸片显示“随植发卖”",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-39",
+     "name": "活动优惠",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 60,
+       "end": "管理后台",
+       "title": "活动列表展示与类型/名称/状态筛选",
+       "status": "通过",
+       "score": 17,
+       "re_review_required": true
+      },
+      {
+       "row": 63,
+       "end": "管理后台",
+       "title": "活动每 30 分钟刷新与角色权限",
+       "status": "通过",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 10,
+       "end": "管理后台",
+       "title": "新增活动：填有赞活动ID并从有赞读取",
+       "status": "通过",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 82,
+       "end": "门店平板",
+       "title": "付款面板活动优惠行与支付方式布局",
+       "status": "阻塞",
+       "score": 10,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-90",
+     "name": "社区帖子管理",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 68,
+       "end": "管理后台",
+       "title": "按关键词/发帖人/板块/状态筛选帖子",
+       "status": "通过",
+       "score": 15,
+       "re_review_required": true
+      },
+      {
+       "row": 67,
+       "end": "管理后台",
+       "title": "帖子列表默认展示与列字段",
+       "status": "通过",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 21,
+       "end": "管理后台",
+       "title": "帖子管理的角色权限",
+       "status": "通过",
+       "score": 10,
+       "re_review_required": true
+      },
+      {
+       "row": 69,
+       "end": "管理后台",
+       "title": "只看置顶/精华/降热度帖子",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-91",
+     "name": "社区推荐规则",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 73,
+       "end": "管理后台",
+       "title": "推荐规则参数设置与保存",
+       "status": "通过",
+       "score": 16,
+       "re_review_required": true
+      },
+      {
+       "row": 75,
+       "end": "管理后台",
+       "title": "审核角色对推荐规则只读",
+       "status": "通过",
+       "score": 13,
+       "re_review_required": true
+      },
+      {
+       "row": 48,
+       "end": "安全性",
+       "title": "审核修改推荐规则被拒",
+       "status": "通过",
+       "score": 11,
+       "re_review_required": true
+      },
+      {
+       "row": 74,
+       "end": "管理后台",
+       "title": "规则实时预览与示例帖子排序",
+       "status": "通过",
+       "score": 11,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "ADM-92",
+     "name": "社区板块管理",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 78,
+       "end": "管理后台",
+       "title": "板块改名与拖动排序",
+       "status": "通过",
+       "score": 12,
+       "re_review_required": true
+      },
+      {
+       "row": 77,
+       "end": "管理后台",
+       "title": "板块重名校验",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 76,
+       "end": "管理后台",
+       "title": "新增板块与名称长度校验",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 79,
+       "end": "管理后台",
+       "title": "删除有帖子的板块",
+       "status": "通过",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-07",
+     "name": "未授权手机号",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 30,
+       "end": "微信小程序",
+       "title": "内容类操作触发授权手机号弹窗",
+       "status": "通过",
+       "score": 22,
+       "re_review_required": true
+      },
+      {
+       "row": 44,
+       "end": "安全性",
+       "title": "未授权手机号操作被接口拒绝并弹授权框",
+       "status": "通过",
+       "score": 22,
+       "re_review_required": true
+      },
+      {
+       "row": 31,
+       "end": "微信小程序",
+       "title": "交易类操作触发授权手机号弹窗",
+       "status": "通过",
+       "score": 18,
+       "re_review_required": true
+      },
+      {
+       "row": 300,
+       "end": "微信小程序",
+       "title": "未授权手机号扫码后弹窗授权",
+       "status": "通过",
+       "score": 15,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-39",
+     "name": "植发",
+     "priority": "中",
+     "candidate_cases": [
+      {
+       "row": 36,
+       "end": "微信小程序",
+       "title": "换脸片时植发自动跟随或脱下",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 35,
+       "end": "微信小程序",
+       "title": "头发分类只列当前脸片的植发",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 6,
+       "end": "管理后台",
+       "title": "上传头发时选择所属脸片（植发）",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      },
+      {
+       "row": 37,
+       "end": "微信小程序",
+       "title": "挂植发的脸片价格与“只看有货”表现",
+       "status": "通过",
+       "score": 6,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "MP-99",
+     "name": "背景音乐开关",
+     "priority": "低",
+     "candidate_cases": [
+      {
+       "row": 83,
+       "end": "门店平板",
+       "title": "平板换装页背景音乐开关与关闭生效",
+       "status": "通过",
+       "score": 22,
+       "re_review_required": true
+      },
+      {
+       "row": 112,
+       "end": "微信小程序",
+       "title": "换装页背景音乐开关位置与默认状态",
+       "status": "通过",
+       "score": 22,
+       "re_review_required": true
+      },
+      {
+       "row": 132,
+       "end": "微信小程序",
+       "title": "换装页背景音乐开关位置",
+       "status": "通过",
+       "score": 17,
+       "re_review_required": true
+      },
+      {
+       "row": 140,
+       "end": "微信小程序",
+       "title": "背景音乐开关本机记忆与恢复",
+       "status": "通过",
+       "score": 17,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "added",
+     "id": "SEC-09",
+     "name": "后台角色权限",
+     "priority": "高",
+     "candidate_cases": [
+      {
+       "row": 21,
+       "end": "管理后台",
+       "title": "帖子管理的角色权限",
+       "status": "通过",
+       "score": 9,
+       "re_review_required": true
+      },
+      {
+       "row": 45,
+       "end": "安全性",
+       "title": "账号只能分配权限不超过自己的角色",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 49,
+       "end": "安全性",
+       "title": "上新角色权限边界",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      },
+      {
+       "row": 63,
+       "end": "管理后台",
+       "title": "活动每 30 分钟刷新与角色权限",
+       "status": "通过",
+       "score": 8,
+       "re_review_required": true
+      }
+     ]
+    },
+    {
+     "change": "removed",
+     "id": "ADM-82",
+     "name": "导购提成规则",
+     "priority": "中",
+     "candidate_cases": []
+    },
+    {
+     "change": "renamed",
+     "id": "ADM-83",
+     "name": "导购业绩",
+     "from_name": "导购提成汇总与明细",
+     "candidate_cases": [
+      {
+       "row": 66,
+       "end": "管理后台",
+       "title": "导购业绩页面与净额口径",
+       "status": "通过",
+       "score": 23,
+       "re_review_required": true
+      },
+      {
+       "row": 94,
+       "end": "跨端联动",
+       "title": "导购业绩统计口径与状态流转",
+       "status": "通过",
+       "score": 13,
+       "re_review_required": true
+      },
+      {
+       "row": 288,
+       "end": "微信小程序",
+       "title": "确认订单页选导购员并下单记业绩",
+       "status": "NaN",
+       "score": 7,
+       "re_review_required": true
+      },
+      {
+       "row": 483,
+       "end": "微信小程序",
+       "title": "确认订单页选导购员并下单记业绩",
+       "status": "NaN",
+       "score": 7,
+       "re_review_required": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

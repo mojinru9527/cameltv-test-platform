@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-29T15:14:21.046089+00:00",
+  "generated_at": "2026-11-30T15:04:47.269216+00:00",
   "release": "aiqe-v1.6",
-  "commit_sha": "b5d8a2ca55e3656e7f1bedf3df8308ebfdfc6b28",
+  "commit_sha": "7cb350bb4bc5ee303e7592afd78ea8abf4b117b1",
   "baseline_release_commit": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
   "migration_head": "20261122_v16_catalog_post_merge",
   "summary": {
@@ -74,7 +74,6 @@
       "evidence": "NOT_PROVEN",
       "acceptance": "PENDING",
       "reasons": [
-        "TC-AIQE-001: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-002: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-003: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-004: 状态 BLOCKED 不能计入产品 PASS",
@@ -84,7 +83,7 @@
         "TC-AIQE-008: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-009: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-010: 状态 BLOCKED 不能计入产品 PASS",
-        "product-results 仍有非 PASS: FAIL=0 BLOCKED=10 NOT_RUN=0",
+        "product-results 仍有非 PASS: FAIL=0 BLOCKED=9 NOT_RUN=0",
         "Runtime index commit_sha 960da41784c0 与实际验收 SHA c6b150f141b8 不一致",
         "Runtime index environment=local-20261124 与要求 isolated-test 不一致",
         "Runtime index ci_run_id=local-20261124，不是真实 CI 执行身份",
@@ -129,11 +128,13 @@
         "TC-PLATFORM-009: duration_ms=0，不是有效执行记录",
         "TC-PLATFORM-009: container Runner 缺少 immutable driver_image_digest",
         "TC-PLATFORM-010: NOT_RUN 不能计入平台链路 PASS",
-        "产品 TC 本次真实 PASS 仅 0/10，Gate E 不得 PASS",
+        "矩阵产品 PASS 0 与本次执行 PASS 1 不一致，禁止混用历史结论",
+        "产品 TC 本次真实 PASS 仅 1/10，Gate E 不得 PASS",
         "独立验收未完成: TC-AIQE-001, TC-AIQE-002, TC-AIQE-003, TC-AIQE-004, TC-AIQE-005, TC-AIQE-006, TC-AIQE-007, TC-AIQE-008, TC-AIQE-009, TC-AIQE-010"
       ],
       "notes": [
-        "产品 TC 配置通过：10 条，baseline=v1.6.2-hardening，所有空 runner 均有显式 BLOCKED 说明"
+        "产品 TC 配置通过：10 条，baseline=v1.6.2-hardening，所有空 runner 均有显式 BLOCKED 说明",
+        "TC-AIQE-001: run=1ec03e7e-a71d-4b1c-a832-3594e80d23fc assertions=4 artifacts=5"
       ],
       "artifacts": []
     },
@@ -177,7 +178,6 @@
     "Gate B: 独立验收未完成: V16-001-R1, V16-001-R2, V16-001-R3, V16-001-R4, V16-001-R5, V16-002-R1, V16-002-R2, V16-002-R3, V16-003-R1, V16-003-R2, V16-003-R3, V16-003-R4, V16-004-R1, V16-004-R2, V16-004-R3",
     "Gate C: 独立验收未完成: V16-005-R1, V16-005-R2, V16-005-R3, V16-006-R1, V16-006-R2, V16-007-R1, V16-007-R2, V16-008-R1, V16-008-R2, V16-008-R3, V16-008-R4, V16-009-R1, V16-009-R2",
     "Gate D: 独立验收未完成: V16-010-R1, V16-010-R2, V16-011-R1, V16-012-R1, V16-012-R2, V16-012-R3, V16-013-R1, V16-013-R2, V16-013-R3, V16-014-R1, V16-014-R2, V16-019-R1, V16-019-R2, V16-019-R3",
-    "Gate E: TC-AIQE-001: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-002: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-003: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-004: 状态 BLOCKED 不能计入产品 PASS",
@@ -187,7 +187,7 @@
     "Gate E: TC-AIQE-008: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-009: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-010: 状态 BLOCKED 不能计入产品 PASS",
-    "Gate E: product-results 仍有非 PASS: FAIL=0 BLOCKED=10 NOT_RUN=0",
+    "Gate E: product-results 仍有非 PASS: FAIL=0 BLOCKED=9 NOT_RUN=0",
     "Gate E: Runtime index commit_sha 960da41784c0 与实际验收 SHA c6b150f141b8 不一致",
     "Gate E: Runtime index environment=local-20261124 与要求 isolated-test 不一致",
     "Gate E: Runtime index ci_run_id=local-20261124，不是真实 CI 执行身份",
@@ -232,7 +232,8 @@
     "Gate E: TC-PLATFORM-009: duration_ms=0，不是有效执行记录",
     "Gate E: TC-PLATFORM-009: container Runner 缺少 immutable driver_image_digest",
     "Gate E: TC-PLATFORM-010: NOT_RUN 不能计入平台链路 PASS",
-    "Gate E: 产品 TC 本次真实 PASS 仅 0/10，Gate E 不得 PASS",
+    "Gate E: 矩阵产品 PASS 0 与本次执行 PASS 1 不一致，禁止混用历史结论",
+    "Gate E: 产品 TC 本次真实 PASS 仅 1/10，Gate E 不得 PASS",
     "Gate E: 独立验收未完成: TC-AIQE-001, TC-AIQE-002, TC-AIQE-003, TC-AIQE-004, TC-AIQE-005, TC-AIQE-006, TC-AIQE-007, TC-AIQE-008, TC-AIQE-009, TC-AIQE-010",
     "Gate F: 独立验收缺少 review_id，不能证明签署的是当前 SHA",
     "Gate F: 独立验收缺少 reviewed_commit_sha，不能证明签署的是当前 SHA",

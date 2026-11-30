@@ -46,11 +46,11 @@ test_cases:
       - assertion-report
       - execution-trace
     timeout_seconds: 900
-    runner: null
-    blocked_status: "BLOCKED"
-    blocked_by: "尚无隔离 Test 业务环境与受批准 Runner；旧生产站点脚本不得登记为产品 Runner"
-    owner: "qa-automation"
-    unblock_action: "接入隔离 Test 租户 + 实现 scripts/aiqe/per_tc/tc_001_contract_chain.py（正式 Contract API → 版本冻结 → V2 影响）；由 FIX-004 交付"
+    runner:
+      name: tc001-contract-chain
+      type: external_runner
+      version: "1.0.0"
+      entrypoint: scripts/aiqe/per_tc/tc_001_contract_chain.py
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-001/**"
 
   - tc_id: TC-AIQE-002
