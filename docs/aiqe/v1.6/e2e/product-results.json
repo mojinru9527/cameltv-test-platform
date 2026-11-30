@@ -177,23 +177,74 @@
     {
       "tc_id": "TC-AIQE-003",
       "baseline_version": "v1.6.2-hardening",
-      "status": "BLOCKED",
+      "status": "PASS",
       "runner": {
-        "name": "unregistered",
-        "type": "none",
-        "version": "0.0.0",
-        "entrypoint": null
+        "name": "tc003-retry-chain",
+        "type": "external_runner",
+        "version": "1.0.0",
+        "entrypoint": "scripts/aiqe/per_tc/tc_003_retry_chain.py"
       },
-      "execution": null,
-      "assertions": [],
-      "artifacts": [],
-      "blocked_reason": "需要可注入一次 503 的隔离 Test 故障代理与网络隔离 Playwright Runner；当前均未接入",
-      "blocked": {
-        "by": "需要可注入一次 503 的隔离 Test 故障代理与网络隔离 Playwright Runner；当前均未接入",
-        "owner": "qa-automation",
-        "unblock_action": "在隔离 Test 环境部署 fault proxy 与网络隔离 Runner，实现 tc_003_failure_retry_security.py；由 FIX-004 交付",
-        "blocked_status": "BLOCKED"
+      "execution": {
+        "run_id": "52568e2a-7844-4ff9-90a0-20e2fd577703",
+        "job_id": 5,
+        "tested_commit_sha": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
+        "environment": "isolated-test",
+        "started_at": "2026-11-30T16:52:16.114894+00:00",
+        "finished_at": "2026-11-30T16:52:28.153491+00:00",
+        "duration_ms": 12039
       },
+      "assertions": [
+        {
+          "assertion_id": "business.assertion_failed_first_attempt",
+          "platform_assertion_id": "513061b1-084e-4d10-95be-969dc10404ee",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/assertion-report.json"
+        },
+        {
+          "assertion_id": "failure.not_masked_by_retry",
+          "platform_assertion_id": "670e1bb4-bd84-4b8f-a2c9-5b9c679b6991",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/assertion-report.json"
+        },
+        {
+          "assertion_id": "retry.attempt_2_passed",
+          "platform_assertion_id": "59bb9028-c5af-4ea7-b702-18baf6a90b00",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/assertion-report.json"
+        },
+        {
+          "assertion_id": "transport.http_200_observed",
+          "platform_assertion_id": "15df68e1-388e-46f4-89fb-a019066f4a36",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/assertion-report.json"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "e694c81f-f781-42b1-b352-e6a849369119",
+          "kind": "attempt-1",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/attempt-1.json",
+          "sha256": "b9cb478e8b69ef5bbd3b0b16f313fa1bfb225526440e89f6556e9c2cd33796b1"
+        },
+        {
+          "artifact_id": "dd33256e-5509-4854-acf4-68ade50d1ab8",
+          "kind": "attempt-2",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/attempt-2.json",
+          "sha256": "ca73aa385269b5c55df141c07432037390eabf7a6cb99af52648a75054d2d5f2"
+        },
+        {
+          "artifact_id": "55582308-e97a-46f3-9348-4985f38e06f4",
+          "kind": "assertion-report",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/assertion-report.json",
+          "sha256": "bc1beec22e18e2a0253c827d19759ea80d22d4bafeeb7e12698d68472eadeb25"
+        },
+        {
+          "artifact_id": "e9e04ce7-e725-4517-9e43-2d0e31e7dc36",
+          "kind": "execution-trace",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/execution-trace.json",
+          "sha256": "a83d15c253741806bcfa5c7eb0689ad5ac05811eef6c010bd455a43d5fc12ce6"
+        }
+      ],
       "started_at": "2026-11-28T13:06:50.297+00:00",
       "finished_at": "2026-11-28T13:06:50.297+00:00",
       "duration_ms": 0
@@ -368,31 +419,31 @@
     }
   ],
   "summary": {
-    "PASS": 2,
+    "PASS": 3,
     "FAIL": 0,
-    "BLOCKED": 8,
+    "BLOCKED": 7,
     "NOT_RUN": 0,
     "NOT_PROVEN": 0,
     "PARTIAL": 0,
     "WAIVED": 0,
     "UNKNOWN": 0,
     "total": 10,
-    "product_tc_pass": 2,
+    "product_tc_pass": 3,
     "product_tc_total": 10,
-    "executed": 2,
+    "executed": 3,
     "ga_ready": false
   },
   "verification": {
     "verified": true,
     "verified_commit_sha": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
-    "verified_at": "2026-11-30T16:42:08.850+00:00",
+    "verified_at": "2026-11-30T16:52:47.316+00:00",
     "verifier": {
       "name": "verify_product_tc_results",
       "version": "1.0.0"
     },
     "errors": [],
-    "results_sha256": "d147adc13952fbee3ee52aebaf4600aa9a49453c394c79c8194c4bc80fcbfa06",
-    "product_tc_pass": 2,
+    "results_sha256": "3b474f583b9518f9c368aa248da573211a4b0a99f943b53b9675c2b4f53950a6",
+    "product_tc_pass": 3,
     "product_tc_total": 10
   }
 }

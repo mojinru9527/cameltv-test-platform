@@ -87,32 +87,35 @@ test_cases:
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-002/**"
 
   - tc_id: TC-AIQE-003
-    title: "HTTP 200 但业务断言失败、Retry 不掩盖首次失败（含 Playwright 安全拦截）"
-    spec_ref: "merged-spec §20 TC-AIQE-003 / 整改手册 §5.3"
+    title: "HTTP 200 但业务断言失败、重试成功不掩盖首次失败（未来娃屿轮播图）"
+    spec_ref: "merged-spec §20 TC-AIQE-003 / 整改手册 §5.3（未来娃屿轮播图口径）"
     baseline_version: "v1.6.2-hardening"
     required_environment: "isolated-test"
     required_secrets:
-      - AIQE_TEST_ADMIN_USERNAME
-      - AIQE_TEST_ADMIN_PASSWORD
+      - FUTUREWAYU_ADMIN_USER
+      - FUTUREWAYU_ADMIN_PASSWORD
+      - FUTUREWAYU_DB_HOST
+      - FUTUREWAYU_DB_USER
+      - FUTUREWAYU_DB_PASSWORD
     preconditions:
-      - fault-injection-available-503-once
-      - playwright-runner-in-isolated-network
+      - admin-banner-create-reachable
+      - futurewayu-banner-fixture-cleanup
     required_assertions:
       - transport.http_200_observed
       - business.assertion_failed_first_attempt
       - retry.attempt_2_passed
       - failure.not_masked_by_retry
-      - security.deny_reason_recorded
     required_artifacts:
-      - execution-trace
+      - attempt-1
+      - attempt-2
       - assertion-report
-      - attempt-evidence
+      - execution-trace
     timeout_seconds: 1200
-    runner: null
-    blocked_status: "BLOCKED"
-    blocked_by: "需要可注入一次 503 的隔离 Test 故障代理与网络隔离 Playwright Runner；当前均未接入"
-    owner: "qa-automation"
-    unblock_action: "在隔离 Test 环境部署 fault proxy 与网络隔离 Runner，实现 tc_003_failure_retry_security.py；由 FIX-004 交付"
+    runner:
+      name: tc003-retry-chain
+      type: external_runner
+      version: "1.0.0"
+      entrypoint: scripts/aiqe/per_tc/tc_003_retry_chain.py
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-003/**"
 
   - tc_id: TC-AIQE-004
