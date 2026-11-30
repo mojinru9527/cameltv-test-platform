@@ -234,10 +234,14 @@ def test_config_is_schema_2_0_with_required_case_contract():
             "timeout_seconds",
         ):
             assert case.get(field), f"{case['tc_id']} 缺少 {field}"
-        assert case["runner"] is None
-        for field in ("blocked_by", "owner", "unblock_action"):
-            assert str(case.get(field) or "").strip(), f"{case['tc_id']} 缺少 {field}"
-        assert case["blocked_status"] == "BLOCKED"
+        if case["tc_id"] == "TC-AIQE-001":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_001_contract_chain.py"
+            assert case["runner"]["type"] == "external_runner"
+        else:
+            assert case["runner"] is None
+            for field in ("blocked_by", "owner", "unblock_action"):
+                assert str(case.get(field) or "").strip(), f"{case['tc_id']} 缺少 {field}"
+            assert case["blocked_status"] == "BLOCKED"
         assert case["baseline_version"] == config["baseline_version"]
 
 
@@ -269,7 +273,8 @@ def test_plan_lists_ten_cases_without_executing(tmp_path):
     payload = json.loads(result.stdout)
     assert [case["tc_id"] for case in payload["cases"]] == list(TC_IDS)
     assert payload["summary"]["total"] == 10
-    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"])
+    assert payload["cases"][0]["planned_status"] == "RUNNABLE"
+    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][1:])
     assert not output.exists()
 
 

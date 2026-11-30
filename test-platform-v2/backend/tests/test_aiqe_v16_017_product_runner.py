@@ -198,10 +198,13 @@ def test_config_null_runners_have_explicit_blocked_metadata():
             "timeout_seconds",
         ):
             assert case.get(field), f"{case['tc_id']} 缺少 {field}"
-        assert case["runner"] is None
-        for field in ("blocked_by", "owner", "unblock_action"):
-            assert str(case.get(field) or "").strip(), f"{case['tc_id']} 缺少 {field}"
-        assert case["blocked_status"] == "BLOCKED"
+        if case["tc_id"] == "TC-AIQE-001":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_001_contract_chain.py"
+        else:
+            assert case["runner"] is None
+            for field in ("blocked_by", "owner", "unblock_action"):
+                assert str(case.get(field) or "").strip(), f"{case['tc_id']} 缺少 {field}"
+            assert case["blocked_status"] == "BLOCKED"
 
 
 def test_check_config_prints_config_valid_without_pass():
@@ -218,7 +221,8 @@ def test_plan_lists_ten_tcs_without_writing_results(tmp_path):
     payload = json.loads(result.stdout)
     assert [case["tc_id"] for case in payload["cases"]] == list(TC_IDS)
     assert payload["summary"]["total"] == 10
-    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"])
+    assert payload["cases"][0]["planned_status"] == "RUNNABLE"
+    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][1:])
     assert not output.exists()
 
 
@@ -329,7 +333,7 @@ def test_config_rejects_missing_tc(tmp_path):
 
 def test_config_rejects_unexplained_null_runner(tmp_path):
     config = copy.deepcopy(MODULE.load_config(CONFIG))
-    case = config["test_cases"][0]
+    case = next(item for item in config["test_cases"] if item["runner"] is None)
     case.pop("owner", None)
     case.pop("unblock_action", None)
     case["blocked_status"] = "PASS"
