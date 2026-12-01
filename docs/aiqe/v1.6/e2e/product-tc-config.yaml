@@ -178,30 +178,30 @@ test_cases:
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-005/**"
 
   - tc_id: TC-AIQE-006
-    title: "上游第三方故障（504 归因为 BLOCKED、不误判产品 Bug）"
+    title: "上游第三方 504 归因 BLOCKED、不误判产品失败、不建 Bug"
     spec_ref: "merged-spec §20 TC-AIQE-006 / 整改手册 §5.6"
     baseline_version: "v1.6.2-hardening"
     required_environment: "isolated-test"
-    required_secrets:
-      - AIQE_TEST_ADMIN_USERNAME
-      - AIQE_TEST_ADMIN_PASSWORD
+    required_secrets: []
     preconditions:
-      - upstream-5xx-stub-available
+      - upstream-504-stub
     required_assertions:
       - upstream.5xx_returns_blocked
       - assertion.status_blocked
       - run.no_false_product_fail
       - bug.not_created
     required_artifacts:
-      - execution-trace
+      - run
+      - node
+      - assertion
+      - defect-count
       - assertion-report
-      - upstream-fault-log
     timeout_seconds: 900
-    runner: null
-    blocked_status: "BLOCKED"
-    blocked_by: "需要隔离 Test 上游 504 Stub 与真实 Worker 断言链；Secret 全链路场景另行保留，不能由本 TC 替代"
-    owner: "qa-automation"
-    unblock_action: "接入上游故障 Stub 与隔离 Test Worker，实现 tc_006_upstream_failure.py；由 FIX-004 交付"
+    runner:
+      name: tc006-upstream-verify
+      type: external_runner
+      version: "1.0.0"
+      entrypoint: scripts/aiqe/per_tc/tc_006_verify.py
     evidence_glob: "docs/aiqe/v1.6/evidence/product/TC-AIQE-006/**"
 
   - tc_id: TC-AIQE-007

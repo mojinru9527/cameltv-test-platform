@@ -1,0 +1,22 @@
+[
+  {
+    "assertion_key": "upstream.5xx_returns_blocked",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "assertion.status_blocked",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "run.no_false_product_fail",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "bug.not_created",
+    "status": "PASS",
+    "actual": true
+  }
+]

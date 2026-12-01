@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-01T04:29:06.718806+00:00",
+  "generated_at": "2026-12-01T04:42:57.043394+00:00",
   "release": "aiqe-v1.6",
-  "commit_sha": "46fd9e93898a6d66d3d45cf655e149f7a8c0e8ac",
+  "commit_sha": "a48e9e2d533041e10b439c08779d2b5a81ec8ef9",
   "baseline_release_commit": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
   "migration_head": "20261122_v16_catalog_post_merge",
   "summary": {
@@ -74,12 +74,11 @@
       "evidence": "NOT_PROVEN",
       "acceptance": "PENDING",
       "reasons": [
-        "TC-AIQE-006: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-007: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-008: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-009: 状态 BLOCKED 不能计入产品 PASS",
         "TC-AIQE-010: 状态 BLOCKED 不能计入产品 PASS",
-        "product-results 仍有非 PASS: FAIL=0 BLOCKED=5 NOT_RUN=0",
+        "product-results 仍有非 PASS: FAIL=0 BLOCKED=4 NOT_RUN=0",
         "Runtime index commit_sha 960da41784c0 与实际验收 SHA c6b150f141b8 不一致",
         "Runtime index environment=local-20261124 与要求 isolated-test 不一致",
         "Runtime index ci_run_id=local-20261124，不是真实 CI 执行身份",
@@ -124,8 +123,8 @@
         "TC-PLATFORM-009: duration_ms=0，不是有效执行记录",
         "TC-PLATFORM-009: container Runner 缺少 immutable driver_image_digest",
         "TC-PLATFORM-010: NOT_RUN 不能计入平台链路 PASS",
-        "矩阵产品 PASS 0 与本次执行 PASS 5 不一致，禁止混用历史结论",
-        "产品 TC 本次真实 PASS 仅 5/10，Gate E 不得 PASS",
+        "矩阵产品 PASS 0 与本次执行 PASS 6 不一致，禁止混用历史结论",
+        "产品 TC 本次真实 PASS 仅 6/10，Gate E 不得 PASS",
         "独立验收未完成: TC-AIQE-001, TC-AIQE-002, TC-AIQE-003, TC-AIQE-004, TC-AIQE-005, TC-AIQE-006, TC-AIQE-007, TC-AIQE-008, TC-AIQE-009, TC-AIQE-010"
       ],
       "notes": [
@@ -134,7 +133,8 @@
         "TC-AIQE-002: run=5431fd28-f08a-4e51-b808-16d213926856 assertions=4 artifacts=5",
         "TC-AIQE-003: run=52568e2a-7844-4ff9-90a0-20e2fd577703 assertions=4 artifacts=4",
         "TC-AIQE-004: run=ee1d87ae-4d20-4dba-bfc1-02fe8a4d1814 assertions=4 artifacts=4",
-        "TC-AIQE-005: run=0ae030ac-1c84-4fae-ba8d-e30473b0d10f assertions=4 artifacts=3"
+        "TC-AIQE-005: run=0ae030ac-1c84-4fae-ba8d-e30473b0d10f assertions=4 artifacts=3",
+        "TC-AIQE-006: run=6d6a374d-6306-4906-b113-4b881538fba3 assertions=4 artifacts=5"
       ],
       "artifacts": []
     },
@@ -177,12 +177,11 @@
     "Gate B: 独立验收未完成: V16-001-R1, V16-001-R2, V16-001-R3, V16-001-R4, V16-001-R5, V16-002-R1, V16-002-R2, V16-002-R3, V16-003-R1, V16-003-R2, V16-003-R3, V16-003-R4, V16-004-R1, V16-004-R2, V16-004-R3",
     "Gate C: 独立验收未完成: V16-005-R1, V16-005-R2, V16-005-R3, V16-006-R1, V16-006-R2, V16-007-R1, V16-007-R2, V16-008-R1, V16-008-R2, V16-008-R3, V16-008-R4, V16-009-R1, V16-009-R2",
     "Gate D: 独立验收未完成: V16-010-R1, V16-010-R2, V16-011-R1, V16-012-R1, V16-012-R2, V16-012-R3, V16-013-R1, V16-013-R2, V16-013-R3, V16-014-R1, V16-014-R2, V16-019-R1, V16-019-R2, V16-019-R3",
-    "Gate E: TC-AIQE-006: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-007: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-008: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-009: 状态 BLOCKED 不能计入产品 PASS",
     "Gate E: TC-AIQE-010: 状态 BLOCKED 不能计入产品 PASS",
-    "Gate E: product-results 仍有非 PASS: FAIL=0 BLOCKED=5 NOT_RUN=0",
+    "Gate E: product-results 仍有非 PASS: FAIL=0 BLOCKED=4 NOT_RUN=0",
     "Gate E: Runtime index commit_sha 960da41784c0 与实际验收 SHA c6b150f141b8 不一致",
     "Gate E: Runtime index environment=local-20261124 与要求 isolated-test 不一致",
     "Gate E: Runtime index ci_run_id=local-20261124，不是真实 CI 执行身份",
@@ -227,8 +226,8 @@
     "Gate E: TC-PLATFORM-009: duration_ms=0，不是有效执行记录",
     "Gate E: TC-PLATFORM-009: container Runner 缺少 immutable driver_image_digest",
     "Gate E: TC-PLATFORM-010: NOT_RUN 不能计入平台链路 PASS",
-    "Gate E: 矩阵产品 PASS 0 与本次执行 PASS 5 不一致，禁止混用历史结论",
-    "Gate E: 产品 TC 本次真实 PASS 仅 5/10，Gate E 不得 PASS",
+    "Gate E: 矩阵产品 PASS 0 与本次执行 PASS 6 不一致，禁止混用历史结论",
+    "Gate E: 产品 TC 本次真实 PASS 仅 6/10，Gate E 不得 PASS",
     "Gate E: 独立验收未完成: TC-AIQE-001, TC-AIQE-002, TC-AIQE-003, TC-AIQE-004, TC-AIQE-005, TC-AIQE-006, TC-AIQE-007, TC-AIQE-008, TC-AIQE-009, TC-AIQE-010",
     "Gate G: 独立验收未完成: V16-025-R1",
     "Gate G: acceptance 记录无效: TC-AIQE-001: 缺少 review_submitted_at（真实 GitHub review 提交时间）; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 reviewer_login; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 reviewer_user_id; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 pr_number; TC-AIQE-001: GitHub 身份校验 缺少 GitHub 身份字段 review_id"

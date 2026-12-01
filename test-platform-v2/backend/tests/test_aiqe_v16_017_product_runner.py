@@ -208,6 +208,8 @@ def test_config_null_runners_have_explicit_blocked_metadata():
             assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_004_overlay_chain.py"
         elif case["tc_id"] == "TC-AIQE-005":
             assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_005_verify.py"
+        elif case["tc_id"] == "TC-AIQE-006":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_006_verify.py"
         else:
             assert case["runner"] is None
             for field in ("blocked_by", "owner", "unblock_action"):
@@ -234,7 +236,8 @@ def test_plan_lists_ten_tcs_without_writing_results(tmp_path):
     assert payload["cases"][2]["planned_status"] == "RUNNABLE"
     assert payload["cases"][3]["planned_status"] == "RUNNABLE"
     assert payload["cases"][4]["planned_status"] == "RUNNABLE"
-    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][5:])
+    assert payload["cases"][5]["planned_status"] == "RUNNABLE"
+    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][6:])
     assert not output.exists()
 
 
