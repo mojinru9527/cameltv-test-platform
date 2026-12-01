@@ -200,6 +200,18 @@ def test_config_null_runners_have_explicit_blocked_metadata():
             assert case.get(field), f"{case['tc_id']} 缺少 {field}"
         if case["tc_id"] == "TC-AIQE-001":
             assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_001_contract_chain.py"
+        elif case["tc_id"] == "TC-AIQE-002":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_002_banner_chain.py"
+        elif case["tc_id"] == "TC-AIQE-003":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_003_retry_chain.py"
+        elif case["tc_id"] == "TC-AIQE-004":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_004_overlay_chain.py"
+        elif case["tc_id"] == "TC-AIQE-005":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_005_verify.py"
+        elif case["tc_id"] == "TC-AIQE-006":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_006_verify.py"
+        elif case["tc_id"] == "TC-AIQE-007":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_007_verify.py"
         else:
             assert case["runner"] is None
             for field in ("blocked_by", "owner", "unblock_action"):
@@ -222,7 +234,13 @@ def test_plan_lists_ten_tcs_without_writing_results(tmp_path):
     assert [case["tc_id"] for case in payload["cases"]] == list(TC_IDS)
     assert payload["summary"]["total"] == 10
     assert payload["cases"][0]["planned_status"] == "RUNNABLE"
-    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][1:])
+    assert payload["cases"][1]["planned_status"] == "RUNNABLE"
+    assert payload["cases"][2]["planned_status"] == "RUNNABLE"
+    assert payload["cases"][3]["planned_status"] == "RUNNABLE"
+    assert payload["cases"][4]["planned_status"] == "RUNNABLE"
+    assert payload["cases"][5]["planned_status"] == "RUNNABLE"
+    assert payload["cases"][6]["planned_status"] == "RUNNABLE"
+    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][7:])
     assert not output.exists()
 
 
@@ -341,3 +359,4 @@ def test_config_rejects_unexplained_null_runner(tmp_path):
     assert any("owner" in item for item in errors)
     assert any("unblock_action" in item for item in errors)
     assert any("blocked_status" in item for item in errors)
+

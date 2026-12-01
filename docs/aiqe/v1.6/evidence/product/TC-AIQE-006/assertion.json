@@ -1,0 +1,7 @@
+{
+  "assertion": [
+    "4344de27-ccba-40cd-9061-dbff4ee532e1",
+    "upstream.5xx_returns_blocked",
+    "BLOCKED"
+  ]
+}

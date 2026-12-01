@@ -1,0 +1,22 @@
+[
+  {
+    "assertion_key": "admin.create_banner_ok",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "business.banner_published",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "db.readonly_row_matches",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "public_api.returns_banner",
+    "status": "PASS",
+    "actual": true
+  }
+]
