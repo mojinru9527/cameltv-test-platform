@@ -206,6 +206,8 @@ def test_config_null_runners_have_explicit_blocked_metadata():
             assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_003_retry_chain.py"
         elif case["tc_id"] == "TC-AIQE-004":
             assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_004_overlay_chain.py"
+        elif case["tc_id"] == "TC-AIQE-005":
+            assert case["runner"]["entrypoint"] == "scripts/aiqe/per_tc/tc_005_verify.py"
         else:
             assert case["runner"] is None
             for field in ("blocked_by", "owner", "unblock_action"):
@@ -231,7 +233,8 @@ def test_plan_lists_ten_tcs_without_writing_results(tmp_path):
     assert payload["cases"][1]["planned_status"] == "RUNNABLE"
     assert payload["cases"][2]["planned_status"] == "RUNNABLE"
     assert payload["cases"][3]["planned_status"] == "RUNNABLE"
-    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][4:])
+    assert payload["cases"][4]["planned_status"] == "RUNNABLE"
+    assert all(case["planned_status"] == "BLOCKED" for case in payload["cases"][5:])
     assert not output.exists()
 
 
@@ -350,3 +353,4 @@ def test_config_rejects_unexplained_null_runner(tmp_path):
     assert any("owner" in item for item in errors)
     assert any("unblock_action" in item for item in errors)
     assert any("blocked_status" in item for item in errors)
+

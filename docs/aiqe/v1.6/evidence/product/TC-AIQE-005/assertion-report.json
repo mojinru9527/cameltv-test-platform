@@ -1,0 +1,22 @@
+[
+  {
+    "assertion_key": "concurrent.requests_all_responded",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "db.exactly_one_row",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "data.no_cross_tenant_leak",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "lock.serialized_execution",
+    "status": "PASS",
+    "actual": true
+  }
+]
