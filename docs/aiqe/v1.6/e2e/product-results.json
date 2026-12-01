@@ -477,23 +477,80 @@
     {
       "tc_id": "TC-AIQE-007",
       "baseline_version": "v1.6.2-hardening",
-      "status": "BLOCKED",
+      "status": "PASS",
       "runner": {
-        "name": "unregistered",
-        "type": "none",
-        "version": "0.0.0",
-        "entrypoint": null
+        "name": "tc007-runner-verify",
+        "type": "external_runner",
+        "version": "1.0.0",
+        "entrypoint": "scripts/aiqe/per_tc/tc_007_verify.py"
       },
-      "execution": null,
-      "assertions": [],
-      "artifacts": [],
-      "blocked_reason": "需要可强制 kill 浏览器的隔离 Runner；Worker crash/lease/fencing 场景另行保留，不能由本 TC 替代",
-      "blocked": {
-        "by": "需要可强制 kill 浏览器的隔离 Runner；Worker crash/lease/fencing 场景另行保留，不能由本 TC 替代",
-        "owner": "qa-automation",
-        "unblock_action": "接入隔离 Runner 故障注入（kill 浏览器/进程），实现 tc_007_runner_failure.py；由 FIX-004 交付",
-        "blocked_status": "BLOCKED"
+      "execution": {
+        "run_id": "db8f7dc4-e5b8-475b-a599-4a0cf4d1ade4",
+        "job_id": 15,
+        "tested_commit_sha": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
+        "environment": "isolated-test",
+        "started_at": "2026-12-01T04:44:19.552270+00:00",
+        "finished_at": "2026-12-01T04:44:25.039528+00:00",
+        "duration_ms": 5487
       },
+      "assertions": [
+        {
+          "assertion_id": "artifact.trace_preserved",
+          "platform_assertion_id": "f971b59e-6c57-4b8d-879c-db9537671256",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/assertion-report.json"
+        },
+        {
+          "assertion_id": "run.no_false_pass",
+          "platform_assertion_id": "d0193f1b-5935-4ad4-8e9f-2553465c1c6e",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/assertion-report.json"
+        },
+        {
+          "assertion_id": "run.status_error_or_blocked",
+          "platform_assertion_id": "83d7c5bb-257a-4b1b-85c5-9a36318ffcc0",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/assertion-report.json"
+        },
+        {
+          "assertion_id": "runner.failure_detected",
+          "platform_assertion_id": "31a9b32d-43f5-4180-b6b1-2b1cdc20ccc2",
+          "status": "PASS",
+          "evidence_ref": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/assertion-report.json"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": "6ecff15b-f5cd-41d9-8852-2d2953bd2394",
+          "kind": "artifact-list",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/artifact-list.json",
+          "sha256": "b6147856406bcd1c9153e84f3c1c4100d835b51f35321af1b9cd90aa6c55ff1f"
+        },
+        {
+          "artifact_id": "168156ce-683e-450a-a1db-dc4f32c7f906",
+          "kind": "assertion-report",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/assertion-report.json",
+          "sha256": "69a866f3f93ddf60dabd021fc18fa50baec8e16c685f06e576fcbe53809a0bbe"
+        },
+        {
+          "artifact_id": "2e6ffbae-1303-4619-912a-c5f16e761324",
+          "kind": "assertion",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/assertion.json",
+          "sha256": "ce767f46efb6958f01143e21889c2af057fd27e99c6541969d991a4171b92cde"
+        },
+        {
+          "artifact_id": "a52dd22c-bbaf-4995-ad6f-1ab19030a1a3",
+          "kind": "node",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/node.json",
+          "sha256": "680218a17c7eb1ec381ad986e33a268a68b2c981e3666dfcd9a8d70bd68c84a5"
+        },
+        {
+          "artifact_id": "9eda96c1-0edf-4f21-a3b3-780e84b90934",
+          "kind": "run",
+          "path": "docs/aiqe/v1.6/evidence/product/TC-AIQE-007/run.json",
+          "sha256": "397511e5d33266c8595a58706fb0fc13adb7e5b699b95038a8223273765d1d6f"
+        }
+      ],
       "started_at": "2026-11-28T13:06:50.297+00:00",
       "finished_at": "2026-11-28T13:06:50.297+00:00",
       "duration_ms": 0
@@ -572,31 +629,31 @@
     }
   ],
   "summary": {
-    "PASS": 6,
+    "PASS": 7,
     "FAIL": 0,
-    "BLOCKED": 4,
+    "BLOCKED": 3,
     "NOT_RUN": 0,
     "NOT_PROVEN": 0,
     "PARTIAL": 0,
     "WAIVED": 0,
     "UNKNOWN": 0,
     "total": 10,
-    "product_tc_pass": 6,
+    "product_tc_pass": 7,
     "product_tc_total": 10,
-    "executed": 6,
+    "executed": 7,
     "ga_ready": false
   },
   "verification": {
     "verified": true,
     "verified_commit_sha": "c6b150f141b8a48f744c9ef1ee17410f455289a5",
-    "verified_at": "2026-12-01T04:42:24.836+00:00",
+    "verified_at": "2026-12-01T04:44:42.214+00:00",
     "verifier": {
       "name": "verify_product_tc_results",
       "version": "1.0.0"
     },
     "errors": [],
-    "results_sha256": "0fdcfc159300ffda9bf4b2b50f08ade795d7937b3a92d39df15668f0bc0cff57",
-    "product_tc_pass": 6,
+    "results_sha256": "aed2e63343082f53443ba631ad1c396f63159e5a1653a3c8a9371e8dc4806490",
+    "product_tc_pass": 7,
     "product_tc_total": 10
   }
 }

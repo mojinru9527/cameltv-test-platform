@@ -1,0 +1,22 @@
+[
+  {
+    "assertion_key": "runner.failure_detected",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "run.status_error_or_blocked",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "artifact.trace_preserved",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "run.no_false_pass",
+    "status": "PASS",
+    "actual": true
+  }
+]
