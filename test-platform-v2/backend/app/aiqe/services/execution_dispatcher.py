@@ -94,6 +94,9 @@ def enqueue_node_run(
     }
     if graph:
         payload["graph"] = graph
+    if run.source_type == "sports_qa":
+        payload["sports_qa"] = True
+        payload["sports_qa_runner_node"] = (run.environment_snapshot_json or {}).get("sports_runner_node", "")
     job = ExecutionJob(
         project_id=run.project_id,
         kind=kind,

@@ -212,6 +212,7 @@ def _upload_evidence(
     node_id: str,
     job_id: int,
     execution,
+    fencing_token: int | None = None,
 ) -> bool:
     files = []
     for item in getattr(execution, "evidence", []) or []:
@@ -222,7 +223,7 @@ def _upload_evidence(
     resp = client.post(
         f"/api/v1/execution-jobs/{job_id}/evidence",
         headers=headers,
-        params={"node_id": node_id},
+        params={"node_id": node_id, **({"fencing_token": fencing_token} if fencing_token else {})},
         files=files,
     )
     resp.raise_for_status()
@@ -277,6 +278,8 @@ def run_once(
         )
     else:
         try:
+            if payload.get("sports_qa") and node.driver_key == "playwright":
+                resolved_input["_sports_readonly"] = True
             execution = node_executor.execute_node(
                 node, policy_context=policy, input_override=resolved_input
             )
@@ -287,6 +290,9 @@ def run_once(
                 detail={"error": f"{type(exc).__name__}: {exc}"},
                 data={"worker_failure": True},
             )
+    if payload.get("sports_qa"):
+        from app.services.sports_qa_evidence import redact_runner_execution
+        execution = redact_runner_execution(execution, resolved_input)
     ok = execution.status == "PASSED"
     result = {
         "status": execution.status,
@@ -307,7 +313,7 @@ def run_once(
     if upload_evidence:
         try:
             evidence_uploaded = _upload_evidence(
-                client, headers, node_id, job_id, execution
+                client, headers, node_id, job_id, execution, fencing_token=fencing_token
             )
         except Exception as exc:  # noqa: BLE001 - 证据上传失败不应吞掉执行结论
             result["evidence_upload_error"] = f"{type(exc).__name__}: {exc}"
@@ -336,9 +342,9 @@ def main() -> int:
     parser.add_argument("--base-url", default="http://127.0.0.1:18000")
     parser.add_argument("--project-id", type=int, required=True)
     parser.add_argument("--node-id", default="local-device-runner")
-    parser.add_argument("--agent-token", default="")
+    parser.add_argument("--agent-token", default=os.environ.get("CAMELTV_NODE_TOKEN", ""))
     parser.add_argument("--username", default="")
-    parser.add_argument("--password", default="")
+    parser.add_argument("--password", default=os.environ.get("CAMELTV_PASSWORD", ""))
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--interval", type=float, default=3.0)
     parser.add_argument("--max-iterations", type=int, default=0)

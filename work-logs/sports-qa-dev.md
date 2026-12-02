@@ -1,0 +1,13 @@
+# 体育 QA Agent 实现记录
+
+新增：模型与迁移、Pydantic schema、套件校验/服务/报告/证据/目标策略模块、体育API和前端页、CLI与PowerShell入口、测试和运行手册。
+
+有条件扩展已有实现：AIQE dispatcher仅为sports_qa载荷增加标识；Resolver仅为sports_qa调用策略交集；执行收口仅为sports_qa导入证据并更新已脱敏状态；Runner读取环境凭据并为体育执行做上传前脱敏；Playwright可选storage_state默认None，既有调用不变。
+
+11个新API均在 `/api/v1/sports-qa/`；原407个API保持。路由基线已检查旧集合是新集合的子集，只加入专项路径。
+
+隔离：未修改main控制工作树或既有fix/aiqe-v162-audit-completion工作树；未复制private目录，不读取未来娃屿密钥。
+
+运行和依赖：不引入Temporal、LangGraph或新包；使用现有Python3.12、Playwright、httpx和React依赖。当前默认node18不满足仓库要求，验证使用Codex捆绑的Node24。
+
+迁移新增后同步追踪矩阵及两份生成文档的migration head。Windows下发布审计调用裸python会落到缺少yaml的基础解释器，修为sys.executable，继续使用现有校验逻辑与验收结论。预览启动脚本按本工作树路径与已知入口识别进程，兼容venv父进程退出，防止误用回收PID。

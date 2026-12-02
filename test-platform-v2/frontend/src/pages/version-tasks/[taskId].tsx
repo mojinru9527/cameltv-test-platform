@@ -4,6 +4,7 @@ import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitl
 import { buildReleasePackage, createDefectDraft, getRegressionSet, getVersionTask, listRuns, notifyRelease, releaseTask, startRun, syncDefect, type RegressionItem, type ReleasePackage, type VersionTask, type VersionTaskRun } from '@/api/versionTask'
 import { toast } from 'sonner'
 import { FAILURE_KIND_LABEL, FAILURE_KIND_TONE, RUN_STATUS_TO_VARIANT, TASK_STATUS_LABEL } from './statusLabels'
+import { SportsQaEntry } from '@/pages/sports-qa'
 
 export function isPassVerdictAllowed(run?: VersionTaskRun): boolean {
   return Boolean(run && run.passed > 0 && run.failed === 0 && run.skipped === 0 && run.blocked === 0)
@@ -126,6 +127,7 @@ export default function VersionTaskRunPage() {
 
   return (
     <PageShell title={task ? `版本验收 · ${task.title}` : '版本验收'}>
+      <SportsQaEntry versionTaskId={id} />
       <Card>
         <CardHeader>
           <CardTitle>执行与证据</CardTitle>

@@ -1,0 +1,81 @@
+import client from './client'
+
+export interface SportsSuite {
+  id: string
+  name: string
+  checksum: string
+  approved_by: number | null
+  expires_at: string | null
+  environment_id: number
+  definition: { cases: { case_id: string; title: string; platform: string; source_ref: string }[] }
+}
+
+export interface SportsSessionSummary {
+  session_id: string
+  run_id: string
+  status: string
+  suite_id: string
+  version_task_id?: number | null
+}
+
+export interface SportsReport extends SportsSessionSummary {
+  terminal: boolean
+  outcome: string
+  total: number
+  passed: number
+  failed: number
+  blocked: number
+  not_run: number
+  not_proven: number
+  first_passed: number
+  cleanup_status: string
+  release_recommendation: string
+  preflight: { issues?: { code: string; message: string }[] }
+  cases: {
+    case_id: string; title: string; platform: string; outcome: string; first_outcome: string
+    reasons: string[]; artifact_ids: string[]; failure_category: string | null
+  }[]
+  consistency: { rule_id: string; status: string; reason?: string }[]
+  defect_drafts: { case_id: string; title: string; note: string }[]
+}
+
+export async function sportsStatus(signal?: AbortSignal): Promise<{ enabled: boolean }> {
+  return client.get('/sports-qa/status', { signal }) as unknown as Promise<{ enabled: boolean }>
+}
+
+export async function sportsSuites(signal?: AbortSignal): Promise<SportsSuite[]> {
+  return client.get('/sports-qa/suites', { signal }) as unknown as Promise<SportsSuite[]>
+}
+
+export async function importSportsSuite(data: unknown): Promise<SportsSuite> {
+  return client.post('/sports-qa/suites', data) as unknown as Promise<SportsSuite>
+}
+
+export async function approveSportsSuite(suite: SportsSuite): Promise<SportsSuite> {
+  return client.post(`/sports-qa/suites/${suite.id}/approve`, {
+    expected_checksum: suite.checksum, valid_hours: 24,
+  }) as unknown as Promise<SportsSuite>
+}
+
+export async function sportsPreflight(id: string): Promise<{ ok: boolean; issues: { code: string; message: string }[] }> {
+  return client.get(`/sports-qa/suites/${id}/preflight`) as unknown as Promise<{ ok: boolean; issues: { code: string; message: string }[] }>
+}
+
+export async function launchSportsSuite(suiteId: string, versionTaskId?: number): Promise<SportsReport> {
+  return client.post('/sports-qa/sessions', {
+    suite_id: suiteId, version_task_id: versionTaskId,
+    idempotency_key: crypto.randomUUID(),
+  }) as unknown as Promise<SportsReport>
+}
+
+export async function sportsSessions(signal?: AbortSignal): Promise<SportsSessionSummary[]> {
+  return client.get('/sports-qa/sessions', { signal }) as unknown as Promise<SportsSessionSummary[]>
+}
+
+export async function sportsReport(id: string, signal?: AbortSignal): Promise<SportsReport> {
+  return client.get(`/sports-qa/sessions/${id}`, { signal }) as unknown as Promise<SportsReport>
+}
+
+export async function cancelSportsSession(id: string): Promise<SportsReport> {
+  return client.post(`/sports-qa/sessions/${id}/cancel`) as unknown as Promise<SportsReport>
+}

@@ -43,6 +43,7 @@ const LanhuEvidenceJobDetail = lazy(() => import('@/pages/lanhu-evidence/JobDeta
 const VersionTaskListPage = lazy(() => import('@/pages/version-tasks/list'))
 const VersionTasksPage = lazy(() => import('@/pages/version-tasks'))
 const VersionTaskRunPage = lazy(() => import('@/pages/version-tasks/[taskId]'))
+const SportsQaPage = lazy(() => import('@/pages/sports-qa'))
 const RunListPage = lazy(() => import('@/pages/runs'))
 const RunDetailPage = lazy(() => import('@/pages/runs/detail'))
 
@@ -296,6 +297,7 @@ export const router = createBrowserRouter([
       { path: 'version-tasks', element: <PageLoader><VersionTaskListPage /></PageLoader> },
       { path: 'version-tasks/new', element: <PageLoader><VersionTasksPage /></PageLoader> },
       { path: 'version-tasks/:taskId', element: <PageLoader><VersionTaskRunPage /></PageLoader> },
+      { path: 'sports-qa', element: <RequirePermission code="mission:list"><PageLoader><SportsQaPage /></PageLoader></RequirePermission> },
       // (batch-336) 执行中心 = 菜单权限点 menu:aiqe_runs 的门禁页面；无权限渲染 403
       {
         path: 'runs',

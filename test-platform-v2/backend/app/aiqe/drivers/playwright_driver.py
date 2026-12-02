@@ -188,10 +188,14 @@ class PlaywrightDriver:
         timeout_ms: int = 30000,
         playwright_factory: Callable[[], Any] | None = None,
         validator: SafeTargetValidator | None = None,
+        storage_state: dict[str, Any] | None = None,
+        trace_sources: bool = True,
     ) -> None:
         # V16-001/002：浏览器授权只能来自服务端解析的 TargetPolicy，
         # 禁止 Workflow 自带 allowed_hosts / allow_private 作为授权依据。
         self.policy = policy
+        self._storage_state = storage_state
+        self._trace_sources = trace_sources
         self.headless = headless
         self.evidence_dir = Path(evidence_dir) if evidence_dir else None
         self.timeout_ms = max(1, int(timeout_ms))
@@ -253,7 +257,7 @@ class PlaywrightDriver:
             # V16-002：在任何 Page 创建/导航前安装全请求链拦截。
             self._install_request_guards()
             try:
-                self._context.tracing.start(screenshots=True, snapshots=True, sources=True)
+                self._context.tracing.start(screenshots=True, snapshots=True, sources=self._trace_sources)
                 self._trace_started = True
             except Exception:
                 self._trace_started = False
@@ -270,11 +274,14 @@ class PlaywrightDriver:
     # ── V16-002 请求链拦截 ─────────────────────────────────────────────
     def _context_kwargs(self) -> dict[str, Any]:
         """V16-002：Service Worker 可绕过 context.route，必须在上下文层禁用。"""
-        return {
+        kwargs = {
             "viewport": {"width": 1440, "height": 900},
             "ignore_https_errors": False,
             "service_workers": "block",
         }
+        if self._storage_state is not None:
+            kwargs["storage_state"] = self._storage_state
+        return kwargs
 
     def _on_egress_denial(self, entry: dict[str, Any]) -> None:
         """代理层拒绝（含 redirect / 隧道 / WebSocket）并入统一安全证据。"""

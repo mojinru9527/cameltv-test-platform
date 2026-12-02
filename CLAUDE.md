@@ -43,6 +43,8 @@ related: ["test-platform-v2/CLAUDE.md", "docs/adr/README.md", "COMMANDS.md"]
 
 ## 关键约定
 
+- 体育专项 Agent：`docs/sports-qa/README.md`；`SPORTS_QA_PROJECT_IDS` 默认空值。新功能以 `/sports-qa` 和 `source_type=sports_qa` 隔离；禁止将只读本地演示宣传为体育真实环境或App验收。
+
 - **版本号**：引用蓝湖「更新日志」页产品手写版本号（用户端 14.1.0 / 运营后台 8.2.0），非系统版本号
 - **用例规范**：所有功能用例和接口用例必须遵循 [tests/test-case-standards/](tests/test-case-standards/) 下的标准
 - **命名规范**：测试用例 `TC-{模块}-{编号}.md`，需求文档 `{系统}-{版本}-需求规格说明书.md`

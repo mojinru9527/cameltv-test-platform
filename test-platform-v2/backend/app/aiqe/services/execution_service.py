@@ -298,7 +298,16 @@ def _upload_binary_artifact(
             )
         except Exception:
             pass
-    hits = evidence_redactor.scan_bytes(file.content, known_secrets=known_secrets)
+    if run.source_type == "sports_qa" and file.artifact_type == "trace":
+        from app.services.sports_qa_evidence import sanitize_trace
+        try:
+            sanitized = sanitize_trace(file.content, known_secrets=known_secrets)
+            file = file.model_copy(update={"content": sanitized})
+            hits = []  # Archive members were individually redacted and scanned.
+        except (ValueError, OSError):
+            hits = ["trace_sanitization_failed"]
+    else:
+        hits = evidence_redactor.scan_bytes(file.content, known_secrets=known_secrets)
     if hits:
         _event(
             db,
@@ -392,6 +401,16 @@ def persist_execution_evidence(
         )
         if artifact_id:
             artifact_ids.append(artifact_id)
+    if run.source_type == "sports_qa":
+        # put_artifact's legacy path does not persist its redaction_status argument.
+        # These bytes have already passed the redactors above; scope the projection
+        # repair to sports rather than changing historical projects' artifact state.
+        from app.aiqe.models.artifact import RunArtifact
+        for artifact_id in artifact_ids:
+            artifact = db.get(RunArtifact, artifact_id)
+            if artifact is not None:
+                artifact.redaction_status = "sanitized"
+        db.flush()
     return artifact_ids
 
 
@@ -1241,6 +1260,18 @@ def complete_from_external_report(
         data=dict(data),
         evidence=[],
     )
+    if run.source_type == "sports_qa":
+        # Sports uses the existing external protocol but requires persisted screenshot/trace bytes.
+        # Other projects retain their existing report interpretation.
+        from app.services.sports_qa_evidence import bundle_files
+        from app.services.execution_evidence_store import EvidenceStoreError
+
+        execution.detail = dict(reported.get("detail") or {})
+        try:
+            execution.evidence = bundle_files(job.id, int(fencing_token))
+        except (EvidenceStoreError, OSError, KeyError):
+            execution.status = "BLOCKED"
+            execution.error_class = "SPORTS_EVIDENCE_CORRUPTED"
     known_secrets: list[str] = []
     try:
         vault = get_secret_vault()

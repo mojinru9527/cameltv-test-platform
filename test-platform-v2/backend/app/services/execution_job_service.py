@@ -182,6 +182,9 @@ def claim_job(db: Session, *, node_id: str, project_id: int) -> ExecutionJob | N
         .with_for_update(skip_locked=True)
     ).all()
     for job in rows:
+        sports_payload = _loads(job.payload_json, {})
+        if sports_payload.get("sports_qa") and sports_payload.get("sports_qa_runner_node") != node_id:
+            continue
         if capabilities and job.kind not in capabilities:
             continue
         current = now()

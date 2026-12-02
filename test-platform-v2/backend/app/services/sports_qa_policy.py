@@ -1,0 +1,51 @@
+"""Intersect a server TargetPolicy with the sports session's approved scope."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, datetime
+from urllib.parse import urlsplit
+
+from sqlalchemy import select
+
+from app.aiqe.security.target_policy import PolicyDecision, TargetPolicy
+from app.models.sports_qa import SportsQaSession
+from app.services.sports_qa_service import digest, enabled
+
+
+def narrow_policy(db, run, policy: TargetPolicy) -> TargetPolicy:
+    row = db.scalar(select(SportsQaSession).where(SportsQaSession.execution_run_id == run.id))
+
+    def denied(reason):
+        return TargetPolicy.deny_all(project_id=run.project_id, environment_id=run.environment_id, reason=reason)
+
+    if row is None or row.project_id != run.project_id or not enabled(run.project_id):
+        return denied("SPORTS_SESSION_REQUIRED")
+    if digest(row.manifest_json.get("suite_definition") or {}) != row.suite_checksum:
+        return denied("SPORTS_SESSION_CHANGED")
+    expiry = datetime.fromisoformat(row.manifest_json["approval_expires_at"])
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=UTC)
+    if expiry <= datetime.now(UTC):
+        return denied("SPORTS_APPROVAL_EXPIRED")
+    if policy.decision is not PolicyDecision.ALLOW:
+        return policy
+    targets = [urlsplit(value) for value in row.manifest_json["suite_definition"]["origins"]]
+    if any(
+        not policy.allows_host(target.hostname or "")
+        or (target.port or (443 if target.scheme == "https" else 80)) not in policy.allowed_ports
+        or target.scheme not in policy.allowed_schemes
+        for target in targets
+    ):
+        return denied("SPORTS_TARGET_NOT_AUTHORIZED")
+    return replace(
+        policy,
+        allowed_hosts=tuple(sorted({target.hostname for target in targets})),
+        allowed_ports=tuple(sorted({target.port or (443 if target.scheme == "https" else 80) for target in targets})),
+        allowed_schemes=tuple(sorted({target.scheme for target in targets})),
+        allowed_methods=tuple(method for method in policy.allowed_methods if method in {"GET", "HEAD"}),
+        max_redirects=0,
+        allow_cross_host_redirect=False,
+        expires_at=min(policy.expires_at, expiry) if policy.expires_at else expiry,
+        policy_hash="",
+    )

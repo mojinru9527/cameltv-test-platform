@@ -588,10 +588,24 @@ def _execute_playwright(
             detail={"reason": "缺少 url/actions"},
             data={"error": "missing url/actions"},
         )
+    storage_kwargs: dict[str, Any] = {}
+    if spec_input.get("_sports_readonly"):
+        # Black-box evidence needs DOM/network/action traces, not bundled local source files.
+        storage_kwargs["trace_sources"] = False
+    if spec_input.get("sports_storage_state"):
+        import json
+        try:
+            state = json.loads(spec_input["sports_storage_state"])
+            if not isinstance(state, dict) or set(state) - {"cookies", "origins"}:
+                raise ValueError("invalid state")
+            storage_kwargs["storage_state"] = state
+        except (TypeError, ValueError):
+            return NodeExecution(status="BLOCKED", error_class="SPORTS_AUTH_STATE_INVALID")
     driver = PlaywrightDriver(
         headless=bool(spec_input.get("headless", True)),
         timeout_ms=max(1, int(spec_input.get("timeout_ms") or 30000)),
         policy=policy_context,
+        **storage_kwargs,
     )
     try:
         result = driver.execute(spec_input)

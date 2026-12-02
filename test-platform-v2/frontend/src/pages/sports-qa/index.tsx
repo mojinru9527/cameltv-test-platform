@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageShell } from '@/ui'
+import { useAuthStore } from '@/stores/auth'
+import {
+  approveSportsSuite, cancelSportsSession, importSportsSuite, launchSportsSuite,
+  sportsPreflight, sportsReport, sportsSessions, sportsStatus, sportsSuites,
+} from '@/api/sportsQa'
+
+const labels: Record<string, string> = {
+  PASS: '通过', FAIL: '失败', BLOCKED: '阻塞', NOT_PROVEN: '证据不足', NOT_RUN: '未执行',
+  QUEUED: '排队中', RUNNING: '执行中', COMPLETED: '执行结束', CANCELED: '已取消', ERROR: '执行异常',
+  CONSISTENT: '一致', INCONSISTENT: '不一致', UNVERIFIABLE: '无法验证',
+}
+const text = (value: string) => labels[value] ?? value
+
+export function SportsQaEntry({ versionTaskId }: { versionTaskId: number }) {
+  const projectId = useAuthStore((state) => state.currentProjectId)
+  const [enabledProject, setEnabledProject] = useState<number | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    if (projectId) void sportsStatus(controller.signal).then((result) => {
+      if (!controller.signal.aborted) setEnabledProject(result.enabled ? projectId : null)
+    }).catch(() => undefined)
+    return () => controller.abort()
+  }, [projectId])
+  if (!projectId || enabledProject !== projectId) return null
+  return <Link className="text-primary underline underline-offset-4" to={`/sports-qa?versionTaskId=${versionTaskId}`}>进入体育测试 Agent</Link>
+}
+
+function SportsWorkspace({ projectId }: { projectId: number }) {
+  const cache = useQueryClient()
+  const [search] = useSearchParams()
+  const versionTaskId = Number(search.get('versionTaskId')) || undefined
+  const [suiteId, setSuiteId] = useState('')
+  const [sessionId, setSessionId] = useState('')
+  const [reviewed, setReviewed] = useState(false)
+  const [preflightText, setPreflightText] = useState('')
+  const permissions = useAuthStore((state) => state.permissions)
+  const can = (permission: string) => permissions.includes('*') || permissions.includes(permission)
+  const status = useQuery({ queryKey: ['sports-qa-enabled', projectId], queryFn: ({ signal }) => sportsStatus(signal) })
+  const suites = useQuery({ queryKey: ['sports-suites', projectId], queryFn: ({ signal }) => sportsSuites(signal), enabled: status.data?.enabled === true })
+  const sessions = useQuery({ queryKey: ['sports-sessions', projectId], queryFn: ({ signal }) => sportsSessions(signal), enabled: status.data?.enabled === true, refetchInterval: 5000 })
+  const report = useQuery({
+    queryKey: ['sports-report', projectId, sessionId], queryFn: ({ signal }) => sportsReport(sessionId, signal),
+    enabled: Boolean(sessionId), refetchInterval: (query) => query.state.data?.terminal ? false : 3000,
+  })
+  const suite = suites.data?.find((item) => item.id === suiteId)
+  const action = useMutation({
+    mutationFn: async (kind: 'approve' | 'preflight' | 'launch' | 'cancel') => {
+      if (kind === 'cancel') return cancelSportsSession(sessionId)
+      if (!suite) throw new Error('请先选择体育套件')
+      if (kind === 'approve') { await approveSportsSuite(suite); setReviewed(false); return }
+      if (kind === 'preflight') {
+        const result = await sportsPreflight(suite.id)
+        setPreflightText(result.ok ? '预检通过，可以执行。' : result.issues.map((item) => `${item.code}：${item.message}`).join('\n'))
+        return
+      }
+      const result = await launchSportsSuite(suite.id, versionTaskId)
+      setSessionId(result.session_id)
+    },
+    onSuccess: () => { void cache.invalidateQueries({ queryKey: ['sports-suites', projectId] }); void cache.invalidateQueries({ queryKey: ['sports-sessions', projectId] }); void cache.invalidateQueries({ queryKey: ['sports-report', projectId] }) },
+    onError: (error: Error) => toast.error(error.message),
+  })
+  const upload = useMutation({
+    mutationFn: async (file: File) => importSportsSuite(JSON.parse(await file.text()) as unknown),
+    onSuccess: (result) => { setSuiteId(result.id); setReviewed(false); void cache.invalidateQueries({ queryKey: ['sports-suites', projectId] }) },
+    onError: (error: Error) => toast.error(error.message),
+  })
+  if (status.isPending) return <p role="status">正在读取体育项目配置…</p>
+  if (status.error) return <p role="alert">{status.error.message}</p>
+  if (!status.data?.enabled) return <p>当前项目未启用体育测试 Agent，请切换到已配置的体育项目。</p>
+  return <div className="space-y-6">
+    <p className="text-muted-foreground">审核已确认的测试范围后，自动执行接口、用户端和后台检查，并汇总证据。当前仅开放只读冒烟。{versionTaskId ? ` 本次关联版本任务 #${versionTaskId}。` : ''}</p>
+    <Card><CardHeader><CardTitle>测试套件</CardTitle></CardHeader><CardContent className="space-y-4">
+      {can('mission:execute') && <label className="block">导入审核用的套件文件 <input className="ml-3" type="file" accept="application/json,.json" aria-label="导入体育套件" disabled={upload.isPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) upload.mutate(file) }} /></label>}
+      <label className="block">选择套件 <select className="ml-3 rounded border bg-background p-2" value={suiteId} onChange={(event) => { setSuiteId(event.target.value); setReviewed(false); setPreflightText('') }}><option value="">请选择</option>{suites.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      {suites.error && <p role="alert">{suites.error.message}</p>}
+      {suite && <>
+        <p>共 {suite.definition.cases.length} 条用例 · 环境 #{suite.environment_id} · {suite.expires_at ? `授权有效期至 ${new Date(suite.expires_at).toLocaleString()}` : '待审批'}</p>
+        <ul className="space-y-1">{suite.definition.cases.map((item) => <li key={item.case_id}>{item.case_id} · {item.platform} · {item.title} <span className="text-muted-foreground">（依据：{item.source_ref}）</span></li>)}</ul>
+        <details><summary className="cursor-pointer">核对目标、步骤与断言的完整审批范围</summary><pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border p-3 text-xs">{JSON.stringify(suite.definition, null, 2)}</pre></details>
+        {can('execution:manage') && <label className="flex gap-2"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />我已核对套件文件的目标环境、完整步骤和预期依据，授权该冻结套件运行 24 小时。</label>}
+        <div className="flex flex-wrap gap-3">
+          {can('execution:manage') && <Button disabled={!reviewed || action.isPending} onClick={() => action.mutate('approve')}>批准套件</Button>}
+          <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate('preflight')}>检查运行条件</Button>
+          {can('mission:execute') && <Button disabled={!suite.approved_by || action.isPending} onClick={() => action.mutate('launch')}>开始体育冒烟</Button>}
+        </div>
+        {preflightText && <pre className="whitespace-pre-wrap text-sm" role="status">{preflightText}</pre>}
+      </>}
+    </CardContent></Card>
+    <Card><CardHeader><CardTitle>运行记录</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">
+      {sessions.data?.map((item) => <Button key={item.session_id} variant="outline" onClick={() => setSessionId(item.session_id)}>{item.session_id.slice(0, 8)} · {text(item.status)}</Button>)}
+      {!sessions.data?.length && <p>尚无运行记录。</p>}
+      {sessions.error && <p role="alert">{sessions.error.message}</p>}
+    </CardContent></Card>
+    {report.error && <p role="alert">{report.error.message}</p>}
+    {report.data && <Card><CardHeader><CardTitle>执行与证据</CardTitle></CardHeader><CardContent className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3"><Badge>{text(report.data.status)}</Badge><strong>{text(report.data.outcome)}</strong><span>通过 {report.data.passed}/{report.data.total} · 首轮通过 {report.data.first_passed}/{report.data.total}</span></div>
+      <p>失败 {report.data.failed} · 阻塞 {report.data.blocked} · 未执行 {report.data.not_run} · 证据不足 {report.data.not_proven}</p>
+      <p>{report.data.release_recommendation}</p>
+      {report.data.preflight.issues?.map((item, index) => <p key={`${item.code}-${index}`} role="alert">{item.code}：{item.message}</p>)}
+      {report.data.cases.map((item) => <div key={item.case_id} className="rounded border p-3">
+        <p><strong>{item.case_id} · {item.title}</strong> · {text(item.outcome)}</p>
+        {item.reasons.length > 0 && <p className="break-words text-sm">{item.reasons.join('；')}</p>}
+        <p className="text-sm text-muted-foreground">{item.failure_category ? `待核查分类：${item.failure_category} · ` : ''}证据 {item.artifact_ids.length} 份</p>
+      </div>)}
+      {report.data.consistency.map((item) => <p key={item.rule_id}>{item.rule_id}：{text(item.status)} {item.reason ?? ''}</p>)}
+      {report.data.defect_drafts.map((item) => <p key={item.case_id}>缺陷草稿：{item.title}（{item.note}）</p>)}
+      <p className="text-sm text-muted-foreground">资源处置：{report.data.cleanup_status === 'NOT_REQUIRED_READONLY' ? '只读运行，无业务数据需要恢复' : '等待运行结束'}。原生 App 未纳入本套件。</p>
+      <Link className="text-primary underline" to={`/runs/${report.data.run_id}`}>查看原始步骤、断言和证据文件</Link>
+      {!report.data.terminal && can('mission:execute') && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate('cancel')}>取消本次运行</Button>}
+    </CardContent></Card>}
+  </div>
+}
+
+export default function SportsQaPage() {
+  const projectId = useAuthStore((state) => state.currentProjectId)
+  return <PageShell title="体育测试 Agent"><Link className="text-primary underline" to="/version-tasks">返回版本任务</Link>{projectId ? <SportsWorkspace key={projectId} projectId={projectId} /> : <p>请先选择体育项目。</p>}</PageShell>
+}

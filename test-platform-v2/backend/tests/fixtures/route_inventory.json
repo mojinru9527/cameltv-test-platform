@@ -1,5 +1,5 @@
 {
-  "count": 407,
+  "count": 418,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -1172,6 +1172,50 @@
     {
       "path": "/api/v1/schedules/{schedule_id}/trigger",
       "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/contracts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/design",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/sessions",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/sessions",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/sessions/{session_id}",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/sessions/{session_id}/cancel",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/status",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/suites",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/suites",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/suites/{suite_id}/approve",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/suites/{suite_id}/preflight",
+      "method": "GET"
     },
     {
       "path": "/api/v1/system/audit-logs",

@@ -1,0 +1,33 @@
+{
+  "name": "体育只读冒烟示例（必须替换为实际契约和页面）",
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": ["https://api.sports-test.invalid", "https://web.sports-test.invalid", "https://admin.sports-test.invalid"],
+  "cases": [
+    {
+      "case_id": "S01", "title": "已知赛事查询", "platform": "api", "source_ref": "REPLACE-WITH-CONFIRMED-REQUIREMENT",
+      "node": {
+        "driver": "http", "input": {"url": "https://api.sports-test.invalid/matches/known-fixture", "method": "GET"},
+        "assertions": [
+          {"assertion_key": "http", "oracle_layer": "REQ", "oracle_ref": "REPLACE-WITH-CONTRACT", "type": "http_status", "expected": 200, "severity": "P0"},
+          {"assertion_key": "business", "oracle_layer": "REQ", "oracle_ref": "REPLACE-WITH-BUSINESS-RULE", "type": "jsonpath", "path": "$.status", "expected": "REPLACE-WITH-ACTUAL-SUCCESS-CODE", "severity": "P0"}
+        ]
+      }
+    },
+    {
+      "case_id": "S06", "title": "体育用户端已知内容", "platform": "web", "source_ref": "REPLACE-WITH-CONFIRMED-REQUIREMENT",
+      "node": {
+        "driver": "playwright", "input": {"url": "https://web.sports-test.invalid/", "actions": [{"type": "assert_text", "selector": "body", "expected": "REPLACE-WITH-KNOWN-CONTENT"}]},
+        "assertions": [{"assertion_key": "content", "oracle_layer": "REQ", "oracle_ref": "REPLACE-WITH-FIXTURE", "type": "text_contains", "expected": "REPLACE-WITH-KNOWN-CONTENT", "severity": "P0"}]
+      }
+    },
+    {
+      "case_id": "S11", "title": "体育后台只读查询", "platform": "admin", "source_ref": "REPLACE-WITH-CONFIRMED-REQUIREMENT",
+      "node": {
+        "driver": "playwright", "input": {"url": "https://admin.sports-test.invalid/content", "sports_storage_state": "${SECRET:SPORTS_ADMIN_STATE}", "actions": [{"type": "assert_text", "selector": "body", "expected": "REPLACE-WITH-OWNED-RECORD"}]},
+        "assertions": [{"assertion_key": "record", "oracle_layer": "REQ", "oracle_ref": "REPLACE-WITH-READONLY-FIXTURE", "type": "text_contains", "expected": "REPLACE-WITH-OWNED-RECORD", "severity": "P0"}]
+      }
+    }
+  ],
+  "consistency_rules": []
+}

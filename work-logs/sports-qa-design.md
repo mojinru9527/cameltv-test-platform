@@ -1,0 +1,13 @@
+# 体育 QA Agent 设计与偏差说明
+
+数据：`sports_qa_suites` 保存项目/测试环境/Workflow/套件Hash及真实审批人和有效期；`sports_qa_sessions` 保存幂等身份、版本任务关联、执行Run及不可变套件快照。
+
+执行：调用现有launch_run，HTTP请求只调度、不执行浏览器。AIQE NodeRun/StepAttempt/Assertion/Artifact为事实源。体育单独source_type；只有该source进入新增证据转换及目标收敛，其他source沿用原行为。
+
+权限：mission:list读取；mission:execute导入/执行；execution:manage审批。项目开关默认为空。后台驱动以Secret引用注入独立storage_state；不引入任意脚本执行工具。
+
+网络：已有服务端TargetPolicy与套件已批准origin求交，运行时再次检查期限，不允许扩大项目原授权；只读GET/HEAD、禁止跨域重定向；私网仍需管理员显式授权。
+
+证据：上传要求fencing token；按job/attempt校验manifest，归入当前AIQE Attempt。Trace解包后逐文本成员结构化脱敏、已知凭据替换和归档大小约束；不对随机压缩字节套用邮箱正则，以避免合法Trace误拒。重新压缩后的证据独立计算存储Hash，报告再次读文件验Hash。
+
+与原落地方案的显式差异：保留原版本任务run API，新增体育Session入口避免影响未来娃屿；体育Suite审核直接复用Workflow冻结而不让模型调用create_draft/launch工具；一致性首版仅做可比采样，不宣称实现写事件SLA；CLI loop承接首期周期运行，未新增自动审批权限。
