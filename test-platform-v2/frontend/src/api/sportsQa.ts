@@ -34,6 +34,8 @@ export interface SportsReport extends SportsSessionSummary {
   cases: {
     case_id: string; title: string; platform: string; outcome: string; first_outcome: string
     reasons: string[]; artifact_ids: string[]; failure_category: string | null
+    diagnostic?: { code: string; message: string; target_url: string; page_url: string }
+    evidence?: { id: string; type: string }[]
   }[]
   consistency: { rule_id: string; status: string; reason?: string }[]
   defect_drafts: { case_id: string; title: string; note: string }[]

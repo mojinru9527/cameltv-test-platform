@@ -88,7 +88,7 @@ def suite_dict(row: SportsQaSuite) -> dict:
         "environment_id": row.environment_id,
         "checksum": row.checksum,
         "approved_by": row.approved_by,
-        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+        "expires_at": _utc(row.expires_at).isoformat() if row.expires_at else None,
         "definition": row.definition_json,
         "workflow_id": row.workflow_id,
     }

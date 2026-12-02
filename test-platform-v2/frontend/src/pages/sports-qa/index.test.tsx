@@ -58,4 +58,33 @@ describe('体育专项入口', () => {
     expect(screen.queryByRole('button', { name: '批准套件' })).toBeNull()
     expect(screen.queryByRole('button', { name: '开始体育冒烟' })).toBeNull()
   })
+
+  it('批准后显示成功和真实审批状态，不沿用名称中的待审核', async () => {
+    const suite = { id: 'suite-1', name: '体育基线（待审核）', checksum: 'a'.repeat(64), approved_by: null,
+      expires_at: null, environment_id: 1, definition: { cases: [] } }
+    const approved = { ...suite, approved_by: 1, expires_at: new Date(Date.now() + 86400000).toISOString() }
+    mocks.sportsSuites.mockResolvedValueOnce([suite]).mockResolvedValue([approved])
+    mocks.approveSportsSuite.mockResolvedValue(approved)
+    mount()
+    await screen.findByRole('option', { name: '体育基线' })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'suite-1' } })
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: '批准套件' }))
+    await screen.findByText(/套件已批准，授权有效期为 24 小时/)
+    expect(screen.getByText('已批准')).toBeTruthy()
+    expect((screen.getByRole('button', { name: '开始体育冒烟' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(mocks.launchSportsSuite).not.toHaveBeenCalled()
+  })
+
+  it('运行失败时显示具体拦截原因与页面地址', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-1', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'FAIL', run_id: 'run-1',
+      passed: 0, first_passed: 0, total: 1, preflight: {}, consistency: [], defect_drafts: [],
+      cases: [{ case_id: 'P04', title: '首页', outcome: 'FAIL', reasons: [], artifact_ids: [], failure_category: 'Environment',
+        diagnostic: { code: 'METHOD_NOT_ALLOWED', message: '不允许的 HTTP 方法: CONNECT', target_url: 'https://test.example/', page_url: 'chrome-error://chromewebdata/' } }] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    await screen.findByText(/错误原因：不允许的 HTTP 方法: CONNECT/)
+    expect(screen.getByText(/实际页面：chrome-error/)).toBeTruthy()
+  })
 })

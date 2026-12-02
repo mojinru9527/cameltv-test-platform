@@ -190,12 +190,15 @@ class PlaywrightDriver:
         validator: SafeTargetValidator | None = None,
         storage_state: dict[str, Any] | None = None,
         trace_sources: bool = True,
+        readonly_mode: bool = False,
     ) -> None:
         # V16-001/002：浏览器授权只能来自服务端解析的 TargetPolicy，
         # 禁止 Workflow 自带 allowed_hosts / allow_private 作为授权依据。
         self.policy = policy
         self._storage_state = storage_state
         self._trace_sources = trace_sources
+        self._readonly_mode = readonly_mode
+        self._evidence_errors: list[str] = []
         self.headless = headless
         self.evidence_dir = Path(evidence_dir) if evidence_dir else None
         self.timeout_ms = max(1, int(timeout_ms))
@@ -596,6 +599,15 @@ class PlaywrightDriver:
                     )
             elif action.type == "assert_text":
                 locator = self._locator(action)
+                if self._readonly_mode:
+                    from playwright.sync_api import expect
+                    try:
+                        expect(locator).to_contain_text(
+                            str(action.expected if action.expected is not None else action.value or ""),
+                            timeout=action.timeout_ms,
+                        )
+                    except AssertionError as exc:
+                        raise PlaywrightActionError(action.type, "TEXT_MISMATCH", str(exc)[:700]) from exc
                 record.text = str(locator.inner_text(timeout=action.timeout_ms))
                 expected_text = str(action.expected if action.expected is not None else action.value or "")
                 if expected_text not in record.text:
@@ -774,10 +786,13 @@ class PlaywrightDriver:
             )
         try:
             screenshot = directory / "screenshot.png"
-            self._page.screenshot(path=str(screenshot), full_page=True)
+            if self._readonly_mode:
+                self._page.screenshot(path=str(screenshot), full_page=False, animations="disabled", timeout=10000)
+            else:
+                self._page.screenshot(path=str(screenshot), full_page=True)
             add("screenshot.png", "screenshot", screenshot.read_bytes(), "image/png")
-        except Exception:
-            pass
+        except Exception as exc:
+            self._evidence_errors.append(f"SCREENSHOT: {type(exc).__name__}: {exc}"[:700])
         if self._trace_started and self._context is not None:
             try:
                 trace_path = directory / "trace.zip"
@@ -949,6 +964,7 @@ class PlaywrightDriver:
         }:
             error_class = "SSRF_BLOCKED"
         data: dict[str, Any] = {
+            "evidence_errors": self._evidence_errors,
             "url": self._url(),
             "title": str(getattr(self._page, "title", lambda: "")()) if self._page else "",
             "actions": [record.__dict__ for record in self._records],

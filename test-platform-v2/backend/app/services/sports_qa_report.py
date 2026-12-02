@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import json
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +16,33 @@ from app.aiqe.services.artifact_storage import ArtifactStorageError
 from app.aiqe.services.run_query_service import get_run_nodes
 from app.aiqe.services.run_state import TERMINAL_STATUSES
 from app.services.sports_qa_service import get_session
+from app.models.execution_job import ExecutionJob
+
+
+def _diagnostic(db, item, case):
+    node = item["node"] if item else None
+    detail = {}
+    job = db.get(ExecutionJob, node.execution_job_id) if node and node.execution_job_id else None
+    if job and job.result_json:
+        try:
+            detail = json.loads(job.result_json).get("detail") or {}
+        except (ValueError, AttributeError):
+            pass
+    denials = detail.get("security_denials") or []
+    code = node.error_class if node else "NOT_RUN"
+    message = detail.get("error_message") or ""
+    if denials and code:
+        code = denials[0].get("code") or code
+        message = denials[0].get("message") or message
+    if code == "JOB_MISSING":
+        message = "执行任务未创建或丢失；本次未获得页面检查结果，不能判为产品缺陷。"
+    elif code == "DRIVER_ERROR" and not message:
+        message = "浏览器执行失败；请查看截图和Trace确认页面是否成功打开。"
+    if detail.get("evidence_errors"):
+        message = "；".join(detail["evidence_errors"])
+        code = code or "EVIDENCE_CAPTURE_ERROR"
+    return {"code": code or "", "message": str(message)[:1000], "page_url": detail.get("url", ""),
+            "target_url": case["node"].get("input", {}).get("url", "")}
 
 
 def _classify(status: str, error: str) -> str | None:
@@ -136,6 +164,10 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
                 "outputs": dict(item["node"].outputs_json or {}) if item else {},
                 "failure_category": _classify(outcome, error or ""),
                 "error_code": error or "",
+                "diagnostic": _diagnostic(db, item, case),
+                "evidence": (
+                    [{"id": value.id, "type": value.artifact_type} for value in item["artifacts"]] if item else []
+                ),
                 "artifact_ids": [value.id for value in item["artifacts"]] if item else [],
             }
         )

@@ -59,6 +59,18 @@ def test_expired_lease_requeues_node_and_expires_job(db_session):
     assert job.error_message == "LEASE_EXPIRED"
 
 
+def test_sports_serial_successor_is_not_a_missing_job(db_session):
+    run, _, _, _ = _seed(db_session, lease_delta=3600)
+    run.source_type = "sports_qa"
+    successor = NodeRun(run_id=run.id, node_key="later", driver_key="playwright", status="PENDING")
+    db_session.add(successor)
+    db_session.commit()
+    reconcile(db_session, stale_seconds=60)
+    db_session.refresh(successor)
+    assert successor.status == "PENDING"
+    assert not successor.error_class
+
+
 def test_failed_job_closes_node(db_session):
     run, node, job, _ = _seed(db_session, job_status="failed", lease_delta=3600)
     job.error_message = "runner crashed"

@@ -1346,14 +1346,26 @@ def complete_from_external_report(
     job.status = "success" if summary["status"] == "PASSED" else "failed"
     job.summary = f"{node.node_key}:{summary['status']}"
     job.error_message = (node.error_class or execution.error_class or "")[:500]
-    job.result_json = json.dumps(
+    result_payload = {"detail": execution.detail, "data": execution.data, "summary": summary}
+    if run.source_type == "sports_qa":
+        # Keep structured diagnostics valid; slicing serialized network logs
+        # previously produced invalid JSON and hid the browser's actual error.
+        result_payload = {"detail": {
+            key: execution.detail[key] for key in (
+                "url", "title", "error_message", "security_denials", "evidence_errors", "sports_evidence_errors"
+            ) if key in execution.detail
+        }, "summary": summary}
+        if attempt is not None and execution.detail.get("error_message"):
+            attempt.error_json = {**(attempt.error_json or {}), "message": execution.detail["error_message"]}
+    serialized_result = json.dumps(
         evidence_redactor.redact(
-            {"detail": execution.detail, "data": execution.data, "summary": summary},
+            result_payload,
             known_secrets=list(known_secrets),
         ),
         ensure_ascii=False,
         default=str,
-    )[:20000]
+    )
+    job.result_json = serialized_result if run.source_type == "sports_qa" else serialized_result[:20000]
     job.finished_at = _now()
     _advance_run(db, run, graph)
     _cleanup_terminal_run_secrets(db, run, vault=vault)

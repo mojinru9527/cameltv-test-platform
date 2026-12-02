@@ -34,10 +34,11 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
   const cache = useQueryClient()
   const [search] = useSearchParams()
   const versionTaskId = Number(search.get('versionTaskId')) || undefined
-  const [suiteId, setSuiteId] = useState('')
-  const [sessionId, setSessionId] = useState('')
+  const [suiteId, setSuiteId] = useState(search.get('suiteId') ?? '')
+  const [sessionId, setSessionId] = useState(search.get('sessionId') ?? '')
   const [reviewed, setReviewed] = useState(false)
   const [preflightText, setPreflightText] = useState('')
+  const [actionMessage, setActionMessage] = useState('')
   const permissions = useAuthStore((state) => state.permissions)
   const can = (permission: string) => permissions.includes('*') || permissions.includes(permission)
   const status = useQuery({ queryKey: ['sports-qa-enabled', projectId], queryFn: ({ signal }) => sportsStatus(signal) })
@@ -48,11 +49,20 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
     enabled: Boolean(sessionId), refetchInterval: (query) => query.state.data?.terminal ? false : 3000,
   })
   const suite = suites.data?.find((item) => item.id === suiteId)
+  const approved = Boolean(suite?.approved_by && suite.expires_at && new Date(suite.expires_at).getTime() > Date.now())
   const action = useMutation({
     mutationFn: async (kind: 'approve' | 'preflight' | 'launch' | 'cancel') => {
       if (kind === 'cancel') return cancelSportsSession(sessionId)
       if (!suite) throw new Error('请先选择体育套件')
-      if (kind === 'approve') { await approveSportsSuite(suite); setReviewed(false); return }
+      setActionMessage('')
+      if (kind === 'approve') {
+        const updated = await approveSportsSuite(suite)
+        if (updated.id) cache.setQueryData(['sports-suites', projectId], suites.data?.map((item) => item.id === updated.id ? updated : item))
+        setReviewed(false)
+        setPreflightText('')
+        setActionMessage('套件已批准，授权有效期为 24 小时。可以检查运行条件并开始体育冒烟。')
+        return
+      }
       if (kind === 'preflight') {
         const result = await sportsPreflight(suite.id)
         setPreflightText(result.ok ? '预检通过，可以执行。' : result.issues.map((item) => `${item.code}：${item.message}`).join('\n'))
@@ -62,7 +72,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
       setSessionId(result.session_id)
     },
     onSuccess: () => { void cache.invalidateQueries({ queryKey: ['sports-suites', projectId] }); void cache.invalidateQueries({ queryKey: ['sports-sessions', projectId] }); void cache.invalidateQueries({ queryKey: ['sports-report', projectId] }) },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => { setActionMessage(`操作失败：${error.message}`); toast.error(error.message) },
   })
   const upload = useMutation({
     mutationFn: async (file: File) => importSportsSuite(JSON.parse(await file.text()) as unknown),
@@ -76,23 +86,24 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
     <p className="text-muted-foreground">审核已确认的测试范围后，自动执行接口、用户端和后台检查，并汇总证据。当前仅开放只读冒烟。{versionTaskId ? ` 本次关联版本任务 #${versionTaskId}。` : ''}</p>
     <Card><CardHeader><CardTitle>测试套件</CardTitle></CardHeader><CardContent className="space-y-4">
       {can('mission:execute') && <label className="block">导入审核用的套件文件 <input className="ml-3" type="file" accept="application/json,.json" aria-label="导入体育套件" disabled={upload.isPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) upload.mutate(file) }} /></label>}
-      <label className="block">选择套件 <select className="ml-3 rounded border bg-background p-2" value={suiteId} onChange={(event) => { setSuiteId(event.target.value); setReviewed(false); setPreflightText('') }}><option value="">请选择</option>{suites.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="block">选择套件 <select className="ml-3 rounded border bg-background p-2" value={suiteId} onChange={(event) => { setSuiteId(event.target.value); setReviewed(false); setPreflightText(''); setActionMessage('') }}><option value="">请选择</option>{suites.data?.map((item) => <option key={item.id} value={item.id}>{item.name.replace(/（待审核）$/, '')}</option>)}</select></label>
       {suites.error && <p role="alert">{suites.error.message}</p>}
       {suite && <>
-        <p>共 {suite.definition.cases.length} 条用例 · 环境 #{suite.environment_id} · {suite.expires_at ? `授权有效期至 ${new Date(suite.expires_at).toLocaleString()}` : '待审批'}</p>
-        <ul className="space-y-1">{suite.definition.cases.map((item) => <li key={item.case_id}>{item.case_id} · {item.platform} · {item.title} <span className="text-muted-foreground">（依据：{item.source_ref}）</span></li>)}</ul>
+        <p>共 {suite.definition.cases.length} 条用例 · 环境 #{suite.environment_id} · <strong>{approved ? '已批准' : suite.approved_by ? '授权已过期，需重新审核' : '待审批'}</strong>{suite.expires_at ? ` · 授权有效期至 ${new Date(suite.expires_at).toLocaleString()}` : ''}</p>
+        <ul className="space-y-1">{suite.definition.cases.map((item) => <li key={item.case_id}>{item.case_id} · {item.platform} · {item.title} <span className="text-muted-foreground">（依据：{item.source_ref.replace(/，待负责人审核$/, '')}）</span></li>)}</ul>
         <details><summary className="cursor-pointer">核对目标、步骤与断言的完整审批范围</summary><pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border p-3 text-xs">{JSON.stringify(suite.definition, null, 2)}</pre></details>
         {can('execution:manage') && <label className="flex gap-2"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />我已核对套件文件的目标环境、完整步骤和预期依据，授权该冻结套件运行 24 小时。</label>}
         <div className="flex flex-wrap gap-3">
-          {can('execution:manage') && <Button disabled={!reviewed || action.isPending} onClick={() => action.mutate('approve')}>批准套件</Button>}
+          {can('execution:manage') && <Button disabled={!reviewed || action.isPending} onClick={() => action.mutate('approve')}>{approved ? '重新批准并续期' : '批准套件'}</Button>}
           <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate('preflight')}>检查运行条件</Button>
-          {can('mission:execute') && <Button disabled={!suite.approved_by || action.isPending} onClick={() => action.mutate('launch')}>开始体育冒烟</Button>}
+          {can('mission:execute') && <Button disabled={!approved || action.isPending} onClick={() => action.mutate('launch')}>开始体育冒烟</Button>}
         </div>
         {preflightText && <pre className="whitespace-pre-wrap text-sm" role="status">{preflightText}</pre>}
+        {actionMessage && <p role="status">{actionMessage}</p>}
       </>}
     </CardContent></Card>
     <Card><CardHeader><CardTitle>运行记录</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">
-      {sessions.data?.map((item) => <Button key={item.session_id} variant="outline" onClick={() => setSessionId(item.session_id)}>{item.session_id.slice(0, 8)} · {text(item.status)}</Button>)}
+      {sessions.data?.map((item) => <Button key={item.session_id} aria-pressed={sessionId === item.session_id} variant={sessionId === item.session_id ? 'default' : 'outline'} onClick={() => setSessionId(item.session_id)}>{item.session_id.slice(0, 8)} · {text(item.status)}</Button>)}
       {!sessions.data?.length && <p>尚无运行记录。</p>}
       {sessions.error && <p role="alert">{sessions.error.message}</p>}
     </CardContent></Card>
@@ -105,7 +116,9 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
       {report.data.cases.map((item) => <div key={item.case_id} className="rounded border p-3">
         <p><strong>{item.case_id} · {item.title}</strong> · {text(item.outcome)}</p>
         {item.reasons.length > 0 && <p className="break-words text-sm">{item.reasons.join('；')}</p>}
+        {item.diagnostic?.code && <div className="space-y-1 break-words text-sm"><p>错误原因：{item.diagnostic.message || item.diagnostic.code}（{item.diagnostic.code}）</p><p>检查地址：{item.diagnostic.target_url}</p>{item.diagnostic.page_url && <p>实际页面：{item.diagnostic.page_url}</p>}</div>}
         <p className="text-sm text-muted-foreground">{item.failure_category ? `待核查分类：${item.failure_category} · ` : ''}证据 {item.artifact_ids.length} 份</p>
+        {item.evidence?.length ? <p className="text-sm">已保存：{[...new Set(item.evidence.map((value) => value.type))].join('、')} · <Link className="text-primary underline" to={`/runs/${report.data!.run_id}`}>查看步骤与证据</Link></p> : null}
       </div>)}
       {report.data.consistency.map((item) => <p key={item.rule_id}>{item.rule_id}：{text(item.status)} {item.reason ?? ''}</p>)}
       {report.data.defect_drafts.map((item) => <p key={item.case_id}>缺陷草稿：{item.title}（{item.note}）</p>)}

@@ -592,6 +592,7 @@ def _execute_playwright(
     if spec_input.get("_sports_readonly"):
         # Black-box evidence needs DOM/network/action traces, not bundled local source files.
         storage_kwargs["trace_sources"] = False
+        storage_kwargs["readonly_mode"] = True
     if spec_input.get("sports_storage_state"):
         import json
         try:
@@ -612,6 +613,8 @@ def _execute_playwright(
     finally:
         driver.close()
     detail = result.data
+    if spec_input.get("_sports_readonly") and result.error_message:
+        detail["error_message"] = result.error_message
     if result.status == "BLOCKED":
         return NodeExecution(
             status="BLOCKED",
