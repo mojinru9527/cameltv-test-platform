@@ -30,6 +30,12 @@ class ConsistencyRule(BaseModel):
     sla_seconds: float = Field(gt=0, le=300)
 
 
+class SportsMatchSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["live_football"] = "live_football"
+    max_age_seconds: int = Field(default=1800, ge=60, le=3600)
+
+
 class SportsSuiteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=120)
@@ -40,6 +46,7 @@ class SportsSuiteIn(BaseModel):
     cases: list[SportsCase] = Field(min_length=1, max_length=100)
     read_query_urls: list[str] = Field(default_factory=list, max_length=10)
     fixture_expires_at: datetime | None = None
+    match_selection: SportsMatchSelection | None = None
     consistency_rules: list[ConsistencyRule] = Field(default_factory=list, max_length=30)
 
     @field_validator("fixture_expires_at")

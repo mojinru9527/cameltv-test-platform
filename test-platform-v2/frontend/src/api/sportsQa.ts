@@ -7,7 +7,7 @@ export interface SportsSuite {
   approved_by: number | null
   expires_at: string | null
   environment_id: number
-  definition: { fixture_expires_at?: string | null; cases: { case_id: string; title: string; platform: string; source_ref: string; blocked_reason?: string | null }[] }
+  definition: { match_selection?: { mode: string; max_age_seconds: number } | null; fixture_expires_at?: string | null; cases: { case_id: string; title: string; platform: string; source_ref: string; blocked_reason?: string | null }[] }
 }
 
 export interface SportsSessionSummary {
@@ -31,6 +31,7 @@ export interface SportsReport extends SportsSessionSummary {
   cleanup_status: string
   release_recommendation: string
   preflight: { issues?: { code: string; message: string }[] }
+  match_selection?: { status: string; message: string; selected_at: string; expires_at: string; match: { id: string; home: string; away: string; status_id: number } | null } | null
   cases: {
     case_id: string; title: string; platform: string; outcome: string; first_outcome: string
     reasons: string[]; artifact_ids: string[]; failure_category: string | null

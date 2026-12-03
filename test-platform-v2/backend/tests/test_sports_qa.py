@@ -553,3 +553,102 @@ def test_real_http_browser_admin_runner_roundtrip(sports, monkeypatch, tmp_path)
         app.dependency_overrides.clear()
         server.shutdown()
         server.server_close()
+
+
+def test_dynamic_sessions_keep_approved_rules_but_bind_new_data_each_round(sports, monkeypatch):
+    import json
+    from pathlib import Path
+    from app.aiqe.security import resolve_execution_policy, PolicyDecision
+    from app.services import sports_qa_match_selection as live
+    from app.services.sports_qa_policy import narrow_policy
+
+    source = json.loads(
+        (Path(__file__).resolve().parents[3] / "docs/sports-qa/suite.test5-15.auto-live.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    source["runner_node_id"] = "sports-node"
+    sports.get(Environment, 1).base_url = live.API
+    upsert_target_policy(
+        sports,
+        project_id=1,
+        environment_id=1,
+        created_by=1,
+        policy={
+            "allowed_hosts": ["camel-test5.elelive.cn", "camelive-g3-test5.elelive.cn", "camel-admintest5.elelive.cn"],
+            "allowed_methods": ["GET", "HEAD", "POST"],
+            "allowed_ports": [443],
+            "read_post_urls": source["read_query_urls"],
+        },
+    )
+    monkeypatch.setenv("AIQE_SECRET_SPORTS_ADMIN_STATE", '{"cookies":[],"origins":[]}')
+    suite = service.create_suite(sports, 1, 1, SportsSuiteIn.model_validate(source))
+    service.approve_suite(sports, 1, 1, suite.id, suite.checksum, 24)
+    approved_hash = suite.checksum
+    calls = []
+
+    def discover(selection, policy):
+        calls.append(policy)
+        now = datetime.now(UTC)
+        identity = "match" + str(len(calls))
+        return {
+            "mode": "live_football",
+            "status": "SELECTED",
+            "message": "selected",
+            "day": now.astimezone(live.SHANGHAI).strftime("%Y%m%d"),
+            "selected_at": now.isoformat(),
+            "expires_at": (now + timedelta(minutes=30)).isoformat(),
+            "match": {
+                "id": identity,
+                "home": "Home Team",
+                "away": "Away Team",
+                "status_id": 2,
+                "path": "/football/match-home-vs-away/live/" + identity,
+            },
+            "observations": [],
+        }
+
+    monkeypatch.setattr(live, "discover_match", discover)
+    first = service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="live-round-1"))
+    second = service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="live-round-2"))
+    repeated = service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="live-round-1"))
+    assert repeated.id == first.id and len(calls) == 2
+    assert first.manifest_json["match_selection"]["match"]["id"] == "match1"
+    assert second.manifest_json["match_selection"]["match"]["id"] == "match2"
+    assert suite.checksum == approved_hash and suite.definition_json["match_selection"]
+    run = sports.get(AiqeRun, first.execution_run_id)
+    assert "${SPORTS_MATCH:" not in str(run.workflow_snapshot_json)
+    policy = resolve_execution_policy(
+        sports, project_id=1, environment_id=1, node={"driver": "http", "input": {"url": live.API}}
+    )
+    assert narrow_policy(sports, run, policy).decision is PolicyDecision.ALLOW
+    run.workflow_snapshot_json = copy.deepcopy(run.workflow_snapshot_json)
+    run.workflow_snapshot_json["nodes"][0]["assertions"][0]["expected"] = 201
+    assert narrow_policy(sports, run, policy).reason_code == "SPORTS_SELECTION_CHANGED"
+    assert suite.approved_by == 1 and suite.checksum == approved_hash
+
+    def no_live(selection, policy):
+        value = discover(selection, policy)
+        value.update(status="NO_LIVE_MATCH", match=None, message="No current live match")
+        return value
+
+    monkeypatch.setattr(live, "discover_match", no_live)
+    empty = service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="no-live-round"))
+    empty_run = sports.get(AiqeRun, empty.execution_run_id)
+    assert (
+        sum(
+            node["input"].get("_sports_blocked_reason", "").startswith("NO_LIVE_MATCH")
+            for node in empty_run.workflow_snapshot_json["nodes"]
+        )
+        == 6
+    )
+    assert not next(node for node in empty_run.workflow_snapshot_json["nodes"] if node["key"] == "S04")["input"].get(
+        "_sports_blocked_reason"
+    )
+    assert narrow_policy(sports, empty_run, policy).decision is PolicyDecision.ALLOW
+    from app.aiqe.models.workflow import WorkflowDefinition
+    sports.get(WorkflowDefinition, suite.workflow_id).approval_status = "draft"
+    count = len(calls)
+    with pytest.raises(APIException, match="WORKFLOW_NOT_APPROVED"):
+        service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="revoked-rule"))
+    assert len(calls) == count

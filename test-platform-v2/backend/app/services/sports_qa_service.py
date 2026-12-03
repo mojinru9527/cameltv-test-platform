@@ -247,6 +247,12 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
     approver = db.get(User, suite.approved_by)
     if approver is None or approver.status != 1:
         reject("APPROVER_INVALID", "审批人已停用", 403)
+    if suite.definition_json.get("match_selection"):
+        workflow = db.get(WorkflowDefinition, suite.workflow_id)
+        if workflow is None or workflow.approval_status != "approved":
+            reject("WORKFLOW_NOT_APPROVED", "自动选赛规则的Workflow未审批或已撤销")
+        if str(workflow.policy_status or "").upper() == "NEEDS_POLICY_REVIEW":
+            reject("WORKFLOW_NEEDS_POLICY_REVIEW", "自动选赛规则需要重新核对目标策略")
     readiness = preflight(db, project_id, suite.id)
     if not readiness["ok"]:
         reject("PREFLIGHT_BLOCKED", "; ".join(str(issue.get("code", "BLOCKED")) for issue in readiness["issues"]))
@@ -256,6 +262,21 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
             reject("VERSION_TASK_NOT_FOUND", "版本任务不存在", 404)
         if version.environment_id != suite.environment_id:
             reject("VERSION_ENVIRONMENT_MISMATCH", "版本任务必须绑定同一测试环境")
+    runtime_definition, selection, runtime_graph = None, None, None
+    if suite.definition_json.get("match_selection"):
+        from app.aiqe.security import resolve_execution_policy
+        from app.services.sports_qa_match_selection import API, bind_definition, discover_match
+
+        selection_policy = resolve_execution_policy(
+            db,
+            project_id=project_id,
+            environment_id=suite.environment_id,
+            node={"driver": "http", "input": {"url": API + "/camel-service/ee/sports_live/home_match"}},
+        )
+        selection = discover_match(suite.definition_json["match_selection"], selection_policy)
+        runtime_definition = bind_definition(suite.definition_json, selection)
+        _validate_environment(db, project_id, SportsSuiteIn.model_validate(runtime_definition))
+        runtime_graph = validate_suite(SportsSuiteIn.model_validate(runtime_definition))
     row = SportsQaSession(
         project_id=project_id,
         suite_id=suite.id,
@@ -273,6 +294,15 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
             "environment_id": suite.environment_id,
             "mode": "READ_ONLY",
             "app_coverage": "NOT_RUN",
+            **(
+                {
+                    "match_selection": selection,
+                    "selection_checksum": digest(selection),
+                    "runtime_definition": runtime_definition,
+                }
+                if selection
+                else {}
+            ),
         },
     )
     try:
@@ -284,6 +314,7 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
                 project_id=project_id,
                 user_id=user_id,
                 workflow_definition_id=suite.workflow_id,
+                graph_override=runtime_graph,
                 environment_id=suite.environment_id,
                 launch_key=f"sports:{row.id}",
                 build_ref=data.build_ref,

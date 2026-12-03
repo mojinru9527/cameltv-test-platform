@@ -55,6 +55,9 @@ def validate_suite(data: SportsSuiteIn) -> dict:
 
 
 def _validate_suite(data: SportsSuiteIn) -> dict:
+    from app.services.sports_qa_match_selection import validate_selection_template
+
+    validate_selection_template(data)
     allowed = {origin(value) for value in data.origins}
     if any(origin(value) not in allowed or query_target(value) not in READ_POST_URLS for value in data.read_query_urls):
         reject("READ_QUERY_NOT_REGISTERED", "只读POST查询必须在固定登记表及本套件目标范围内", 422)
@@ -75,7 +78,7 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
         inputs = node.get("input") or {}
         # Bound all URL-bearing fields and disallow caller-side policy overrides.
         permitted = (
-            {"url", "method", "expected_status", "headers", "timeout_seconds", "json", "read_followup", "select_entity"}
+            {"url", "method", "expected_status", "headers", "timeout_seconds", "json", "read_followup", "select_entity", "live_guard"}
             if driver == "http"
             else {
                 "url",

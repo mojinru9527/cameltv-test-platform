@@ -103,4 +103,22 @@ describe('体育专项入口', () => {
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
     expect(mocks.approveSportsSuite).not.toHaveBeenCalled()
   })
+  it('展示自动选赛规则和本轮选定赛事，未选择时保留明确原因', async () => {
+    mocks.sportsSuites.mockResolvedValue([{ id: 'suite-1', name: '自动选赛', checksum: 'a'.repeat(64),
+      approved_by: 1, expires_at: new Date(Date.now() + 86400000).toISOString(), environment_id: 1,
+      definition: { cases: [], match_selection: { mode: 'live_football', max_age_seconds: 1800 } } }])
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-1', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'BLOCKED', run_id: 'run-1',
+      passed: 0, first_passed: 0, total: 15, preflight: {}, consistency: [], defect_drafts: [], cases: [],
+      match_selection: { status: 'NO_LIVE_MATCH', message: '当前没有合适的进行中赛事；其他检查继续。',
+        match: null, selected_at: new Date().toISOString(), expires_at: new Date(Date.now()+1800000).toISOString() } })
+    mount()
+    await screen.findByRole('option', { name: '自动选赛' })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'suite-1' } })
+    expect(screen.getByText(/每轮自动选择进行中的足球赛事/)).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    await screen.findByText(/当前没有合适的进行中赛事；其他检查继续/)
+    expect(mocks.approveSportsSuite).not.toHaveBeenCalled()
+  })
+
 })

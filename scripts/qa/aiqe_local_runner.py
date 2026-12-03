@@ -46,6 +46,7 @@ def _runtime_fingerprints():
         "executor": REPO_BACKEND / "app/aiqe/services/node_executor.py",
         "auth": REPO_BACKEND / "app/services/sports_qa_auth.py",
         "comparison": REPO_BACKEND / "app/services/sports_qa_comparison.py",
+        "match_selection": REPO_BACKEND / "app/services/sports_qa_match_selection.py",
         "policy": REPO_BACKEND / "app/aiqe/security/target_policy.py",
     }
     return {

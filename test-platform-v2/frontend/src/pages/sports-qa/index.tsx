@@ -91,6 +91,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
       {suite && <>
         <p>共 {suite.definition.cases.length} 条用例 · 环境 #{suite.environment_id} · <strong>{approved ? '已批准' : suite.approved_by ? '授权已过期，需重新审核' : '待审批'}</strong>{suite.expires_at ? ` · 授权有效期至 ${new Date(suite.expires_at).toLocaleString()}` : ''}</p>
         {suite.definition.fixture_expires_at && <p className="text-sm">冻结业务数据有效期至 {new Date(suite.definition.fixture_expires_at).toLocaleString()}，数据到期后需要复核数据，批准续期不会延长此窗口。</p>}
+        {suite.definition.match_selection && <p>每轮自动选择进行中的足球赛事，并在本轮固定同一ID。无合适比赛时阻塞赛事相关项，其他检查继续；下轮重新选赛。每轮数据窗口 {suite.definition.match_selection.max_age_seconds / 60} 分钟，规则授权仍需在有效期内。</p>}
         <ul className="space-y-1">{suite.definition.cases.map((item) => <li key={item.case_id}>{item.case_id} · {item.platform} · {item.title} <span className="text-muted-foreground">（依据：{item.source_ref.replace(/，待负责人审核$/, '')}）</span>{item.blocked_reason && <p className="break-words text-sm">前置阻塞：{item.blocked_reason}</p>}</li>)}</ul>
         <details><summary className="cursor-pointer">核对目标、步骤与断言的完整审批范围</summary><pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border p-3 text-xs">{JSON.stringify(suite.definition, null, 2)}</pre></details>
         {can('execution:manage') && <label className="flex gap-2"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />我已核对套件文件的目标环境、完整步骤和预期依据，授权该冻结套件运行 24 小时。</label>}
@@ -113,6 +114,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
       <div className="flex flex-wrap items-center gap-3"><Badge>{text(report.data.status)}</Badge><strong>{text(report.data.outcome)}</strong><span>通过 {report.data.passed}/{report.data.total} · 首轮通过 {report.data.first_passed}/{report.data.total}</span></div>
       <p>失败 {report.data.failed} · 阻塞 {report.data.blocked} · 未执行 {report.data.not_run} · 证据不足 {report.data.not_proven}</p>
       <p>{report.data.release_recommendation}</p>
+      {report.data.match_selection && <div className="rounded border p-3"><p>本轮自动选赛：{report.data.match_selection.message}</p>{report.data.match_selection.match && <p>{report.data.match_selection.match.home} vs {report.data.match_selection.match.away} · 赛事ID {report.data.match_selection.match.id} · 采样状态 {report.data.match_selection.match.status_id}</p>}<p>选赛时间 {new Date(report.data.match_selection.selected_at).toLocaleString()} · 本轮数据有效至 {new Date(report.data.match_selection.expires_at).toLocaleString()}</p></div>}
       {report.data.preflight.issues?.map((item, index) => <p key={`${item.code}-${index}`} role="alert">{item.code}：{item.message}</p>)}
       {report.data.cases.map((item) => <div key={item.case_id} className="rounded border p-3">
         <p><strong>{item.case_id} · {item.title}</strong> · {text(item.outcome)}</p>

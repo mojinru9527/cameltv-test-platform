@@ -148,7 +148,7 @@ def consistency_result(rule: dict, left: dict | None, right: dict | None) -> dic
 
 def session_report(db: Session, project_id: int, session_id: str) -> dict:
     session = get_session(db, project_id, session_id)
-    definition = session.manifest_json.get("suite_definition") or {}
+    definition = session.manifest_json.get("runtime_definition") or session.manifest_json.get("suite_definition") or {}
     run = db.get(TestRun, session.execution_run_id) if session.execution_run_id else None
     items = get_run_nodes(db, run.id, project_id)[1] if run else []
     artifacts = list(db.scalars(select(RunArtifact).where(RunArtifact.run_id == run.id))) if run else []
@@ -279,6 +279,7 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
         "cleanup_status": "NOT_REQUIRED_READONLY" if terminal else "PENDING",
         "preflight": run.preflight_json if run else {},
         "manifest": session.manifest_json,
+        "match_selection": session.manifest_json.get("match_selection"),
         "cases": results,
         "consistency": consistency,
         "defect_drafts": drafts,

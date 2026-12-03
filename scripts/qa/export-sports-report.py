@@ -104,6 +104,20 @@ def main():
         lines.append(
             f"| {case['case_id']} | {case['title']} | {case['outcome']} | {message} |"
         )
+    selection = report.get("match_selection")
+    if selection:
+        lines.extend(
+            [
+                "",
+                "## 本轮自动选赛",
+                "",
+                selection["message"],
+                "",
+                f"采样时间：{selection['selected_at']}；本轮数据有效至：{selection['expires_at']}",
+                f"所选赛事：{json.dumps(selection.get('match'), ensure_ascii=False)}",
+                f"选赛快照SHA256：{report['manifest']['selection_checksum']}",
+            ]
+        )
     for case in report["cases"]:
         lines.extend(
             [

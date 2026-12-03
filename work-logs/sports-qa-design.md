@@ -16,3 +16,8 @@
 ## 2026-12-03：15条真实基线与差异诊断
 
 新增类型化read_followup/select_entity/sports_comparison/live_guard，均无任意代码执行。受控只读POST固定4路径，策略快照保持字段并按套件收窄。后台/nav健康失败阻塞；源文件相对启动指纹变化阻塞。PNG解析CRC/文本块并保留密钥检查；动作失败优先于泛化成功断言，artifact.rejected归入证据诊断。可选fixture_expires_at必须含时区。无SQL迁移或新依赖。
+
+
+## 2026-12-03续：每轮自动选进行中比赛
+
+SportsMatchSelection可选类型声明固定live_football模式、60—3600秒窗口；本轮默认1800秒。固定Test5源按上海日期查询，限定足球路径并拒绝现网链接、状态冲突和屏蔽场次。模板替换仅限六个数据字段和六项赛事用例，不改变断言类型/来源或目标主机。复用launch_run graph_override冻结本轮图，不另批Workflow；体育目标策略在每步校验模板指纹、选赛快照指纹、派生定义和实际运行图。旧套件路径保持原样，无SQL迁移。

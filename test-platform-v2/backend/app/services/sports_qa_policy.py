@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
+from app.core.exceptions import APIException
 
 from app.aiqe.security.target_policy import PolicyDecision, TargetPolicy
 from app.models.sports_qa import SportsQaSession
@@ -24,10 +25,30 @@ def narrow_policy(db, run, policy: TargetPolicy) -> TargetPolicy:
         return denied("SPORTS_SESSION_REQUIRED")
     if digest(row.manifest_json.get("suite_definition") or {}) != row.suite_checksum:
         return denied("SPORTS_SESSION_CHANGED")
+    effective = row.manifest_json["suite_definition"]
+    if effective.get("match_selection"):
+        from app.aiqe.services.workflow_validator import workflow_checksum
+        from app.schemas.sports_qa import SportsSuiteIn
+        from app.services.sports_qa_match_selection import bind_definition
+        from app.services.sports_qa_validation import validate_suite
+
+        selection = row.manifest_json.get("match_selection") or {}
+        try:
+            bound = bind_definition(effective, selection)
+            graph = validate_suite(SportsSuiteIn.model_validate(bound))
+            if (
+                digest(selection) != row.manifest_json.get("selection_checksum")
+                or digest(bound) != digest(row.manifest_json.get("runtime_definition") or {})
+                or workflow_checksum(graph) != workflow_checksum(run.workflow_snapshot_json)
+            ):
+                return denied("SPORTS_SELECTION_CHANGED")
+        except (ValueError, TypeError, KeyError, APIException):
+            return denied("SPORTS_SELECTION_CHANGED")
+        effective = bound
     expiry = datetime.fromisoformat(row.manifest_json["approval_expires_at"])
     if expiry.tzinfo is None:
         expiry = expiry.replace(tzinfo=UTC)
-    fixture_expiry = row.manifest_json["suite_definition"].get("fixture_expires_at")
+    fixture_expiry = effective.get("fixture_expires_at")
     if fixture_expiry:
         until = datetime.fromisoformat(fixture_expiry.replace("Z", "+00:00"))
         until = until.replace(tzinfo=UTC) if until.tzinfo is None else until

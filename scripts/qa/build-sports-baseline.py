@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from copy import deepcopy
 from pathlib import Path
 
 API = "https://camel-test5.elelive.cn"
@@ -55,11 +56,23 @@ def build(fixture: dict, environment_id=1) -> dict:
             }
         )
 
-    def page(key, title, platform, path, expected, *, actions=None, authenticated=False, blocked=None, **inputs):
+    def page(
+        key,
+        title,
+        platform,
+        path,
+        expected,
+        *,
+        actions=None,
+        authenticated=False,
+        blocked=None,
+        **inputs,
+    ):
         url = (ADMIN if platform == "admin" else WEB) + path
         data = {
             "url": url,
-            "actions": actions or [{"type": "assert_text", "selector": "body", "expected": expected}],
+            "actions": actions
+            or [{"type": "assert_text", "selector": "body", "expected": expected}],
             **inputs,
         }
         if authenticated:
@@ -86,7 +99,9 @@ def build(fixture: dict, environment_id=1) -> dict:
         [
             assertion("status", "jsonpath", 200, path="$.status"),
             assertion("day", "jsonpath", fixture["day"], path="$.data.today"),
-            assertion("identity", "jsonpath", match["id"], path=match["api_index"] + ".id"),
+            assertion(
+                "identity", "jsonpath", match["id"], path=match["api_index"] + ".id"
+            ),
         ],
     )
     api(
@@ -96,7 +111,12 @@ def build(fixture: dict, environment_id=1) -> dict:
         + fixture.get("detail_match_id", match["id"]),
         [
             assertion("status", "jsonpath", 200, path="$.status"),
-            assertion("identity", "jsonpath", fixture.get("detail_match_id", match["id"]), path="$.data.id"),
+            assertion(
+                "identity",
+                "jsonpath",
+                fixture.get("detail_match_id", match["id"]),
+                path="$.data.id",
+            ),
         ],
     )
     api(
@@ -113,7 +133,12 @@ def build(fixture: dict, environment_id=1) -> dict:
         "/camel-service/ee/news/list_visible",
         [
             assertion("list_id", "jsonpath", feed["id"], path="$.data.records[0].id"),
-            assertion("detail_same_entity", "jsonpath", True, path="$._sports_followup.matches"),
+            assertion(
+                "detail_same_entity",
+                "jsonpath",
+                True,
+                path="$._sports_followup.matches",
+            ),
         ],
         method="POST",
         json={"page": 1, "size": 10},
@@ -128,7 +153,12 @@ def build(fixture: dict, environment_id=1) -> dict:
         "测试账号有效与无效鉴权对照",
         "/account-service/ee/client/general",
         [
-            assertion("authenticated_identity", "jsonpath", "UNCONFIGURED", path="$.data.user_id"),
+            assertion(
+                "authenticated_identity",
+                "jsonpath",
+                "UNCONFIGURED",
+                path="$.data.user_id",
+            ),
         ],
     )
     cases[-1]["blocked_reason"] = (
@@ -182,8 +212,15 @@ def build(fixture: dict, environment_id=1) -> dict:
         "/search#q=" + fixture["search"]["keyword"] + "&f=home",
         fixture["search"]["keyword"],
         actions=[
-            {"type": "wait_visible", "selector": f'a[href*="{fixture["search"]["match_id"]}"]'},
-            {"type": "assert_text", "selector": "body", "expected": fixture["search"]["keyword"]},
+            {
+                "type": "wait_visible",
+                "selector": f'a[href*="{fixture["search"]["match_id"]}"]',
+            },
+            {
+                "type": "assert_text",
+                "selector": "body",
+                "expected": fixture["search"]["keyword"],
+            },
         ],
     )
     page(
@@ -194,7 +231,14 @@ def build(fixture: dict, environment_id=1) -> dict:
         "UNCONFIGURED",
         blocked="USER_AUTH_FIXTURE_MISSING: 缺少用户端专用登录账号和退出后页面规则；不使用匿名会话冒充登录用户。",
     )
-    page("S11", "管理员独立登录态与体育模块", "admin", "/main", "体育直播", authenticated=True)
+    page(
+        "S11",
+        "管理员独立登录态与体育模块",
+        "admin",
+        "/main",
+        "体育直播",
+        authenticated=True,
+    )
     page(
         "S12",
         "后台按已知资讯ID查询记录",
@@ -235,7 +279,10 @@ def build(fixture: dict, environment_id=1) -> dict:
             "api_url": home_api,
             "identity_path": match["api_index"] + ".id",
             "entity_id": match["id"],
-            "value_paths": [match["api_index"] + ".home_team.name", match["api_index"] + ".away_team.name"],
+            "value_paths": [
+                match["api_index"] + ".home_team.name",
+                match["api_index"] + ".away_team.name",
+            ],
         },
     )
     cases[-1]["node"]["assertions"].append(
@@ -292,19 +339,73 @@ def build(fixture: dict, environment_id=1) -> dict:
     return result
 
 
+def build_auto_live(fixture: dict, environment_id=1) -> dict:
+    fixture = deepcopy(fixture)
+    fixture.update(
+        version="auto-live-v1",
+        day="${SPORTS_MATCH:day}",
+        robust_entity_selection=True,
+        live_guard=True,
+    )
+    fixture.pop("valid_until", None)
+    fixture.pop("detail_match_id", None)
+    fixture["match"].update(
+        id="${SPORTS_MATCH:id}",
+        home="${SPORTS_MATCH:home}",
+        away="${SPORTS_MATCH:away}",
+        path="/${SPORTS_MATCH:path}",
+        collection_path="$..match[*]",
+    )
+    fixture["search"].update(
+        keyword="${SPORTS_MATCH:home}", match_id="${SPORTS_MATCH:id}"
+    )
+    suite = build(fixture, environment_id)
+    suite["name"] = "体育Test5 15条业务基线（每轮自动选进行中足球）"
+    suite["match_selection"] = {"mode": "live_football", "max_age_seconds": 1800}
+    for case in suite["cases"]:
+        if case["case_id"] in {"S01", "S02", "S06", "S07", "S09", "S15"}:
+            case["node"]["input"]["live_guard"] = {
+                "api_url": API
+                + "/camel-service/ee/sports_live/home_match?day=${SPORTS_MATCH:day}",
+                "entity_id": "${SPORTS_MATCH:id}",
+                "allowed_status_ids": [2, 3, 4, 5, 6, 7],
+            }
+            for action in case["node"]["input"].get("actions", []):
+                if str(action.get("selector", "")).startswith("a[href"):
+                    action["selector"] += ":visible"
+        if case["case_id"] == "S02":
+            case["title"] = "本轮所选赛事详情：同一ID对应的赛况"
+        if case["case_id"] == "S09":
+            case["title"] = "搜索本轮所选主队并核对同一赛事结果"
+            case["node"]["input"]["url"] = (
+                WEB + "/search#q=${SPORTS_MATCH:query}&f=home"
+            )
+    return suite
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--auto-live",
+        action="store_true",
+        help="freeze live-selection rules instead of a match ID",
+    )
     args = parser.parse_args()
-    suite = build(json.loads(args.fixture.read_text(encoding="utf-8")))
+    builder = build_auto_live if args.auto_live else build
+    suite = builder(json.loads(args.fixture.read_text(encoding="utf-8")))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(suite, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.output.write_text(
+        json.dumps(suite, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     print(
         json.dumps(
             {
                 "cases": len(suite["cases"]),
-                "blocked_preconditions": sum(bool(c.get("blocked_reason")) for c in suite["cases"]),
+                "blocked_preconditions": sum(
+                    bool(c.get("blocked_reason")) for c in suite["cases"]
+                ),
                 "output": str(args.output),
             }
         )
