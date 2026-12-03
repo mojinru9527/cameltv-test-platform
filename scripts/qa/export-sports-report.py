@@ -139,6 +139,10 @@ def main():
                 lines.append(
                     f"- [{evidence['type']}]({Path(evidence['file']).as_posix()}) · SHA256 `{evidence['sha256']}`"
                 )
+        diagnostic = case.get("diagnostic") or {}
+        for key in ("admin_session_cleanup", "user_session_cleanup", "news_mapping", "login_method"):
+            if diagnostic.get(key):
+                lines.extend(["", key + ":", "```json", json.dumps(diagnostic[key], ensure_ascii=False, indent=2), "```"])
         provenance = (case.get("diagnostic") or {}).get("runtime_provenance")
         if provenance:
             lines.extend(

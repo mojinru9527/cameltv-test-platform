@@ -21,3 +21,8 @@
 ## 2026-12-03续：每轮自动选进行中比赛
 
 SportsMatchSelection可选类型声明固定live_football模式、60—3600秒窗口；本轮默认1800秒。固定Test5源按上海日期查询，限定足球路径并拒绝现网链接、状态冲突和屏蔽场次。模板替换仅限六个数据字段和六项赛事用例，不改变断言类型/来源或目标主机。复用launch_run graph_override冻结本轮图，不另批Workflow；体育目标策略在每步校验模板指纹、选赛快照指纹、派生定义和实际运行图。旧套件路径保持原样，无SQL迁移。
+
+
+## 2026-12-03：账号生命周期与资讯配置映射
+
+新增固定sports_business_check解释器，仅S04/S05/S08/S10/S12/S13/S14对应的固定模式；news_sports只允许football/basketball。账号POST只限固定登录/退出夹具，后台POST仅固定News/query只读查询；不扩大业务策略到save/audit。后台以正常登录创建自有会话，带Referer，finally退出并验证，证明写入fenced结果及证据。动态同场复选复用内容寻址图快照，单轮选赛时间/TTL独立，不改审批。

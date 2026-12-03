@@ -1359,7 +1359,7 @@ def complete_from_external_report(
         result_payload = {"detail": {
             key: execution.detail[key] for key in (
                 "url", "title", "error_message", "security_denials", "evidence_errors", "sports_evidence_errors",
-                "runtime_provenance", "comparison",
+                "runtime_provenance", "comparison", "admin_session_cleanup", "user_session_cleanup", "news_mapping", "login_method",
                 "initial_error",
             ) if key in execution.detail
         }, "summary": summary}

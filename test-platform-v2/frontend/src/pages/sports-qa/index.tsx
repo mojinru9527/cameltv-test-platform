@@ -121,12 +121,15 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {item.reasons.length > 0 && <p className="break-words text-sm">{item.reasons.join('；')}</p>}
         {item.diagnostic?.code && <div className="space-y-1 break-words text-sm"><p>错误原因：{item.diagnostic.message || item.diagnostic.code}（{item.diagnostic.code}）</p><p>检查地址：{item.diagnostic.target_url}</p>{item.diagnostic.page_url && <p>实际页面：{item.diagnostic.page_url}</p>}</div>}
         {item.assertions?.filter((value) => value.status === 'FAIL').map((value) => <p key={value.key} className="break-words text-sm">断言 {value.key}：预期 {JSON.stringify(value.expected)}；实际 {JSON.stringify(value.actual)} {value.error}</p>)}
+        {item.diagnostic?.admin_session_cleanup?.required && <p>后台账号释放：{item.diagnostic.admin_session_cleanup.logout_verified ? '已退出并验证' : '退出未确认，请核对占用'}</p>}
+        {item.diagnostic?.news_mapping?.map((mapping) => <p key={`${mapping.sport_type}-${mapping.id}`}>资讯映射：node {mapping.node} · {mapping.sport_type} · {mapping.id === '***' ? `资讯标识 ${mapping.news_id ?? '***'}` : `ID ${mapping.id}`} · {mapping.page_url}</p>)}
+        {item.diagnostic?.login_method && <p className="text-sm">{item.diagnostic.login_method}</p>}
         <p className="text-sm text-muted-foreground">{item.failure_category ? `待核查分类：${item.failure_category} · ` : ''}证据 {item.artifact_ids.length} 份</p>
         {item.evidence?.length ? <p className="text-sm">已保存：{[...new Set(item.evidence.map((value) => value.type))].join('、')} · <Link className="text-primary underline" to={`/runs/${report.data!.run_id}`}>查看步骤与证据</Link></p> : null}
       </div>)}
       {report.data.consistency.map((item) => <p key={item.rule_id}>{item.rule_id}：{text(item.status)} {item.reason ?? ''}</p>)}
       {report.data.defect_drafts.map((item) => <p key={item.case_id}>缺陷草稿：{item.title}（{item.note}）</p>)}
-      <p className="text-sm text-muted-foreground">资源处置：{report.data.cleanup_status === 'NOT_REQUIRED_READONLY' ? '只读运行，无业务数据需要恢复' : '等待运行结束'}。原生 App 未纳入本套件。</p>
+      <p className="text-sm text-muted-foreground">资源处置：{report.data.cleanup_status === 'NOT_REQUIRED_READONLY' ? '只读运行，无业务数据需要恢复' : report.data.cleanup_status === 'PENDING_AUTH_RELEASE' ? '账号退出未确认，需人工核对' : '等待运行结束'}。原生 App 未纳入本套件。</p>
       <Link className="text-primary underline" to={`/runs/${report.data.run_id}`}>查看原始步骤、断言和证据文件</Link>
       {!report.data.terminal && can('mission:execute') && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate('cancel')}>取消本次运行</Button>}
     </CardContent></Card>}

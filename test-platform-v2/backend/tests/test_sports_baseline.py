@@ -75,61 +75,63 @@ def test_case_cannot_add_unregistered_query_or_comparison_target():
         validate_suite(SportsSuiteIn.model_validate(suite))
 
 
-def test_expired_auth_fails_before_browser_without_profile(monkeypatch):
+def test_admin_lease_requires_profile_instead_of_reusing_shared_session(monkeypatch):
     monkeypatch.delenv("SPORTS_QA_ADMIN_PROFILE", raising=False)
-    monkeypatch.setattr(auth, "SafeTargetValidator", lambda: SimpleNamespace(validate=lambda *a, **k: None))
-    calls = []
-
-    def handler(request):
-        calls.append(request.url.path)
-        return httpx.Response(302, headers={"location": auth.ADMIN_ORIGIN + "/login"})
-
-    def factory(**kw):
-        return httpx.Client(transport=httpx.MockTransport(handler), **kw)
-
-    with pytest.raises(auth.SportsAuthError, match="AUTH_SESSION_EXPIRED"):
-        auth.prepare_admin_state(
+    with pytest.raises(auth.SportsAuthError, match="AUTH_PROFILE_REQUIRED"):
+        with auth.admin_session(
             {"url": auth.ADMIN_ORIGIN + "/main", "sports_storage_state": '{"cookies":[]}'},
             SimpleNamespace(project_id=1),
-            client_factory=factory,
-        )
-    assert calls == ["/nav"]  # Public /main shell is not authentication proof.
+        ):
+            raise AssertionError("must not execute")
 
 
-def test_auth_refresh_is_test_scoped_and_persisted(monkeypatch, tmp_path):
+@pytest.mark.parametrize("body_fails", [False, True])
+def test_admin_lease_uses_referer_and_logs_out_even_if_check_fails(monkeypatch, tmp_path, body_fails):
     profile = tmp_path / "profile.private.json"
     profile.write_text(
-        json.dumps({"origin": auth.ADMIN_ORIGIN, "project_id": 1, "user_code": "fixture", "sms_code": "fixture-code"}),
-        encoding="utf-8",
+        json.dumps({"origin": auth.ADMIN_ORIGIN, "project_id": 1, "user_code": "fixture", "sms_code": "fixture-code"})
     )
     monkeypatch.setenv("SPORTS_QA_ADMIN_PROFILE", str(profile))
     monkeypatch.setattr(auth, "SafeTargetValidator", lambda: SimpleNamespace(validate=lambda *a, **k: None))
-    requests = []
+    calls, state = [], {"active": False}
 
     def handler(request):
-        requests.append((request.method, request.url.path))
-        if request.url.path == "/nav":
-            if request.headers.get("cookie"):
-                return httpx.Response(200, json=[{"title": "体育直播"}])
-            return httpx.Response(302, headers={"location": auth.ADMIN_ORIGIN + "/login"})
+        calls.append((request.method, request.url.path))
+        assert request.headers.get("referer") == auth.ADMIN_ORIGIN + "/main"
+        if request.url.path == "/logout":
+            state["active"] = False
+            return httpx.Response(302, headers={"location": "/login"})
+        if request.url.path in {"/nav", "/main"}:
+            return (
+                httpx.Response(200, json={"items": [{"title": "体育直播"}]})
+                if state["active"]
+                else httpx.Response(302, headers={"location": "/login"})
+            )
         if request.method == "POST":
+            state["active"] = True
             return httpx.Response(
                 200, json={"success": True}, headers={"set-cookie": "fixture_session=private; Path=/; Secure"}
             )
         return httpx.Response(200, text="login")
 
-    def factory(**kw):
-        return httpx.Client(transport=httpx.MockTransport(handler), **kw)
+    def factory(**kwargs):
+        return httpx.Client(transport=httpx.MockTransport(handler), **kwargs)
 
-    updated = auth.prepare_admin_state(
-        {"url": auth.ADMIN_ORIGIN + "/main", "sports_storage_state": '{"cookies":[]}'},
-        SimpleNamespace(project_id=1),
-        client_factory=factory,
-    )
-    assert (tmp_path / "admin-storage-state.private.json").is_file()
-    assert json.loads(updated["sports_storage_state"])["cookies"][0]["value"] == "private"
-    assert requests.count(("POST", "/login")) == 1
-    assert all(path in {"/nav", "/login"} for _, path in requests)
+    proof = None
+    try:
+        with auth.admin_session(
+            {"url": auth.ADMIN_ORIGIN + "/main", "sports_storage_state": '{"cookies":[]}'},
+            SimpleNamespace(project_id=1),
+            client_factory=factory,
+        ) as (inputs, client, proof):
+            assert json.loads(inputs["sports_storage_state"])["cookies"][0]["value"] == "private"
+            if body_fails:
+                raise ValueError("business failure")
+    except ValueError:
+        assert body_fails
+    assert proof["logout_verified"] and not state["active"]
+    assert calls.count(("POST", "/login")) == calls.count(("GET", "/logout")) == 1
+    assert not (tmp_path / "admin-storage-state.private.json").exists()
 
 
 @pytest.mark.parametrize(

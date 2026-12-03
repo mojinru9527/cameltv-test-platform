@@ -78,7 +78,19 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
         inputs = node.get("input") or {}
         # Bound all URL-bearing fields and disallow caller-side policy overrides.
         permitted = (
-            {"url", "method", "expected_status", "headers", "timeout_seconds", "json", "read_followup", "select_entity", "live_guard"}
+            {
+                "url",
+                "method",
+                "expected_status",
+                "headers",
+                "timeout_seconds",
+                "json",
+                "read_followup",
+                "select_entity",
+                "live_guard",
+                "sports_business_check",
+                "news_sports",
+            }
             if driver == "http"
             else {
                 "url",
@@ -89,8 +101,24 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
                 "sports_comparison",
                 "viewport",
                 "live_guard",
+                "sports_business_check",
+                "news_sports",
             }
         )
+        business = inputs.get("sports_business_check")
+        if business:
+            from app.services.sports_qa_business import BUSINESS_CASES
+
+            if BUSINESS_CASES.get(case.case_id) != business:
+                reject("INVALID_BUSINESS_CHECK", "业务检查类型与固定用例不匹配", 422)
+        if "news_sports" in inputs:
+            if (
+                business not in {"news_api", "news_web", "admin_news", "news_mapping"}
+                or not isinstance(inputs["news_sports"], list)
+                or not 1 <= len(inputs["news_sports"]) <= 2
+                or not set(inputs["news_sports"]) <= {"football", "basketball"}
+            ):
+                reject("INVALID_NEWS_SPORT", "资讯球类必须使用已确认的足球/篮球映射", 422)
         if set(inputs) - permitted:
             reject("UNSUPPORTED_INPUT", case.case_id, 422)
         if "sports_storage_state" in inputs and not (
@@ -177,10 +205,11 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
         if len(actions) > 10:
             reject("ACTION_LIMIT", "单个页面节点最多 10 个只读步骤", 422)
         for action in actions:
-            if not 0 < float(action.get("timeout_ms", 10000)) <= 10000:
-                reject("TIMEOUT_LIMIT", "单步骤超时不得超过 10 秒", 422)
-            action.setdefault("timeout_ms", 10000)
             action_type = action.get("type") or action.get("action")
+            action_limit = 30000 if action_type in {"navigate", "goto"} else 10000
+            if not 0 < float(action.get("timeout_ms", 10000)) <= action_limit:
+                reject("TIMEOUT_LIMIT", "导航最多30秒，其他步骤最多10秒", 422)
+            action.setdefault("timeout_ms", 10000)
             if action_type not in READ_ACTIONS or action.get("probe"):
                 reject("WRITE_NOT_SUPPORTED", "首用版仅执行页面导航与断言", 422)
             if action.get("url") and origin(action["url"]) not in allowed:

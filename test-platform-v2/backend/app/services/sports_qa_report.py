@@ -65,6 +65,10 @@ def _diagnostic(db, item, case, outcome=None):
         "page_url": detail.get("url", ""),
         "target_url": case["node"].get("input", {}).get("url", ""),
         "runtime_provenance": detail.get("runtime_provenance", {}),
+        "admin_session_cleanup": detail.get("admin_session_cleanup"),
+        "user_session_cleanup": detail.get("user_session_cleanup"),
+        "news_mapping": detail.get("news_mapping", []),
+        "login_method": detail.get("login_method"),
         "artifact_rejections": rejected,
     }
 
@@ -276,7 +280,15 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
         "not_proven": sum(item["outcome"] == "NOT_PROVEN" for item in results),
         "not_run": sum(item["outcome"] == "NOT_RUN" for item in results),
         "blocked": sum(item["outcome"] == "BLOCKED" for item in results),
-        "cleanup_status": "NOT_REQUIRED_READONLY" if terminal else "PENDING",
+        "cleanup_status": "PENDING_AUTH_RELEASE"
+        if any(
+            (item.get("diagnostic", {}).get("admin_session_cleanup") or {}).get("required")
+            and not (item.get("diagnostic", {}).get("admin_session_cleanup") or {}).get("logout_verified")
+            for item in results
+        )
+        else "NOT_REQUIRED_READONLY"
+        if terminal
+        else "PENDING",
         "preflight": run.preflight_json if run else {},
         "manifest": session.manifest_json,
         "match_selection": session.manifest_json.get("match_selection"),

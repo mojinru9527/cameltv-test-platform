@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.aiqe.models.workflow import WorkflowDefinition
+from app.aiqe.models.workflow import WorkflowDefinition, WorkflowSnapshot
 from app.aiqe.services.preflight import preflight_graph
 from app.aiqe.services.run_launch import LaunchError, LaunchNotFound, cancel_run, launch_run
 from app.aiqe.services.workflow_service import approve_workflow, create_workflow
@@ -262,7 +262,7 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
             reject("VERSION_TASK_NOT_FOUND", "版本任务不存在", 404)
         if version.environment_id != suite.environment_id:
             reject("VERSION_ENVIRONMENT_MISMATCH", "版本任务必须绑定同一测试环境")
-    runtime_definition, selection, runtime_graph = None, None, None
+    runtime_definition, selection, runtime_graph, runtime_snapshot_id = None, None, None, None
     if suite.definition_json.get("match_selection"):
         from app.aiqe.security import resolve_execution_policy
         from app.services.sports_qa_match_selection import API, bind_definition, discover_match
@@ -277,6 +277,17 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
         runtime_definition = bind_definition(suite.definition_json, selection)
         _validate_environment(db, project_id, SportsSuiteIn.model_validate(runtime_definition))
         runtime_graph = validate_suite(SportsSuiteIn.model_validate(runtime_definition))
+        # A fresh observation can select the same still-live match. Reuse its
+        # immutable graph snapshot; selection time/TTL stay unique per session.
+        prior = db.scalar(
+            select(WorkflowSnapshot).where(
+                WorkflowSnapshot.project_id == project_id,
+                WorkflowSnapshot.workflow_id == suite.workflow_id,
+                WorkflowSnapshot.checksum_sha256 == workflow_checksum(runtime_graph),
+                WorkflowSnapshot.execution_kind == "NORMAL",
+            )
+        )
+        runtime_snapshot_id = prior.id if prior else None
     row = SportsQaSession(
         project_id=project_id,
         suite_id=suite.id,
@@ -314,7 +325,8 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
                 project_id=project_id,
                 user_id=user_id,
                 workflow_definition_id=suite.workflow_id,
-                graph_override=runtime_graph,
+                graph_override=runtime_graph if not runtime_snapshot_id else None,
+                workflow_snapshot_id=runtime_snapshot_id,
                 environment_id=suite.environment_id,
                 launch_key=f"sports:{row.id}",
                 build_ref=data.build_ref,

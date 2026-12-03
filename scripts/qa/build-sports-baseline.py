@@ -383,6 +383,69 @@ def build_auto_live(fixture: dict, environment_id=1) -> dict:
     return suite
 
 
+def build_business(fixture: dict, environment_id=1) -> dict:
+    suite = build_auto_live(fixture, environment_id)
+    suite["name"] = "体育Test5 15条业务基线（自动选赛、账号生命周期、站点球类资讯映射）"
+    modes = {
+        "S04": "news_api",
+        "S05": "user_auth",
+        "S08": "news_web",
+        "S10": "user_login_logout",
+        "S12": "admin_news",
+        "S13": "readonly_role",
+        "S14": "news_mapping",
+    }
+    for case in suite["cases"]:
+        key = case["case_id"]
+        if key == "S07":
+            for action in case["node"]["input"].get("actions", []):
+                if action.get("type") == "navigate":
+                    action["timeout_ms"] = 30000
+        if key not in modes:
+            continue
+        mode = modes[key]
+        case.pop("blocked_reason", None)
+        data = {
+            "url": ADMIN + "/ee/sports_live/News/index"
+            if key == "S12"
+            else ADMIN + "/main"
+            if key == "S13"
+            else WEB + "/my"
+            if key == "S10"
+            else API + "/account-service/ee/client/userInfo"
+            if key == "S05"
+            else API + "/camel-service/ee/news/list_visible"
+            if key == "S04"
+            else WEB + "/",
+            "sports_business_check": mode,
+        }
+        if "news" in mode or mode == "news_mapping":
+            data["news_sports"] = (
+                ["football", "basketball"] if key == "S14" else ["football"]
+            )
+        if key == "S12":
+            data["sports_storage_state"] = "${SECRET:SPORTS_ADMIN_STATE}"
+        case["node"]["input"] = data
+        case["source_ref"] = (
+            "用户授权15条；Test5前端X_NODE/球类查询、后台News配置与正常登录退出契约"
+        )
+        check = "user_flow" if key in {"S05", "S10"} else "news_mapping"
+        case["node"]["assertions"] = [
+            {
+                "assertion_key": "business",
+                "type": "jsonpath",
+                "path": "$.checks." + check,
+                "expected": True,
+                "oracle_layer": "REQ",
+                "oracle_ref": "SPORTS-TEST5-BUSINESS-MAPPING-20261203:" + key,
+                "severity": "P0",
+            }
+        ]
+        if key == "S13":
+            case["title"] = "独立只读角色权限验证（缺角色时明确阻塞）"
+    return suite
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", type=Path, required=True)
@@ -392,8 +455,19 @@ def main():
         action="store_true",
         help="freeze live-selection rules instead of a match ID",
     )
+    parser.add_argument(
+        "--business-checks",
+        action="store_true",
+        help="include account lifecycle and node/sport news checks",
+    )
     args = parser.parse_args()
-    builder = build_auto_live if args.auto_live else build
+    builder = (
+        build_business
+        if args.business_checks
+        else build_auto_live
+        if args.auto_live
+        else build
+    )
     suite = builder(json.loads(args.fixture.read_text(encoding="utf-8")))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(

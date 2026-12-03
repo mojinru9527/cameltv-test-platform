@@ -26,6 +26,7 @@ beforeEach(() => {
   mocks.sportsSuites.mockResolvedValue([{ id: 'suite-1', name: '体育基线', checksum: 'a'.repeat(64), approved_by: null, expires_at: null, environment_id: 1,
     definition: { cases: [{ case_id: 'S01', title: '赛事列表', platform: 'api', source_ref: 'REQ-SPORTS' }] } }])
   mocks.approveSportsSuite.mockResolvedValue({})
+
 })
 
 describe('体育专项入口', () => {
@@ -121,4 +122,16 @@ describe('体育专项入口', () => {
     expect(mocks.approveSportsSuite).not.toHaveBeenCalled()
   })
 
+  it('展示后台账号释放证明和资讯站点球类映射', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-1', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'PASS', run_id: 'run-1',
+      passed: 1, first_passed: 1, total: 1, preflight: {}, consistency: [], defect_drafts: [], cleanup_status: 'NOT_REQUIRED_READONLY',
+      cases: [{ case_id: 'S14', title: '资讯三端一致', outcome: 'PASS', reasons: [], artifact_ids: [], failure_category: null,
+        diagnostic: { code: '', message: '', target_url: '', page_url: '', admin_session_cleanup: { required: true, logout_verified: true },
+          news_mapping: [{ node: 'camel', sport_type: 'basketball', id: 'news-1', page_url: 'https://test.example/news/one' }] } }] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    await screen.findByText('后台账号释放：已退出并验证')
+    expect(screen.getByText(/资讯映射：node camel · basketball · ID news-1/)).toBeTruthy()
+  })
 })

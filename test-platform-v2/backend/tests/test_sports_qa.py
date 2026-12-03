@@ -646,7 +646,23 @@ def test_dynamic_sessions_keep_approved_rules_but_bind_new_data_each_round(sport
         "_sports_blocked_reason"
     )
     assert narrow_policy(sports, empty_run, policy).decision is PolicyDecision.ALLOW
+    same_selection = copy.deepcopy(first.manifest_json["match_selection"])
+    same_selection["selected_at"] = datetime.now(UTC).isoformat()
+    same_selection["expires_at"] = (datetime.now(UTC) + timedelta(minutes=30)).isoformat()
+    monkeypatch.setattr(live, "discover_match", lambda *a: same_selection)
+    same = service.launch_session(
+        sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="same-match-new-round")
+    )
+    same_run = sports.get(AiqeRun, same.execution_run_id)
+    assert same_run.workflow_snapshot_id == run.workflow_snapshot_id
+    assert (
+        same.id != first.id
+        and same.manifest_json["match_selection"]["selected_at"]
+        != first.manifest_json["match_selection"]["selected_at"]
+    )
+    assert narrow_policy(sports, same_run, policy).decision is PolicyDecision.ALLOW
     from app.aiqe.models.workflow import WorkflowDefinition
+
     sports.get(WorkflowDefinition, suite.workflow_id).approval_status = "draft"
     count = len(calls)
     with pytest.raises(APIException, match="WORKFLOW_NOT_APPROVED"):

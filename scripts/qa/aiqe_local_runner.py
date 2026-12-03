@@ -45,6 +45,7 @@ def _runtime_fingerprints():
         "driver": REPO_BACKEND / "app/aiqe/drivers/playwright_driver.py",
         "executor": REPO_BACKEND / "app/aiqe/services/node_executor.py",
         "auth": REPO_BACKEND / "app/services/sports_qa_auth.py",
+        "business": REPO_BACKEND / "app/services/sports_qa_business.py",
         "comparison": REPO_BACKEND / "app/services/sports_qa_comparison.py",
         "match_selection": REPO_BACKEND / "app/services/sports_qa_match_selection.py",
         "policy": REPO_BACKEND / "app/aiqe/security/target_policy.py",
@@ -344,14 +345,25 @@ def run_once(
             data={"blocked": True},
         )
     else:
+        admin_lease = None
+        admin_proof = {}
+        admin_client = None
         try:
-            if payload.get("sports_qa") and node.driver_key == "playwright":
+            if payload.get("sports_qa"):
                 resolved_input["_sports_readonly"] = True
-                from app.services.sports_qa_auth import prepare_admin_state
+                from app.services.sports_qa_auth import admin_session
 
-                resolved_input = prepare_admin_state(resolved_input, policy)
+                candidate_lease = admin_session(resolved_input, policy)
+                resolved_input, admin_client, admin_proof = candidate_lease.__enter__()
+                admin_lease = candidate_lease
 
             def execute_current_node():
+                if payload.get("sports_qa") and resolved_input.get(
+                    "sports_business_check"
+                ):
+                    from app.services.sports_qa_business import execute_business_check
+
+                    return execute_business_check(resolved_input, policy, admin_client)
                 return node_executor.execute_node(
                     node, policy_context=policy, input_override=resolved_input
                 )
@@ -396,6 +408,28 @@ def run_once(
                 else {"error": f"{type(exc).__name__}: {exc}"},
                 data={"worker_failure": True},
             )
+        finally:
+            if admin_lease is not None:
+                try:
+                    admin_lease.__exit__(None, None, None)
+                except Exception as exc:
+                    execution.status, execution.error_class = (
+                        "BLOCKED",
+                        "AUTH_LOGOUT_UNVERIFIED",
+                    )
+                    execution.detail["error_message"] = str(exc)
+                execution.detail["admin_session_cleanup"] = admin_proof
+                if admin_proof.get("required"):
+                    from app.aiqe.schemas.contracts import EvidenceFile
+
+                    execution.evidence.append(
+                        EvidenceFile(
+                            name="admin-session-lifecycle.json",
+                            artifact_type="log",
+                            mime_type="application/json",
+                            content=json.dumps(admin_proof).encode(),
+                        )
+                    )
     if payload.get("sports_qa"):
         execution.detail["runtime_provenance"] = {
             **_LOADED_RUNTIME,
