@@ -88,7 +88,7 @@ def main():
             f"阻塞{report['blocked']}，未执行{report['not_run']}，证据不足{report['not_proven']}。"
         ),
         "",
-        "阻塞计入15条分母。所有通过均需断言与必要证据；本报告不自动放行版本。",
+        "阻塞计入实际执行分母，用户明确排除项单列、不计为通过。所有通过均需断言与必要证据；本报告不自动放行版本。",
         "",
         "| 用例 | 标题 | 结果 | 原因 |",
         "|---|---|---|---|",
@@ -104,6 +104,19 @@ def main():
         lines.append(
             f"| {case['case_id']} | {case['title']} | {case['outcome']} | {message} |"
         )
+    if report.get("excluded_cases"):
+        lines.extend(
+            [
+                "",
+                "## 按用户决定排除",
+                "",
+                f"基线{report['scope_total']}项，实际执行{report['total']}项；排除项不算通过。",
+            ]
+        )
+        for exclusion in report["excluded_cases"]:
+            lines.append(
+                f"- {exclusion['case_id']}：{exclusion['reason']}（{exclusion['source_ref']}）"
+            )
     selection = report.get("match_selection")
     if selection:
         lines.extend(
@@ -140,9 +153,22 @@ def main():
                     f"- [{evidence['type']}]({Path(evidence['file']).as_posix()}) · SHA256 `{evidence['sha256']}`"
                 )
         diagnostic = case.get("diagnostic") or {}
-        for key in ("admin_session_cleanup", "user_session_cleanup", "news_mapping", "login_method"):
+        for key in (
+            "admin_session_cleanup",
+            "user_session_cleanup",
+            "news_mapping",
+            "login_method",
+        ):
             if diagnostic.get(key):
-                lines.extend(["", key + ":", "```json", json.dumps(diagnostic[key], ensure_ascii=False, indent=2), "```"])
+                lines.extend(
+                    [
+                        "",
+                        key + ":",
+                        "```json",
+                        json.dumps(diagnostic[key], ensure_ascii=False, indent=2),
+                        "```",
+                    ]
+                )
         provenance = (case.get("diagnostic") or {}).get("runtime_provenance")
         if provenance:
             lines.extend(

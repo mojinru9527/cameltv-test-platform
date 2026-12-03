@@ -668,3 +668,17 @@ def test_dynamic_sessions_keep_approved_rules_but_bind_new_data_each_round(sport
     with pytest.raises(APIException, match="WORKFLOW_NOT_APPROVED"):
         service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="revoked-rule"))
     assert len(calls) == count
+
+
+def test_report_keeps_exclusions_separate_from_passed_and_failed(sports):
+    source = definition()
+    source["excluded_cases"] = [
+        {"case_id": "S09", "reason": "user accepts known Test5 issue", "source_ref": "USER-20261204"}
+    ]
+    suite = service.create_suite(sports, 1, 1, SportsSuiteIn.model_validate(source))
+    service.approve_suite(sports, 1, 1, suite.id, suite.checksum, 24)
+    row = service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="explicit-exclusion"))
+    report = session_report(sports, 1, row.id)
+    assert report["total"] == 1 and report["scope_total"] == 2
+    assert report["passed"] == 0 and report["not_run"] == 1
+    assert report["excluded_cases"][0]["case_id"] == "S09"

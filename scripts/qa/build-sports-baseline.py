@@ -446,6 +446,27 @@ def build_business(fixture: dict, environment_id=1) -> dict:
     return suite
 
 
+def build_test5_scope(fixture: dict, environment_id=1) -> dict:
+    suite = build_business(fixture, environment_id)
+    suite["name"] = "体育Test5自动测试（13项执行、2项按用户决定排除）"
+    suite["excluded_cases"] = [
+        {
+            "case_id": "S09",
+            "reason": "测试环境搜索链接指向生产是用户确认的已知问题，本轮忽略；不访问生产目标。",
+            "source_ref": "USER-20261204:确认搜索跨环境为已知问题并忽略",
+        },
+        {
+            "case_id": "S13",
+            "reason": "用户确认测试环境本轮不验证只读角色隔离；其余后台检查直接使用现有专用账号。",
+            "source_ref": "USER-20261204:不考虑测试环境只读角色限制",
+        },
+    ]
+    suite["cases"] = [
+        case for case in suite["cases"] if case["case_id"] not in {"S09", "S13"}
+    ]
+    return suite
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", type=Path, required=True)
@@ -460,9 +481,16 @@ def main():
         action="store_true",
         help="include account lifecycle and node/sport news checks",
     )
+    parser.add_argument(
+        "--test5-accepted-scope",
+        action="store_true",
+        help="apply explicit user exclusions for known search issue and readonly-role check",
+    )
     args = parser.parse_args()
     builder = (
-        build_business
+        build_test5_scope
+        if args.test5_accepted_scope
+        else build_business
         if args.business_checks
         else build_auto_live
         if args.auto_live

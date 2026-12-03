@@ -140,3 +140,23 @@ def test_navigation_window_is_bounded_independently_of_assertions():
     action["timeout_ms"] = 30001
     with pytest.raises(Exception, match="TIMEOUT_LIMIT"):
         validate_suite(SportsSuiteIn.model_validate(source))
+
+
+def test_current_scope_excludes_only_user_named_cases_and_preserves_original_baseline():
+    source = json.loads((ROOT / "docs/sports-qa/suite.test5-current.json").read_text(encoding="utf-8"))
+    suite = SportsSuiteIn.model_validate(source)
+    assert len(validate_suite(suite)["nodes"]) == 13
+    assert {item.case_id for item in suite.excluded_cases} == {"S09", "S13"}
+    assert not {case.case_id for case in suite.cases} & {"S09", "S13"}
+    original = json.loads((ROOT / "docs/sports-qa/suite.test5-15.business.json").read_text(encoding="utf-8"))
+    assert len(original["cases"]) == 15 and not original.get("excluded_cases")
+    source["excluded_cases"].append(source["excluded_cases"][0])
+    with pytest.raises(Exception):
+        validate_suite(SportsSuiteIn.model_validate(source))
+
+
+def test_excluded_case_cannot_also_execute():
+    source = json.loads((ROOT / "docs/sports-qa/suite.test5-15.business.json").read_text(encoding="utf-8"))
+    source["excluded_cases"] = [{"case_id": "S09", "reason": "known issue", "source_ref": "USER"}]
+    with pytest.raises(Exception, match="INVALID_EXCLUSION"):
+        validate_suite(SportsSuiteIn.model_validate(source))

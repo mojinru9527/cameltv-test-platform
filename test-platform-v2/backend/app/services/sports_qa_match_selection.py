@@ -192,9 +192,56 @@ def discover_match(selection, policy, *, now=None, executor=None):
     except (ValueError, TypeError):
         snapshot["message"] = "赛事API未返回完整JSON；未使用旧场次。"
         return snapshot
-    if not isinstance(body, dict) or body.get("status") != 200 or (body.get("data") or {}).get("today") != day:
+    reported = (
+        (body.get("data") or {}).get("today") if isinstance(body, dict) and isinstance(body.get("data"), dict) else None
+    )
+    if not isinstance(body, dict) or body.get("status") != 200 or not isinstance(reported, str):
         snapshot["message"] = "赛事业务响应或查询日期未通过校验。"
         return snapshot
+    if reported != day:
+        try:
+            business_date = datetime.strptime(reported, "%Y%m%d").date()
+            calendar_date = datetime.strptime(day, "%Y%m%d").date()
+            valid = bool(re.fullmatch(r"\d{8}", reported)) and abs((business_date - calendar_date).days) <= 1
+        except ValueError:
+            valid = False
+        if not valid:
+            snapshot["message"] = "接口业务日历超出上海日期相邻一天的允许范围，未使用历史场次。"
+            return snapshot
+        result = executor.request(
+            SafeRequest(
+                method="GET", url=API + "/camel-service/ee/sports_live/home_match?day=" + reported, timeout_ms=15000
+            ),
+            policy,
+        )
+        observation = {
+            "request": result.request,
+            "response": result.response,
+            "error": result.error,
+            "status_code": result.status_code,
+        }
+        observation["sha256"] = checksum(observation)
+        snapshot["observations"].append(observation)
+        try:
+            fallback = json.loads((result.response or {}).get("body") or "null")
+        except (ValueError, TypeError):
+            fallback = None
+        if (
+            result.error
+            or result.status_code != 200
+            or not isinstance(fallback, dict)
+            or fallback.get("status") != 200
+            or not isinstance(fallback.get("data"), dict)
+            or fallback["data"].get("today") != reported
+        ):
+            snapshot["message"] = "业务日期复核未通过，未沿用之前的选赛结果。"
+            return snapshot
+        snapshot.update(
+            calendar_day=day,
+            day=reported,
+            calendar_note=f"上海日期{day}与接口业务日期{reported}存在跨天差异，已重新查询业务日历；仍只选择近4小时内的进行中赛事。",
+        )
+        body = fallback
     match = choose_match(body, responses[1], now)
     snapshot.update(
         status="SELECTED" if match else "NO_LIVE_MATCH",

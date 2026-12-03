@@ -36,6 +36,13 @@ class SportsMatchSelection(BaseModel):
     max_age_seconds: int = Field(default=1800, ge=60, le=3600)
 
 
+class SportsExclusion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    case_id: Literal["S09", "S13"]
+    reason: str = Field(min_length=1, max_length=500)
+    source_ref: str = Field(min_length=1, max_length=255)
+
+
 class SportsSuiteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=120)
@@ -44,6 +51,7 @@ class SportsSuiteIn(BaseModel):
     # Exact origins (scheme/host/port), confirmed by the suite approver.
     origins: list[str] = Field(min_length=1, max_length=10)
     cases: list[SportsCase] = Field(min_length=1, max_length=100)
+    excluded_cases: list[SportsExclusion] = Field(default_factory=list, max_length=2)
     read_query_urls: list[str] = Field(default_factory=list, max_length=10)
     fixture_expires_at: datetime | None = None
     match_selection: SportsMatchSelection | None = None

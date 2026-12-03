@@ -134,4 +134,18 @@ describe('体育专项入口', () => {
     await screen.findByText('后台账号释放：已退出并验证')
     expect(screen.getByText(/资讯映射：node camel · basketball · ID news-1/)).toBeTruthy()
   })
+  it('将用户排除项单列，不加入通过数', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-1', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'PASS', run_id: 'run-1',
+      passed: 13, first_passed: 13, total: 13, scope_total: 15, failed: 0, blocked: 0, not_run: 0, not_proven: 0,
+      preflight: {}, consistency: [], defect_drafts: [], cases: [],
+      excluded_cases: [{ case_id: 'S09', reason: '用户确认搜索已知问题', source_ref: 'USER' },
+        { case_id: 'S13', reason: '本轮不验只读角色', source_ref: 'USER' }] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    await screen.findByText('基线 15 项，实际执行 13 项，按用户决定排除 2 项：')
+    expect(screen.getByText('通过 13/13 · 首轮通过 13/13')).toBeTruthy()
+    expect(screen.queryByText(/通过 15\/15/)).toBeNull()
+  })
+
 })

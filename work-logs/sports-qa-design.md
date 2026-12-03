@@ -26,3 +26,8 @@ SportsMatchSelection可选类型声明固定live_football模式、60—3600秒�
 ## 2026-12-03：账号生命周期与资讯配置映射
 
 新增固定sports_business_check解释器，仅S04/S05/S08/S10/S12/S13/S14对应的固定模式；news_sports只允许football/basketball。账号POST只限固定登录/退出夹具，后台POST仅固定News/query只读查询；不扩大业务策略到save/audit。后台以正常登录创建自有会话，带Referer，finally退出并验证，证明写入fenced结果及证据。动态同场复选复用内容寻址图快照，单轮选赛时间/TTL独立，不改审批。
+
+
+## 2026-12-04：显式排除及跨天复核
+
+SportsExclusion可选元数据仅允许S09/S13、理由及来源，纳入冻结指纹；校验不重复且与执行范围互斥。报告scope_total=active+excluded，排除不计通过。日期适配限制相邻一天、重新GET业务日期且继续检查近期进行中可见性；源码指纹和证据校验保留，无SQL迁移。

@@ -186,3 +186,44 @@ def test_dynamic_rules_reject_fixed_expiry_unknown_tokens_or_target_changes():
             template["cases"][0]["node"]["input"]["url"] = "https://${SPORTS_MATCH:home}/matches"
         with pytest.raises(Exception, match="DYNAMIC_FIXTURE_EXPIRY|MATCH_BINDING_INVALID"):
             validate_suite(SportsSuiteIn.model_validate(template))
+
+
+def test_midnight_uses_adjacent_business_date_after_fresh_recheck():
+    now = datetime(2026, 12, 3, 16, 5, tzinfo=UTC)
+    current = record()
+    current["match_time"] = int(now.timestamp()) - 600
+    requests = []
+
+    def request(req, policy):
+        requests.append(req.url)
+        text = json.dumps(body(current, day="20261203")) if "/home_match?" in req.url else html()
+        return SimpleNamespace(error=None, status_code=200, request={"url": req.url}, response={"body": text})
+
+    result = live.discover_match(
+        {"max_age_seconds": 1800},
+        TargetPolicy(decision=PolicyDecision.ALLOW),
+        now=now,
+        executor=SimpleNamespace(request=request),
+    )
+    assert result["status"] == "SELECTED" and result["day"] == "20261203"
+    assert result["calendar_day"] == "20261204" and result["match"]["id"] == "match1"
+    assert requests[0].endswith("day=20261204") and requests[-1].endswith("day=20261203")
+    assert len(result["observations"]) == 3
+
+
+def test_business_calendar_cannot_request_unbounded_old_dates():
+    seen = []
+
+    def request(req, policy):
+        seen.append(req.url)
+        text = json.dumps(body(day="19990101")) if "/home_match?" in req.url else html()
+        return SimpleNamespace(error=None, status_code=200, request={}, response={"body": text})
+
+    result = live.discover_match(
+        {"max_age_seconds": 1800},
+        TargetPolicy(decision=PolicyDecision.ALLOW),
+        now=NOW,
+        executor=SimpleNamespace(request=request),
+    )
+    assert result["status"] == "LIVE_SOURCE_UNAVAILABLE" and result["match"] is None
+    assert len(seen) == 2

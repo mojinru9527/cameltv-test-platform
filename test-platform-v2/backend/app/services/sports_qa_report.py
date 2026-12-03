@@ -274,6 +274,8 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
         "terminal": terminal,
         "outcome": outcome,
         "total": total,
+        "scope_total": total + len(definition.get("excluded_cases", [])),
+        "excluded_cases": definition.get("excluded_cases", []),
         "passed": passed,
         "failed": sum(item["outcome"] == "FAIL" for item in results),
         "first_passed": sum(item["first_outcome"] == "PASS" for item in results),

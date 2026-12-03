@@ -64,6 +64,9 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
     keys = {case.case_id for case in data.cases}
     if len(keys) != len(data.cases):
         reject("DUPLICATE_CASE", "用例 ID 不得重复", 422)
+    excluded = [item.case_id for item in data.excluded_cases]
+    if len(set(excluded)) != len(excluded) or keys & set(excluded):
+        reject("INVALID_EXCLUSION", "排除项不得重复，也不能同时出现在执行范围", 422)
     nodes = []
     for case in data.cases:
         node = deepcopy(case.node)

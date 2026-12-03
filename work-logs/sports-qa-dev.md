@@ -26,3 +26,8 @@
 ## 2026-12-03：账号生命周期与资讯配置映射
 
 新增sports_qa_business.py；重构后台认证为上下文作用域，Runner覆盖正常完成及异常退出。后台健康误判根因是缺少Referer，不是nav不存在。资讯从实际X_NODE与后台nodes/show/audit/language/sportType对应，S14两球类各一条。S10由公开My页误判改为真实设置页退出按钮；凭据不入套件。报告/前端展示账号释放和资讯映射。原始源码和轮次证据分别归档。
+
+
+## 2026-12-04：显式排除及跨天复核
+
+新增build_test5_scope及--test5-accepted-scope，输出suite.test5-current.json；前端与导出单列排除理由和基线/执行分母。改进discover_match跨天日历复核，报告展示calendar_note。后台登录finally退出和只读业务边界保持不变。
