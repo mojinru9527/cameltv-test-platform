@@ -10,6 +10,7 @@
 
 本模块不初始化数据库：证据以 `EvidenceFile` 返回，由执行服务统一脱敏/入库。
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from urllib.request import Request as UrlRequest
 from urllib.request import urlopen
 
@@ -33,6 +34,7 @@ from app.aiqe.services.evidence_redactor import redact, redact_json_text
 
 SUPPORTED_ACTIONS: frozenset[str] = frozenset(
     {
+        "assert_link_origin",
         "probe_actionability",
         "click",
         "fill",
@@ -64,9 +66,7 @@ ALLOWED_LOCAL_SCHEMES: frozenset[str] = frozenset({"data", "blob", "about"})
 NAVIGATION_RESOURCE_TYPES = frozenset({"document"})
 
 
-def _captcha_provider_value(
-    provider_url: str, json_path: str = "$.code", *, timeout_s: float = 10.0
-) -> str:
+def _captcha_provider_value(provider_url: str, json_path: str = "$.code", *, timeout_s: float = 10.0) -> str:
     """从受控的本地验证码 Provider 取值（仅允许 loopback/白名单主机）。
 
     这是 V16-017 产品 TC 的登录扩展：Playwright 节点可以填写动态验证码，
@@ -82,9 +82,7 @@ def _captcha_provider_value(
         raise ValueError("provider_url 不允许携带凭据")
     allowed = {
         item.strip().lower()
-        for item in os.environ.get(
-            "AIQE_CAPTCHA_PROVIDER_HOSTS", "127.0.0.1,localhost,::1"
-        ).split(",")
+        for item in os.environ.get("AIQE_CAPTCHA_PROVIDER_HOSTS", "127.0.0.1,localhost,::1").split(",")
         if item.strip()
     }
     if parsed.hostname.lower() not in allowed:
@@ -191,6 +189,7 @@ class PlaywrightDriver:
         storage_state: dict[str, Any] | None = None,
         trace_sources: bool = True,
         readonly_mode: bool = False,
+        viewport: dict[str, int] | None = None,
     ) -> None:
         # V16-001/002：浏览器授权只能来自服务端解析的 TargetPolicy，
         # 禁止 Workflow 自带 allowed_hosts / allow_private 作为授权依据。
@@ -198,6 +197,7 @@ class PlaywrightDriver:
         self._storage_state = storage_state
         self._trace_sources = trace_sources
         self._readonly_mode = readonly_mode
+        self._viewport = viewport
         self._evidence_errors: list[str] = []
         self.headless = headless
         self.evidence_dir = Path(evidence_dir) if evidence_dir else None
@@ -278,7 +278,7 @@ class PlaywrightDriver:
     def _context_kwargs(self) -> dict[str, Any]:
         """V16-002：Service Worker 可绕过 context.route，必须在上下文层禁用。"""
         kwargs = {
-            "viewport": {"width": 1440, "height": 900},
+            "viewport": self._viewport or {"width": 1440, "height": 900},
             "ignore_https_errors": False,
             "service_workers": "block",
         }
@@ -518,12 +518,8 @@ class PlaywrightDriver:
     # ── actions ────────────────────────────────────────────────────────
     def perform(self, action: PlaywrightAction) -> ActionRecord:
         if action.type not in SUPPORTED_ACTIONS:
-            raise PlaywrightActionError(
-                action.type, "UNSUPPORTED_ACTION", f"未支持的 action: {action.type!r}"
-            )
-        if action.type == "probe_actionability" or (
-            action.probe and action.type not in OBSERVE_ONLY
-        ):
+            raise PlaywrightActionError(action.type, "UNSUPPORTED_ACTION", f"未支持的 action: {action.type!r}")
+        if action.type == "probe_actionability" or (action.probe and action.type not in OBSERVE_ONLY):
             return self._probe(action)
         started = time.monotonic()
         record = ActionRecord(action=action.type, selector=self._selector_label(action))
@@ -533,18 +529,14 @@ class PlaywrightDriver:
             if action.type in {"navigate", "goto"}:
                 if not action.url:
                     raise PlaywrightActionError(action.type, "URL_MISSING", "navigate 缺少 url")
-                self._page.goto(
-                    action.url, wait_until="domcontentloaded", timeout=action.timeout_ms
-                )
+                self._page.goto(action.url, wait_until="domcontentloaded", timeout=action.timeout_ms)
                 record.dispatched = True
             elif action.type == "click":
                 locator = self._locator(action)
                 record.count = int(getattr(locator, "count", lambda: 1)())
                 record.visible = self._is_visible(locator)
                 if not record.visible:
-                    raise PlaywrightActionError(
-                        action.type, "LOCATOR_NOT_VISIBLE", f"目标不可见: {record.selector}"
-                    )
+                    raise PlaywrightActionError(action.type, "LOCATOR_NOT_VISIBLE", f"目标不可见: {record.selector}")
                 self._record_click_point(locator, record)
                 locator.click(timeout=action.timeout_ms)
                 record.dispatched = True
@@ -556,9 +548,7 @@ class PlaywrightDriver:
                 try:
                     value = _captcha_provider_value(action.provider_url, action.json_path)
                 except (OSError, ValueError) as exc:
-                    raise PlaywrightActionError(
-                        action.type, "CAPTCHA_PROVIDER_INVALID", str(exc)[:300]
-                    ) from exc
+                    raise PlaywrightActionError(action.type, "CAPTCHA_PROVIDER_INVALID", str(exc)[:300]) from exc
                 locator = self._locator(action)
                 locator.fill(value, timeout=action.timeout_ms)
                 record.dispatched = True
@@ -589,6 +579,10 @@ class PlaywrightDriver:
                 self._page.wait_for_url(action.url or str(action.value or ""), timeout=action.timeout_ms)
             elif action.type == "assert_visible":
                 locator = self._locator(action)
+                if self._readonly_mode and (action.expected is None or action.expected is True):
+                    from playwright.sync_api import expect
+
+                    expect(locator).to_be_visible(timeout=action.timeout_ms)
                 record.visible = self._is_visible(locator)
                 expected = True if action.expected is None else bool(action.expected)
                 if record.visible != expected:
@@ -601,6 +595,7 @@ class PlaywrightDriver:
                 locator = self._locator(action)
                 if self._readonly_mode:
                     from playwright.sync_api import expect
+
                     try:
                         expect(locator).to_contain_text(
                             str(action.expected if action.expected is not None else action.value or ""),
@@ -616,13 +611,24 @@ class PlaywrightDriver:
                         "TEXT_MISMATCH",
                         f"expect {expected_text!r} in {record.text[:120]!r}",
                     )
+            elif action.type == "assert_link_origin":
+                locator = self._locator(action)
+                record.text = str(locator.get_attribute("href", timeout=action.timeout_ms) or "")
+                link_actual = urlsplit(urljoin(self._url(), record.text))
+                link_expected = urlsplit(str(action.expected or ""))
+
+                def link_origin(value):
+                    return value.scheme, value.hostname, value.port or (443 if value.scheme == "https" else 80)
+
+                if not record.text or link_origin(link_actual) != link_origin(link_expected):
+                    raise PlaywrightActionError(
+                        action.type, "LINK_TARGET_MISMATCH", f"expected {action.expected}, actual {record.text}"
+                    )
             elif action.type == "assert_url":
                 actual = self._url()
                 expected_url = action.url or str(action.value or "")
                 if expected_url not in actual:
-                    raise PlaywrightActionError(
-                        action.type, "URL_MISMATCH", f"expect {expected_url!r} in {actual!r}"
-                    )
+                    raise PlaywrightActionError(action.type, "URL_MISMATCH", f"expect {expected_url!r} in {actual!r}")
             elif action.type == "assert_count":
                 locator = self._locator(action)
                 actual_count = int(getattr(locator, "count", lambda: 0)())
@@ -658,9 +664,7 @@ class PlaywrightDriver:
 
     def _probe(self, action: PlaywrightAction) -> ActionRecord:
         started = time.monotonic()
-        record = ActionRecord(
-            action="probe_actionability", selector=self._selector_label(action)
-        )
+        record = ActionRecord(action="probe_actionability", selector=self._selector_label(action))
         locator = self._locator(action)
         record.count = int(getattr(locator, "count", lambda: 1)())
         record.visible = self._is_visible(locator)
@@ -676,9 +680,7 @@ class PlaywrightDriver:
             record.error = type(exc).__name__
         record.dispatched = False
         record.duration_ms = int((time.monotonic() - started) * 1000)
-        record.text = json.dumps(
-            {"ready": bool(record.visible), **detail}, ensure_ascii=False
-        )
+        record.text = json.dumps({"ready": bool(record.visible), **detail}, ensure_ascii=False)
         self._records.append(record)
         return record
 
@@ -779,9 +781,7 @@ class PlaywrightDriver:
             add(
                 "security-denials.json",
                 "log",
-                redact_json_text(
-                    json.dumps(self._security_denials, ensure_ascii=False)
-                ).encode("utf-8"),
+                redact_json_text(json.dumps(self._security_denials, ensure_ascii=False)).encode("utf-8"),
                 "application/json",
             )
         try:
@@ -867,9 +867,7 @@ class PlaywrightDriver:
             return DriverResult(
                 driver_key="playwright",
                 status="BLOCKED",
-                error_class=str(
-                    getattr(self.policy, "reason_code", "") or "TARGET_POLICY_MISSING_BINDING"
-                ),
+                error_class=str(getattr(self.policy, "reason_code", "") or "TARGET_POLICY_MISSING_BINDING"),
                 error_message=f"浏览器执行未获授权（decision={decision}）",
                 data={"blocked": True, "policy_decision": decision},
             )
@@ -888,9 +886,7 @@ class PlaywrightDriver:
         actions_raw = spec_input.get("actions")
         actions: list[PlaywrightAction] = []
         if isinstance(actions_raw, list) and actions_raw:
-            actions = [
-                PlaywrightAction.from_dict(item) for item in actions_raw if isinstance(item, dict)
-            ]
+            actions = [PlaywrightAction.from_dict(item) for item in actions_raw if isinstance(item, dict)]
         else:
             legacy = self._legacy_actions(spec_input)
             actions = legacy
@@ -949,9 +945,7 @@ class PlaywrightDriver:
 
     def result(self, *, error_class: str = "", error_message: str = "") -> DriverResult:
         dispatched = [record for record in self._records if record.dispatched]
-        probe_actions = [
-            record for record in self._records if record.action == "probe_actionability"
-        ]
+        probe_actions = [record for record in self._records if record.action == "probe_actionability"]
         probe_only = bool(probe_actions) and not dispatched
         if self._denied_navigation and not error_class:
             # 主文档导航被策略拦截：业务动作不可能完成，不能以 PASSED 收口。

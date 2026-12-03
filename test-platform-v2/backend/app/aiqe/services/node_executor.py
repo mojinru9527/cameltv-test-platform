@@ -593,6 +593,8 @@ def _execute_playwright(
         # Black-box evidence needs DOM/network/action traces, not bundled local source files.
         storage_kwargs["trace_sources"] = False
         storage_kwargs["readonly_mode"] = True
+        if spec_input.get("viewport"):
+            storage_kwargs["viewport"] = spec_input["viewport"]
     if spec_input.get("sports_storage_state"):
         import json
         try:

@@ -168,6 +168,16 @@ def preflight(db: Session, project_id: int, suite_id: str) -> dict:
     graph = _check_definition(db, row)
     report = preflight_graph(db, graph, project_id=project_id, environment_id=row.environment_id)
     result = report.model_dump(mode="json")
+    fixture_expiry = row.definition_json.get("fixture_expires_at")
+    if fixture_expiry and _utc(datetime.fromisoformat(fixture_expiry.replace("Z", "+00:00"))) <= datetime.now(UTC):
+        result["ok"] = False
+        result["issues"].append(
+            {
+                "node_key": "suite",
+                "code": "FIXTURE_EXPIRED",
+                "message": "冻结赛事数据已过有效窗口，需要复核数据后生成新套件；批准续期不能延长数据窗口。",
+            }
+        )
     from app.aiqe.services.preflight import available_manifests, DRIVER_CAPABILITIES
     from app.models.execution_node import ExecutionNode
 

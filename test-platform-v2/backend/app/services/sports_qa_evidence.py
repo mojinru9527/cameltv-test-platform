@@ -145,6 +145,10 @@ def bundle_files(job_id: int, attempt: int) -> list[EvidenceFile]:
         if sha != entry.get("sha256") or len(content) != entry.get("size"):
             raise store.EvidenceStoreError("sports bundle hash mismatch")
         kind, mime = TYPES.get(Path(entry["name"]).suffix.lower(), ("log", "text/plain"))
+        if entry["name"].endswith(".request.json"):
+            kind = "request"
+        elif entry["name"].endswith(".response.json"):
+            kind = "response"
         result.append(EvidenceFile(name=entry["name"], artifact_type=kind, mime_type=mime, content=content, sha256=sha))
     return result
 

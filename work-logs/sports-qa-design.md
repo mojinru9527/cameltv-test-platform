@@ -11,3 +11,8 @@
 证据：上传要求fencing token；按job/attempt校验manifest，归入当前AIQE Attempt。Trace解包后逐文本成员结构化脱敏、已知凭据替换和归档大小约束；不对随机压缩字节套用邮箱正则，以避免合法Trace误拒。重新压缩后的证据独立计算存储Hash，报告再次读文件验Hash。
 
 与原落地方案的显式差异：保留原版本任务run API，新增体育Session入口避免影响未来娃屿；体育Suite审核直接复用Workflow冻结而不让模型调用create_draft/launch工具；一致性首版仅做可比采样，不宣称实现写事件SLA；CLI loop承接首期周期运行，未新增自动审批权限。
+
+
+## 2026-12-03：15条真实基线与差异诊断
+
+新增类型化read_followup/select_entity/sports_comparison/live_guard，均无任意代码执行。受控只读POST固定4路径，策略快照保持字段并按套件收窄。后台/nav健康失败阻塞；源文件相对启动指纹变化阻塞。PNG解析CRC/文本块并保留密钥检查；动作失败优先于泛化成功断言，artifact.rejected归入证据诊断。可选fixture_expires_at必须含时区。无SQL迁移或新依赖。

@@ -11,3 +11,8 @@
 运行和依赖：不引入Temporal、LangGraph或新包；使用现有Python3.12、Playwright、httpx和React依赖。当前默认node18不满足仓库要求，验证使用Codex捆绑的Node24。
 
 迁移新增后同步追踪矩阵及两份生成文档的migration head。Windows下发布审计调用裸python会落到缺少yaml的基础解释器，修为sys.executable，继续使用现有校验逻辑与验收结论。预览启动脚本按本工作树路径与已知入口识别进程，兼容venv父进程退出，防止误用回收PID。
+
+
+## 2026-12-03：15条真实基线与差异诊断
+
+实现sports_qa_auth/comparison/queries/png四个服务、夹具编译与报告导出命令；扩展校验、策略、Runner、证据报告及专项UI。同一路由suiteId/sessionId切换重建工作区，审批反馈对应当前套件。启动脚本只管理本工作树进程。当前固定数据窗已过期；未实现每轮动态选赛，缺凭据步骤仍为阻塞资产。

@@ -1,0 +1,315 @@
+"""Build the original S01-S15 plan from an explicitly frozen public fixture.
+
+Creates a reviewable suite, never approves or launches it. Unavailable business
+prerequisites remain explicit BLOCKED cases in the denominator of fifteen.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+API = "https://camel-test5.elelive.cn"
+WEB = "https://camelive-g3-test5.elelive.cn"
+ADMIN = "https://camel-admintest5.elelive.cn"
+QUERY_URLS = [
+    API + "/camel-service/ee/" + path
+    for path in (
+        "news/list_visible",
+        "search/query",
+        "search/hot",
+        "search/recommend",
+    )
+]
+
+
+def build(fixture: dict, environment_id=1) -> dict:
+    cases = []
+    match, article, feed = fixture["match"], fixture["article"], fixture["feed_record"]
+    home_api = API + "/camel-service/ee/sports_live/home_match?day=" + fixture["day"]
+
+    def assertion(key, kind, expected, **extra):
+        return {
+            "assertion_key": key,
+            "type": kind,
+            "expected": expected,
+            "oracle_layer": "REQ",
+            "oracle_ref": f"SPORTS-S01-S15:{fixture['version']}:{key}",
+            "severity": "P0",
+            **extra,
+        }
+
+    def api(key, title, path, assertions, **inputs):
+        cases.append(
+            {
+                "case_id": key,
+                "title": title,
+                "platform": "api",
+                "source_ref": f"体育原方案§4/{key}；Test5 OpenAPI与冻结数据{fixture['version']}",
+                "node": {
+                    "driver": "http",
+                    "input": {"url": API + path, **inputs},
+                    "assertions": [assertion("http", "http_status", 200), *assertions],
+                },
+            }
+        )
+
+    def page(key, title, platform, path, expected, *, actions=None, authenticated=False, blocked=None, **inputs):
+        url = (ADMIN if platform == "admin" else WEB) + path
+        data = {
+            "url": url,
+            "actions": actions or [{"type": "assert_text", "selector": "body", "expected": expected}],
+            **inputs,
+        }
+        if authenticated:
+            data["sports_storage_state"] = "${SECRET:SPORTS_ADMIN_STATE}"
+        case = {
+            "case_id": key,
+            "title": title,
+            "platform": platform,
+            "source_ref": f"体育原方案§4/{key}；冻结数据{fixture['version']}",
+            "node": {
+                "driver": "playwright",
+                "input": data,
+                "assertions": [assertion("content", "text_contains", expected)],
+            },
+        }
+        if blocked:
+            case["blocked_reason"] = blocked
+        cases.append(case)
+
+    api(
+        "S01",
+        "赛事列表：日期、业务码及指定场次",
+        home_api[len(API) :],
+        [
+            assertion("status", "jsonpath", 200, path="$.status"),
+            assertion("day", "jsonpath", fixture["day"], path="$.data.today"),
+            assertion("identity", "jsonpath", match["id"], path=match["api_index"] + ".id"),
+        ],
+    )
+    api(
+        "S02",
+        "指定赛事详情：固定ID对应的赛况",
+        "/camel-service/ee/sports_live/football/match/detail_live?matchId="
+        + fixture.get("detail_match_id", match["id"]),
+        [
+            assertion("status", "jsonpath", 200, path="$.status"),
+            assertion("identity", "jsonpath", fixture.get("detail_match_id", match["id"]), path="$.data.id"),
+        ],
+    )
+    api(
+        "S03",
+        "非法赛事日期按业务契约拒绝",
+        "/camel-service/ee/sports_live/home_match?day=2026-12-03",
+        [
+            assertion("business_rejection", "jsonpath", 400, path="$.status"),
+        ],
+    )
+    api(
+        "S04",
+        "资讯列表及同ID详情",
+        "/camel-service/ee/news/list_visible",
+        [
+            assertion("list_id", "jsonpath", feed["id"], path="$.data.records[0].id"),
+            assertion("detail_same_entity", "jsonpath", True, path="$._sports_followup.matches"),
+        ],
+        method="POST",
+        json={"page": 1, "size": 10},
+        read_followup={
+            "url": API + "/camel-service/ee/news/get_visible?id=" + feed["id"],
+            "expected_id": feed["id"],
+            "expected_title": feed["title"],
+        },
+    )
+    api(
+        "S05",
+        "测试账号有效与无效鉴权对照",
+        "/account-service/ee/client/general",
+        [
+            assertion("authenticated_identity", "jsonpath", "UNCONFIGURED", path="$.data.user_id"),
+        ],
+    )
+    cases[-1]["blocked_reason"] = (
+        "AUTH_FIXTURE_MISSING: 未提供用户端专用账号、有效Token及鉴权端点预期；通用配置接口不能替代鉴权验收。"
+    )
+    page(
+        "S06",
+        "首页体育模块与指定赛事完成加载",
+        "web",
+        "/",
+        match["home"],
+        actions=[
+            {"type": "assert_text", "selector": "body", "expected": "Football Today"},
+            {"type": "assert_visible", "selector": f'a[href*="{match["id"]}"]'},
+            {"type": "assert_text", "selector": "body", "expected": match["home"]},
+        ],
+    )
+    page(
+        "S07",
+        "从赛事列表进入指定场次详情",
+        "web",
+        "/",
+        match["home"],
+        actions=[
+            {"type": "assert_visible", "selector": f'a[href*="{match["id"]}"]'},
+            {"type": "navigate", "url": WEB + match["path"]},
+            {"type": "assert_url", "url": WEB + match["path"]},
+            {"type": "assert_text", "selector": "body", "expected": match["home"]},
+            {"type": "assert_text", "selector": "body", "expected": match["away"]},
+        ],
+    )
+    page(
+        "S08",
+        "资讯列表到同一文章详情",
+        "web",
+        "/",
+        article["title"],
+        actions=[
+            {
+                "type": "assert_visible",
+                "selector": 'a[href*="champions-league-matchday-preview-shakhtar-galatasaray-lask"]',
+            },
+            {"type": "navigate", "url": WEB + article["path"]},
+            {"type": "assert_text", "selector": "h1", "expected": article["title"]},
+        ],
+    )
+    page(
+        "S09",
+        "搜索固定球队并核对指定赛事结果",
+        "web",
+        "/search#q=" + fixture["search"]["keyword"] + "&f=home",
+        fixture["search"]["keyword"],
+        actions=[
+            {"type": "wait_visible", "selector": f'a[href*="{fixture["search"]["match_id"]}"]'},
+            {"type": "assert_text", "selector": "body", "expected": fixture["search"]["keyword"]},
+        ],
+    )
+    page(
+        "S10",
+        "用户登录后入口与退出后的受保护页",
+        "web",
+        "/my",
+        "UNCONFIGURED",
+        blocked="USER_AUTH_FIXTURE_MISSING: 缺少用户端专用登录账号和退出后页面规则；不使用匿名会话冒充登录用户。",
+    )
+    page("S11", "管理员独立登录态与体育模块", "admin", "/main", "体育直播", authenticated=True)
+    page(
+        "S12",
+        "后台按已知资讯ID查询记录",
+        "admin",
+        "/ee/sports_live/News/index",
+        article["title"],
+        authenticated=True,
+        blocked=(
+            "ADMIN_RECORD_QUERY_UNCONFIRMED: 已确认资讯ID，但后台记录查询的只读路径/过滤参数尚未验证；"
+            "不把菜单出现视为记录查询通过。"
+        ),
+    )
+    page(
+        "S13",
+        "只读角色的修改权限边界",
+        "admin",
+        "/main",
+        "UNCONFIGURED",
+        blocked="READONLY_ROLE_MISSING: 文档只有通用管理员账号，缺独立只读角色和拒绝响应契约；不触发真实修改验证权限。",
+    )
+    page(
+        "S14",
+        "同资讯实体Admin/API/Web三端一致",
+        "web",
+        article["path"],
+        article["title"],
+        blocked=(
+            "ADMIN_OBSERVATION_MISSING: API和Web资讯已确认，但缺后台同ID记录的可验证观察；两端一致不能冒充三端一致。"
+        ),
+    )
+    page(
+        "S15",
+        "同场次API/Web队伍信息采样一致",
+        "web",
+        match["path"],
+        match["home"],
+        sports_comparison={
+            "api_url": home_api,
+            "identity_path": match["api_index"] + ".id",
+            "entity_id": match["id"],
+            "value_paths": [match["api_index"] + ".home_team.name", match["api_index"] + ".away_team.name"],
+        },
+    )
+    cases[-1]["node"]["assertions"].append(
+        assertion("same_entity_fields", "jsonpath", True, path="$.comparison.matches")
+    )
+    if fixture.get("robust_entity_selection"):
+        by_id = {case["case_id"]: case for case in cases}
+        listing = by_id["S01"]["node"]
+        listing["input"]["select_entity"] = {
+            "collection_path": match["collection_path"],
+            "entity_id": match["id"],
+        }
+        listing["assertions"][-1]["path"] = "$._sports_selected_match.id"
+        search = by_id["S09"]["node"]["input"]
+        search["viewport"] = fixture["search"]["viewport"]
+        search["actions"].insert(
+            1,
+            {
+                "type": "assert_link_origin",
+                "selector": f'a[href*="{fixture["search"]["match_id"]}"]',
+                "expected": WEB,
+            },
+        )
+        comparison = by_id["S15"]["node"]["input"]["sports_comparison"]
+        comparison.update(
+            {
+                "entity_collection": match["collection_path"],
+                "identity_path": "$.id",
+                "value_paths": ["$.home_team.name", "$.away_team.name"],
+            }
+        )
+    result = {
+        "name": "体育Test5完整15条业务基线 " + fixture["version"],
+        "environment_id": environment_id,
+        "runner_node_id": "sports-local",
+        "origins": [API, WEB, ADMIN],
+        "cases": cases,
+        "read_query_urls": QUERY_URLS,
+    }
+    if fixture.get("valid_until"):
+        result["fixture_expires_at"] = fixture["valid_until"]
+        for case in cases:
+            for action in case["node"]["input"].get("actions", []):
+                if str(action.get("selector", "")).startswith("a[href"):
+                    action["selector"] += ":visible"
+    if fixture.get("live_guard"):
+        for case in cases:
+            if case["case_id"] in {"S06", "S07"}:
+                case["node"]["input"]["live_guard"] = {
+                    "api_url": home_api,
+                    "entity_id": match["id"],
+                    "allowed_status_ids": [2, 3, 4, 5, 6, 7],
+                }
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixture", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    suite = build(json.loads(args.fixture.read_text(encoding="utf-8")))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(suite, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        json.dumps(
+            {
+                "cases": len(suite["cases"]),
+                "blocked_preconditions": sum(bool(c.get("blocked_reason")) for c in suite["cases"]),
+                "output": str(args.output),
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

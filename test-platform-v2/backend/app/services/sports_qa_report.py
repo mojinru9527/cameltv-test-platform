@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aiqe.models.artifact import RunArtifact
+from app.aiqe.models.event import RunEvent
 
 from app.aiqe.models.run import TestRun
 from app.aiqe.services.artifact_service import canonical_type, verify_integrity
@@ -19,21 +20,34 @@ from app.services.sports_qa_service import get_session
 from app.models.execution_job import ExecutionJob
 
 
-def _diagnostic(db, item, case):
+def _diagnostic(db, item, case, outcome=None):
     node = item["node"] if item else None
     detail = {}
+    stored = {}
     job = db.get(ExecutionJob, node.execution_job_id) if node and node.execution_job_id else None
     if job and job.result_json:
         try:
-            detail = json.loads(job.result_json).get("detail") or {}
+            stored = json.loads(job.result_json)
+            detail = stored.get("detail") or {}
         except (ValueError, AttributeError):
             pass
     denials = detail.get("security_denials") or []
     code = node.error_class if node else "NOT_RUN"
     message = detail.get("error_message") or ""
-    if denials and code:
-        code = denials[0].get("code") or code
-        message = denials[0].get("message") or message
+    relevant = [value for value in denials if value.get("navigation")]
+    if not relevant and code in {"DRIVER_ERROR", "NAVIGATION_FAILED", "AUTOMATION_ERROR"}:
+        from urllib.parse import urlsplit
+
+        host = urlsplit(case["node"].get("input", {}).get("url", "")).hostname
+        relevant = [value for value in denials if value.get("host") == host]
+    if relevant and code:
+        code = relevant[0].get("code") or code
+        message = relevant[0].get("message") or message
+    if code and not message:
+        failed = [value for value in stored.get("summary", {}).get("assertions", []) if value.get("status") == "FAIL"]
+        if failed:
+            first = failed[0]
+            message = f"断言 {first['assertion_key']}：预期 {first.get('expected')}，实际 {first.get('actual')}"
     if code == "JOB_MISSING":
         message = "执行任务未创建或丢失；本次未获得页面检查结果，不能判为产品缺陷。"
     elif code == "DRIVER_ERROR" and not message:
@@ -41,15 +55,25 @@ def _diagnostic(db, item, case):
     if detail.get("evidence_errors"):
         message = "；".join(detail["evidence_errors"])
         code = code or "EVIDENCE_CAPTURE_ERROR"
-    return {"code": code or "", "message": str(message)[:1000], "page_url": detail.get("url", ""),
-            "target_url": case["node"].get("input", {}).get("url", "")}
+    rejected = item.get("artifact_rejections", []) if item else []
+    if outcome == "NOT_PROVEN" and rejected:
+        code = "EVIDENCE_REJECTED"
+        message = "证据在归档安全扫描时被拒收：" + "、".join(str(value.get("artifact_type")) for value in rejected)
+    return {
+        "code": code or "",
+        "message": str(message)[:1000],
+        "page_url": detail.get("url", ""),
+        "target_url": case["node"].get("input", {}).get("url", ""),
+        "runtime_provenance": detail.get("runtime_provenance", {}),
+        "artifact_rejections": rejected,
+    }
 
 
 def _classify(status: str, error: str) -> str | None:
     if status == "PASS":
         return None
     error = error.upper()
-    if any(key in error for key in ("SECRET", "FIXTURE", "VARIABLE")):
+    if any(key in error for key in ("SECRET", "FIXTURE", "VARIABLE", "AUTH", "PRECONDITION")):
         return "Test Data"
     if any(key in error for key in ("TARGET", "POLICY", "CAPABILITY", "NETWORK", "CONNECT", "TIMEOUT")):
         return "Environment"
@@ -61,15 +85,19 @@ def _classify(status: str, error: str) -> str | None:
 
 def _attempt_outcome(case: dict, attempt: dict, artifacts: list, db: Session, project_id: int) -> tuple[str, list[str]]:
     row = attempt["attempt"]
+    if row.status in {"BLOCKED", "CANCELED", "ERROR", "SKIPPED"}:
+        return "BLOCKED", [f"ATTEMPT_{row.status}"]
     assertions = attempt["assertions"]
     expected = {item["assertion_key"] for item in case["node"]["assertions"]}
     actual = {item.assertion_key: item.status for item in assertions}
     failures = [f"{key}:{actual.get(key, 'NOT_EVALUATED')}" for key in sorted(expected) if actual.get(key) != "PASS"]
-    if any(actual.get(key) == "FAIL" for key in expected):
-        return "FAIL", failures
+    if any(actual.get(key) == "FAIL" for key in expected) or row.status in {"FAILED", "FAIL"}:
+        return "FAIL", failures or ["DRIVER_ACTION_FAILED"]
     if failures or row.status not in {"PASSED", "SUCCEEDED", "COMPLETED"}:
         return "BLOCKED", failures or [f"ATTEMPT_{row.status}"]
     required = {"HTTP_REQUEST", "HTTP_RESPONSE"} if case["platform"] == "api" else {"SCREENSHOT", "PLAYWRIGHT_TRACE"}
+    if case["node"].get("input", {}).get("sports_comparison"):
+        required |= {"HTTP_REQUEST", "HTTP_RESPONSE"}
     valid = set()
     evidence_errors = []
     for artifact in artifacts:
@@ -124,11 +152,24 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
     run = db.get(TestRun, session.execution_run_id) if session.execution_run_id else None
     items = get_run_nodes(db, run.id, project_id)[1] if run else []
     artifacts = list(db.scalars(select(RunArtifact).where(RunArtifact.run_id == run.id))) if run else []
+    rejections = (
+        list(db.scalars(select(RunEvent).where(RunEvent.run_id == run.id, RunEvent.event_type == "artifact.rejected")))
+        if run
+        else []
+    )
     by_node_artifacts: dict[str | None, list[RunArtifact]] = {}
     for artifact in artifacts:
         by_node_artifacts.setdefault(artifact.node_run_id, []).append(artifact)
     for node_item in items:
         node_item["artifacts"] = by_node_artifacts.get(node_item["node"].id, [])
+        last_attempt = max(node_item["attempts"], key=lambda value: value["attempt"].attempt_no, default=None)
+        node_item["artifact_rejections"] = [
+            event.payload_json
+            for event in rejections
+            if event.node_run_id == node_item["node"].id
+            and last_attempt
+            and event.step_attempt_id == last_attempt["attempt"].id
+        ]
     nodes = {item["node"].node_key: item for item in items}
     results = []
     for case in definition.get("cases", []):
@@ -160,11 +201,22 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
                 "first_outcome": first,
                 "reasons": reasons,
                 "attempts": histories,
+                "assertions": [
+                    {
+                        "key": value.assertion_key,
+                        "status": value.status,
+                        "expected": value.expected_json,
+                        "actual": value.actual_json,
+                        "error": value.error_message,
+                        "source": value.actual_source,
+                    }
+                    for value in (attempts[-1]["assertions"] if item and item["attempts"] else [])
+                ],
                 "observed_at": observed_at,
                 "outputs": dict(item["node"].outputs_json or {}) if item else {},
                 "failure_category": _classify(outcome, error or ""),
                 "error_code": error or "",
-                "diagnostic": _diagnostic(db, item, case),
+                "diagnostic": _diagnostic(db, item, case, outcome),
                 "evidence": (
                     [{"id": value.id, "type": value.artifact_type} for value in item["artifacts"]] if item else []
                 ),
@@ -208,6 +260,7 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
         if item["outcome"] == "FAIL"
     ]
     return {
+        "report_schema_version": "1.1-action-failure",
         "session_id": session.id,
         "suite_id": session.suite_id,
         "suite_checksum": session.suite_checksum,

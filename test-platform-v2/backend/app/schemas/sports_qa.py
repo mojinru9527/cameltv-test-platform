@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class SportsCase(BaseModel):
@@ -13,6 +15,7 @@ class SportsCase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     platform: Literal["api", "web", "admin"]
     source_ref: str = Field(min_length=1, max_length=255)
+    blocked_reason: str | None = Field(default=None, min_length=1, max_length=500)
     node: dict[str, Any]
 
 
@@ -35,7 +38,16 @@ class SportsSuiteIn(BaseModel):
     # Exact origins (scheme/host/port), confirmed by the suite approver.
     origins: list[str] = Field(min_length=1, max_length=10)
     cases: list[SportsCase] = Field(min_length=1, max_length=100)
+    read_query_urls: list[str] = Field(default_factory=list, max_length=10)
+    fixture_expires_at: datetime | None = None
     consistency_rules: list[ConsistencyRule] = Field(default_factory=list, max_length=30)
+
+    @field_validator("fixture_expires_at")
+    @classmethod
+    def fixture_timezone(cls, value):
+        if value is not None and value.utcoffset() is None:
+            raise ValueError("fixture_expires_at requires an explicit timezone")
+        return value
 
 
 class SportsApprovalIn(BaseModel):

@@ -10,9 +10,20 @@ from app.aiqe.schemas.contracts import AssertionSpec
 from app.aiqe.services.workflow_validator import validate_workflow
 from app.core.exceptions import APIException
 from app.schemas.sports_qa import SportsSuiteIn
+from app.services.sports_qa_queries import READ_POST_URLS, query_target
 
 READ_ACTIONS = frozenset(
-    {"goto", "navigate", "wait_visible", "wait_url", "assert_visible", "assert_text", "assert_url", "assert_count"}
+    {
+        "goto",
+        "navigate",
+        "wait_visible",
+        "wait_url",
+        "assert_visible",
+        "assert_text",
+        "assert_url",
+        "assert_count",
+        "assert_link_origin",
+    }
 )
 
 
@@ -45,6 +56,8 @@ def validate_suite(data: SportsSuiteIn) -> dict:
 
 def _validate_suite(data: SportsSuiteIn) -> dict:
     allowed = {origin(value) for value in data.origins}
+    if any(origin(value) not in allowed or query_target(value) not in READ_POST_URLS for value in data.read_query_urls):
+        reject("READ_QUERY_NOT_REGISTERED", "只读POST查询必须在固定登记表及本套件目标范围内", 422)
     keys = {case.case_id for case in data.cases}
     if len(keys) != len(data.cases):
         reject("DUPLICATE_CASE", "用例 ID 不得重复", 422)
@@ -62,9 +75,18 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
         inputs = node.get("input") or {}
         # Bound all URL-bearing fields and disallow caller-side policy overrides.
         permitted = (
-            {"url", "method", "expected_status", "headers", "timeout_seconds"}
+            {"url", "method", "expected_status", "headers", "timeout_seconds", "json", "read_followup", "select_entity"}
             if driver == "http"
-            else {"url", "actions", "timeout_ms", "headless", "sports_storage_state"}
+            else {
+                "url",
+                "actions",
+                "timeout_ms",
+                "headless",
+                "sports_storage_state",
+                "sports_comparison",
+                "viewport",
+                "live_guard",
+            }
         )
         if set(inputs) - permitted:
             reject("UNSUPPORTED_INPUT", case.case_id, 422)
@@ -76,8 +98,70 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
             reject("SECRET_LITERAL", "浏览器会话只能引用 Runner Secret，不能上传明文或文件路径", 422)
         if origin(str(inputs.get("url") or "")) not in allowed:
             reject("TARGET_NOT_APPROVED", case.case_id, 422)
+        comparison = inputs.get("sports_comparison")
+        if comparison:
+            if not isinstance(comparison, dict) or set(comparison) - {"entity_collection"} != {
+                "api_url",
+                "identity_path",
+                "entity_id",
+                "value_paths",
+            }:
+                reject("INVALID_COMPARISON", case.case_id, 422)
+            if origin(comparison["api_url"]) not in allowed:
+                reject("TARGET_NOT_APPROVED", case.case_id, 422)
+            if not comparison["entity_id"] or not 1 <= len(comparison["value_paths"]) <= 3:
+                reject("INVALID_COMPARISON", case.case_id, 422)
+            from app.aiqe.assertions.observation import parse_json_path
+
+            for path in [comparison["identity_path"], *comparison["value_paths"]]:
+                parse_json_path(path)
+            if comparison.get("entity_collection"):
+                from app.aiqe.services.jsonpath_subset import validate_path
+
+                validate_path(comparison["entity_collection"])
+        selection = inputs.get("select_entity")
+        if selection:
+            from app.aiqe.services.jsonpath_subset import validate_path
+
+            if not isinstance(selection, dict) or set(selection) != {"collection_path", "entity_id"}:
+                reject("INVALID_ENTITY_SELECTOR", case.case_id, 422)
+            validate_path(selection["collection_path"])
+            if not isinstance(selection["entity_id"], str) or not 1 <= len(selection["entity_id"]) <= 80:
+                reject("INVALID_ENTITY_SELECTOR", case.case_id, 422)
+        viewport = inputs.get("viewport")
+        if viewport is not None:
+            if (
+                not isinstance(viewport, dict)
+                or set(viewport) != {"width", "height"}
+                or any(type(v) is not int for v in viewport.values())
+                or not 320 <= viewport["width"] <= 1920
+                or not 480 <= viewport["height"] <= 2160
+            ):
+                reject("INVALID_VIEWPORT", case.case_id, 422)
+        followup = inputs.get("read_followup")
+        guard = inputs.get("live_guard")
+        if guard:
+            if not isinstance(guard, dict) or set(guard) != {"api_url", "entity_id", "allowed_status_ids"}:
+                reject("INVALID_LIVE_GUARD", case.case_id, 422)
+            if (
+                origin(guard["api_url"]) not in allowed
+                or urlsplit(guard["api_url"]).path != "/camel-service/ee/sports_live/home_match"
+                or not guard["entity_id"]
+                or not guard["allowed_status_ids"]
+                or not set(guard["allowed_status_ids"]) <= {2, 3, 4, 5, 6, 7}
+            ):
+                reject("INVALID_LIVE_GUARD", case.case_id, 422)
+        if followup:
+            if not isinstance(followup, dict) or set(followup) != {"url", "expected_id", "expected_title"}:
+                reject("INVALID_FOLLOWUP", case.case_id, 422)
+            if (
+                origin(followup["url"]) not in allowed
+                or urlsplit(followup["url"]).path != "/camel-service/ee/news/get_visible"
+            ):
+                reject("TARGET_NOT_APPROVED", case.case_id, 422)
         if driver == "http" and str(inputs.get("method", "GET")).upper() not in {"GET", "HEAD"}:
-            reject("WRITE_NOT_SUPPORTED", "首用版仅支持只读接口", 422)
+            if inputs.get("method", "").upper() != "POST" or query_target(inputs["url"]) not in READ_POST_URLS:
+                reject("WRITE_NOT_SUPPORTED", "仅支持GET/HEAD和登记的POST只读查询", 422)
         if not 0 < float(inputs.get("timeout_seconds", 30)) <= 60:
             reject("TIMEOUT_LIMIT", "单个接口超时不得超过 60 秒", 422)
         if not 0 < float(inputs.get("timeout_ms", 30000)) <= 60000:
@@ -98,6 +182,8 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
                 reject("WRITE_NOT_SUPPORTED", "首用版仅执行页面导航与断言", 422)
             if action.get("url") and origin(action["url"]) not in allowed:
                 reject("TARGET_NOT_APPROVED", case.case_id, 422)
+            if action_type == "assert_link_origin" and origin(str(action.get("expected") or "")) not in allowed:
+                reject("TARGET_NOT_APPROVED", case.case_id, 422)
         assertions = node.get("assertions") or []
         if not assertions:
             reject("ASSERTIONS_REQUIRED", case.case_id, 422)
@@ -108,6 +194,8 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
         # A retry is a separate session; preserve first failures and keep pilot bounded.
         if int((node.get("retry_policy") or {}).get("max_attempts", 1)) != 1:
             reject("RETRY_NOT_SUPPORTED", "首用版禁止自动重跑业务步骤", 422)
+        if case.blocked_reason:
+            node["input"] = {**inputs, "_sports_blocked_reason": case.blocked_reason}
         nodes.append(node)
     graph = {
         "schema_version": "1.0",

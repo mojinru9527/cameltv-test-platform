@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { Link, MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth'
 import SportsQaPage from './index'
@@ -86,5 +86,21 @@ describe('体育专项入口', () => {
     fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
     await screen.findByText(/错误原因：不允许的 HTTP 方法: CONNECT/)
     expect(screen.getByText(/实际页面：chrome-error/)).toBeTruthy()
+  })
+
+  it('同路由切换套件链接会清除旧套件与旧审核勾选', async () => {
+    const common = { checksum: 'a'.repeat(64), approved_by: null, expires_at: null, environment_id: 1,
+      definition: { cases: [] } }
+    mocks.sportsSuites.mockResolvedValue([{ ...common, id: 'suite-1', name: '原7条' }, { ...common, id: 'suite-2', name: '新15条' }])
+    const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={['/sports-qa?suiteId=suite-1']}>
+      <SportsQaPage /><Link to="/sports-qa?suiteId=suite-2">打开修订套件</Link>
+    </MemoryRouter></QueryClientProvider>)
+    await screen.findByRole('option', { name: '原7条' })
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('link', { name: '打开修订套件' }))
+    await waitFor(() => expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('suite-2'))
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+    expect(mocks.approveSportsSuite).not.toHaveBeenCalled()
   })
 })

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from app.aiqe.security.target_policy import PolicyDecision, TargetPolicy
 from app.models.sports_qa import SportsQaSession
 from app.services.sports_qa_service import digest, enabled
+from app.services.sports_qa_queries import READ_POST_URLS, query_target
 
 
 def narrow_policy(db, run, policy: TargetPolicy) -> TargetPolicy:
@@ -26,6 +27,13 @@ def narrow_policy(db, run, policy: TargetPolicy) -> TargetPolicy:
     expiry = datetime.fromisoformat(row.manifest_json["approval_expires_at"])
     if expiry.tzinfo is None:
         expiry = expiry.replace(tzinfo=UTC)
+    fixture_expiry = row.manifest_json["suite_definition"].get("fixture_expires_at")
+    if fixture_expiry:
+        until = datetime.fromisoformat(fixture_expiry.replace("Z", "+00:00"))
+        until = until.replace(tzinfo=UTC) if until.tzinfo is None else until
+        if until <= datetime.now(UTC):
+            return denied("SPORTS_FIXTURE_EXPIRED")
+        expiry = min(expiry, until)
     if expiry <= datetime.now(UTC):
         return denied("SPORTS_APPROVAL_EXPIRED")
     if policy.decision is not PolicyDecision.ALLOW:
@@ -38,12 +46,23 @@ def narrow_policy(db, run, policy: TargetPolicy) -> TargetPolicy:
         for target in targets
     ):
         return denied("SPORTS_TARGET_NOT_AUTHORIZED")
+    read_posts = {
+        query_target(case["node"]["input"]["url"])
+        for case in row.manifest_json["suite_definition"]["cases"]
+        if case["node"]["input"].get("method", "GET").upper() == "POST"
+    } | {query_target(value) for value in row.manifest_json["suite_definition"].get("read_query_urls", [])}
+    read_posts = read_posts & READ_POST_URLS & set(policy.read_post_urls)
     return replace(
         policy,
         allowed_hosts=tuple(sorted({target.hostname for target in targets})),
         allowed_ports=tuple(sorted({target.port or (443 if target.scheme == "https" else 80) for target in targets})),
         allowed_schemes=tuple(sorted({target.scheme for target in targets})),
-        allowed_methods=tuple(method for method in policy.allowed_methods if method in {"GET", "HEAD"}),
+        allowed_methods=tuple(
+            method
+            for method in policy.allowed_methods
+            if method in {"GET", "HEAD"} or (method == "POST" and read_posts)
+        ),
+        read_post_urls=tuple(sorted(read_posts)),
         max_redirects=0,
         allow_cross_host_redirect=False,
         expires_at=min(policy.expires_at, expiry) if policy.expires_at else expiry,

@@ -252,6 +252,17 @@ def test_preflight_explicit_approval_and_capability(sports):
     assert service.preflight(sports, 1, suite.id)["ok"]
 
 
+def test_approval_cannot_extend_expired_business_fixture(sports):
+    raw = definition()
+    raw["fixture_expires_at"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    suite = service.create_suite(sports, 1, 1, SportsSuiteIn.model_validate(raw))
+    service.approve_suite(sports, 1, 1, suite.id, suite.checksum, 24)
+    report = service.preflight(sports, 1, suite.id)
+    assert report["approval_valid"] is True
+    assert report["ok"] is False
+    assert any(issue["code"] == "FIXTURE_EXPIRED" for issue in report["issues"])
+
+
 def test_api_permission_and_project_isolation(sports):
     permissions = ["mission:list", "mission:execute", "execution:manage"]
     current_project = [1]

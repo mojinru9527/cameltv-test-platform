@@ -90,7 +90,8 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
       {suites.error && <p role="alert">{suites.error.message}</p>}
       {suite && <>
         <p>共 {suite.definition.cases.length} 条用例 · 环境 #{suite.environment_id} · <strong>{approved ? '已批准' : suite.approved_by ? '授权已过期，需重新审核' : '待审批'}</strong>{suite.expires_at ? ` · 授权有效期至 ${new Date(suite.expires_at).toLocaleString()}` : ''}</p>
-        <ul className="space-y-1">{suite.definition.cases.map((item) => <li key={item.case_id}>{item.case_id} · {item.platform} · {item.title} <span className="text-muted-foreground">（依据：{item.source_ref.replace(/，待负责人审核$/, '')}）</span></li>)}</ul>
+        {suite.definition.fixture_expires_at && <p className="text-sm">冻结业务数据有效期至 {new Date(suite.definition.fixture_expires_at).toLocaleString()}，数据到期后需要复核数据，批准续期不会延长此窗口。</p>}
+        <ul className="space-y-1">{suite.definition.cases.map((item) => <li key={item.case_id}>{item.case_id} · {item.platform} · {item.title} <span className="text-muted-foreground">（依据：{item.source_ref.replace(/，待负责人审核$/, '')}）</span>{item.blocked_reason && <p className="break-words text-sm">前置阻塞：{item.blocked_reason}</p>}</li>)}</ul>
         <details><summary className="cursor-pointer">核对目标、步骤与断言的完整审批范围</summary><pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded border p-3 text-xs">{JSON.stringify(suite.definition, null, 2)}</pre></details>
         {can('execution:manage') && <label className="flex gap-2"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />我已核对套件文件的目标环境、完整步骤和预期依据，授权该冻结套件运行 24 小时。</label>}
         <div className="flex flex-wrap gap-3">
@@ -117,6 +118,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         <p><strong>{item.case_id} · {item.title}</strong> · {text(item.outcome)}</p>
         {item.reasons.length > 0 && <p className="break-words text-sm">{item.reasons.join('；')}</p>}
         {item.diagnostic?.code && <div className="space-y-1 break-words text-sm"><p>错误原因：{item.diagnostic.message || item.diagnostic.code}（{item.diagnostic.code}）</p><p>检查地址：{item.diagnostic.target_url}</p>{item.diagnostic.page_url && <p>实际页面：{item.diagnostic.page_url}</p>}</div>}
+        {item.assertions?.filter((value) => value.status === 'FAIL').map((value) => <p key={value.key} className="break-words text-sm">断言 {value.key}：预期 {JSON.stringify(value.expected)}；实际 {JSON.stringify(value.actual)} {value.error}</p>)}
         <p className="text-sm text-muted-foreground">{item.failure_category ? `待核查分类：${item.failure_category} · ` : ''}证据 {item.artifact_ids.length} 份</p>
         {item.evidence?.length ? <p className="text-sm">已保存：{[...new Set(item.evidence.map((value) => value.type))].join('、')} · <Link className="text-primary underline" to={`/runs/${report.data!.run_id}`}>查看步骤与证据</Link></p> : null}
       </div>)}
@@ -131,5 +133,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
 
 export default function SportsQaPage() {
   const projectId = useAuthStore((state) => state.currentProjectId)
-  return <PageShell title="体育测试 Agent"><Link className="text-primary underline" to="/version-tasks">返回版本任务</Link>{projectId ? <SportsWorkspace key={projectId} projectId={projectId} /> : <p>请先选择体育项目。</p>}</PageShell>
+  const [params] = useSearchParams()
+  const workspaceKey = `${projectId}:${params.get('suiteId') ?? ''}:${params.get('sessionId') ?? ''}`
+  return <PageShell title="体育测试 Agent"><Link className="text-primary underline" to="/version-tasks">返回版本任务</Link>{projectId ? <SportsWorkspace key={workspaceKey} projectId={projectId} /> : <p>请先选择体育项目。</p>}</PageShell>
 }

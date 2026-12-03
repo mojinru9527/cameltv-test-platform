@@ -306,6 +306,12 @@ def _upload_binary_artifact(
             hits = []  # Archive members were individually redacted and scanned.
         except (ValueError, OSError):
             hits = ["trace_sanitization_failed"]
+    elif run.source_type == "sports_qa" and file.artifact_type == "screenshot" and file.mime_type == "image/png":
+        from app.services.sports_qa_png import scan_png
+        try:
+            hits = scan_png(file.content, known_secrets=known_secrets)
+        except ValueError:
+            hits = ["png_validation_failed"]
     else:
         hits = evidence_redactor.scan_bytes(file.content, known_secrets=known_secrets)
     if hits:
@@ -1352,7 +1358,9 @@ def complete_from_external_report(
         # previously produced invalid JSON and hid the browser's actual error.
         result_payload = {"detail": {
             key: execution.detail[key] for key in (
-                "url", "title", "error_message", "security_denials", "evidence_errors", "sports_evidence_errors"
+                "url", "title", "error_message", "security_denials", "evidence_errors", "sports_evidence_errors",
+                "runtime_provenance", "comparison",
+                "initial_error",
             ) if key in execution.detail
         }, "summary": summary}
         if attempt is not None and execution.detail.get("error_message"):

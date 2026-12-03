@@ -195,6 +195,10 @@ class SafeTargetValidator:
         verb = (method or "GET").strip().upper()
         if verb not in policy.allowed_methods:
             raise TargetDenied("METHOD_NOT_ALLOWED", f"不允许的 HTTP 方法: {verb}")
+        if verb == "POST" and policy.read_post_urls:
+            query_target = f"{scheme}://{host}:{port}{parsed.path}"
+            if query_target not in policy.read_post_urls:
+                raise TargetDenied("READ_QUERY_PATH_NOT_ALLOWED", "POST仅允许明确登记的只读查询地址")
         if policy.allowed_ports:
             if port not in policy.allowed_ports:
                 raise TargetDenied(

@@ -3,7 +3,7 @@
 本分支：`feature/sports-qa-agent`。独立工作树：`F:/CamelTv/worktrees/codex-sports-qa-agent`。
 前端端口 5367，后端端口 8367，数据库 `data/platform-sports-qa-agent.db`。
 
-这是体育专项只读首用版：套件导入→人工审批→异步派发→API/Web/Admin真实执行→证据校验→一致性比较→报告/缺陷候选。其他项目默认禁用；不改原版本任务运行行为。体育真实环境尚需完成账号、页面与15条业务用例适配，不能将受控演示称为产品验收。
+这是体育专项只读首用版：套件导入→人工审批→异步派发→API/Web/Admin真实执行→证据校验→一致性比较→报告/缺陷候选。其他项目默认禁用；不改原版本任务运行行为。15条范围已冻结并真实执行一轮：8通过、1失败、6阻塞；其中5条仍是显式前置阻塞条目，不能将范围齐全称为全部可执行。
 
 ## 1. 一条命令验证完整本地执行链
 
@@ -19,15 +19,15 @@ demo 使用临时 SQLite、仅监听 127.0.0.1 的 HTTP 服务及真实 Chromium
 
 ## 2. 接入真实体育测试项目
 
-本机已依据 `F:/CamelTv/doc` 准备了一套独立实例：入口 `http://127.0.0.1:5367/sports-qa?versionTaskId=1`，本地登录账号与随机密码保存在被Git忽略的 `artifacts/sports-qa/local-runtime.private.json`。仅用于该独立SQLite，项目ID 1不是线上体育项目ID。首批7项Test5套件已建为Draft，未代替用户批准。
+本机已依据 `F:/CamelTv/doc` 准备了一套独立实例：入口 `http://127.0.0.1:5367/sports-qa?versionTaskId=1`，本地登录账号与随机密码保存在被Git忽略的 `artifacts/sports-qa/local-runtime.private.json`。仅用于该独立SQLite，项目ID 1不是线上体育项目ID。首批7项及后续15项已按用户明确授权执行，原始记录保留；不自动续批。
 
 维护独立实例：`pwsh scripts/qa/start-sports-local.ps1 -Action status|stop|start`。首次或重建本地实例可运行 `python scripts/qa/bootstrap-sports-local.py`，该脚本校验工作树分支及端口，只配置本工作树数据库、测试目标和Draft，不批准Workflow。它使用已有私有后台storage_state文件，不保存生产账号，也不调用共享平台数据库。
 
 本机Test5 DNS当前解析到内部测试地址192.168.50.170。已在此独立项目的三域名/HTTPS/GET-HEAD策略上加入单地址例外；重建时使用 `python scripts/qa/bootstrap-sports-local.py --test-cidr 192.168.50.170/32`。默认不允许私网地址，脚本仅接受显式单地址例外，不能用整个内网网段。换机器时重新核对DNS与测试网络，不能照搬例外。
 
-文档中的Test5运营后台测试登录方式已实测可用；Konfi密码只指向WSL/环境变量，未在文档正文中找到，未尝试默认密码。Swagger网关根路径当前返回的是网关管理规格，不能作为体育业务契约导入；实际用户端网络观察确认业务API为 `https://camel-test5.elelive.cn`。赛事日期使用YYYYMMDD。
+12月2日Test5后台会话可用，12月3日已失效；本轮按本机配置登录后受保护菜单校验仍未通过，后台项目保持阻塞。Konfi密码只指向WSL/环境变量，未在文档正文中找到，未尝试默认密码。Swagger网关根路径只返回管理规格；业务规格取自网关的 `/camel-service/v3/api-docs`，其SHA记录在fixtures中，未宣称已全部导入平台端点目录；实际用户端网络观察确认业务API为 `https://camel-test5.elelive.cn`。赛事日期使用YYYYMMDD。
 
-首批7项检查限定为配置/赛事只读API、首页静态模块和已登录后台导航。完整15条业务基线、数据记录一致性和交互流程仍需继续适配，不将首页可见替代数据链路成功。
+原7项为历史冒烟。当前15项见 `suite.test5-15.json`；真实结果及阻塞范围见下方12月3日章节，不将首页可见替代数据链路成功。
 
 Web首批只检查静态/SSR模块。只读策略会阻止匿名登录和广告请求等POST，这批检查不覆盖这些交互。完整测试与复测记录见 `work-logs/sports-qa-qa.md`，交付边界见 `work-logs/sports-qa-leader.md`。
 
@@ -82,8 +82,39 @@ pwsh scripts/qa/start-sports-agent.ps1 -Mode loop -ProjectId <体育项目ID> -S
 ## 5. 已知范围与回滚
 
 - 已实现：项目开关、目标契约读取、AI设计候选（只生成DRAFT）、受控套件、审批、持续授权有效期、异步执行、证据桥接、采样一致性、报告、CLI循环和取消。
-- 未完成真实验收：体育15条基线、真实模型质量/变更召回率、长期稳定性、体育目标账号可用性。
+- 未完成真实验收：15条中的6条阻塞项、真实模型质量/变更召回率、长期稳定性和体育目标账号可用性。
 - 尚未实现：写操作、账号池/业务数据恢复、配置变更台账、业务SLA轮询、原生Android/iOS、定位器修复发布与自动学习。这些不以本地demo替代。
 - 原版本任务run/release默认逻辑保持原状。体育Session可关联版本任务，但当前结果在体育专项页复核，不自动改写既有版本放行结论。
 
 停用方式：从 `SPORTS_QA_PROJECT_IDS` 移除体育项目ID并重启API，取消尚未完成Session，停止体育专用Runner；未来娃屿配置不动。新迁移只增两表，`alembic downgrade -1` 会删除体育套件和Session关联，因此先导出报告/备份；AIQE历史Run与证据表不删除。不要在其他分支的数据库上跑本分支迁移。
+
+
+## 6. 2026-12-03：15条范围与真实结果
+
+按用户指定的进行中赛事 `l5ergphko9ljr8k` 完成真实Test5运行：8 PASS、1 FAIL、6 BLOCKED。Session `17c0d196-a31d-4552-9ca3-add89381d7ae`；Run `24b6ba2c-37b5-4a3d-8aa0-fd979d5edb06`。入口：<http://127.0.0.1:5367/sports-qa?versionTaskId=1&suiteId=a79a3753-83a7-469e-835f-1fba0347a944&sessionId=17c0d196-a31d-4552-9ca3-add89381d7ae>。
+
+- S01/S02/S03/S04/S06/S07/S08/S15通过。赛事按ID遍历嵌套match组，资讯列表与同ID详情比较；不再取列表首项代替指定实体。
+- S09失败：移动端搜索结果href指向Test5以外的 `web.camel1.live`。仅观察链接，未点击。截图、Trace和实际/期望保留为缺陷候选。
+- S05/S10等待用户端账号与鉴权契约，S11后台登录健康检查未通过；S12/S14等待后台同ID查询契约及可用会话，S13等待独立只读角色与拒绝契约。前置缺失不会伪造通过。
+
+固定数据有有效期。本轮30分钟数据窗已于2026-12-03 11:10:13（上海）到期；历史报告可看，新运行应先更新数据、编译新套件并由人批准。续审批不能延长数据有效期。进行中状态在浏览器步骤前复核，比赛结束或观察不到时阻塞。本版尚不支持每轮自动发现并冻结另一场进行中赛事。
+
+编译器只产出套件，不批准或启动：
+
+```powershell
+python scripts/qa/build-sports-baseline.py --fixture docs/sports-qa/fixtures/test5-20261203-live.json --output docs/sports-qa/suite.test5-15.json
+```
+
+上例使用的是历史夹具；重编译不会刷新其有效期。v1/v2是已执行历史资产，v3为未执行提案，不能混淆为本轮结果。
+
+只读POST需要目标策略显式批准，且仅允许固定注册的4个查询地址：news/list_visible、search/query、search/hot、search/recommend；快照保留完整路径限制。news/save、audit等不允许。其他项目不配置此字段时保持原策略行为。后台会话健康使用受保护的 `/nav`，不以公开 `/main` 外壳作为登录成功；可选本机 `SPORTS_QA_ADMIN_PROFILE` 仅执行正常登录，不强制踢人、不发送短信、不猜密码。当前真实环境续登录未通过，不能宣传为已解决账号可用性。
+
+Runner记录启动时源码指纹；文件变更后拒绝继续执行并提示重启。体育PNG证据按结构、CRC及文本块扫描，避免随机压缩像素触发邮箱误报；已知密钥与文本敏感信息仍拒绝。报告展示动作失败、实际/期望、证据拒收原因；同一路由切换套件会刷新审批范围。原7项人工运行保持4 PASS/2 FAIL/1 NOT_PROVEN，未回填通过。
+
+导出同一报告服务及Hash验证后的脱敏证据（在backend目录运行，连接本分支独立DB）：
+
+```powershell
+python ../../scripts/qa/export-sports-report.py --session-id 17c0d196-a31d-4552-9ca3-add89381d7ae --output ../../artifacts/sports-qa/20261203/live-round
+```
+
+完整分析：`artifacts/sports-qa/20261203/体育项目15条真实测试与失败分析.md`；四轮报告和证据保存在同目录，均不进入Git。代码验收记录见 `work-logs/sports-qa-qa.md`。无自动缺陷关闭、生产访问或版本放行。

@@ -11,9 +11,11 @@
 令牌获取：管理员登录后调用 POST /api/v1/ai/agents/register（需 apitest:execute），
 返回一次性 token（也可用 --username/--password 自动注册，密码建议走环境变量）。
 """
+
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -27,8 +29,39 @@ REPO_BACKEND = Path(__file__).resolve().parents[2] / "test-platform-v2" / "backe
 if str(REPO_BACKEND) not in sys.path:
     sys.path.insert(0, str(REPO_BACKEND))
 
-CAPABILITIES = ["api", "aiqe:http", "aiqe:playwright", "aiqe:appium", "aiqe:external_e2e"]
+CAPABILITIES = [
+    "api",
+    "aiqe:http",
+    "aiqe:playwright",
+    "aiqe:appium",
+    "aiqe:external_e2e",
+]
 VAR_RE = re.compile(r"\$\{([^{}]+)\}")
+
+
+def _runtime_fingerprints():
+    sources = {
+        "runner": Path(__file__),
+        "driver": REPO_BACKEND / "app/aiqe/drivers/playwright_driver.py",
+        "executor": REPO_BACKEND / "app/aiqe/services/node_executor.py",
+        "auth": REPO_BACKEND / "app/services/sports_qa_auth.py",
+        "comparison": REPO_BACKEND / "app/services/sports_qa_comparison.py",
+        "policy": REPO_BACKEND / "app/aiqe/security/target_policy.py",
+    }
+    return {
+        f"{name}_sha256": hashlib.sha256(path.read_bytes()).hexdigest()
+        for name, path in sources.items()
+    }
+
+
+_LOADED_RUNTIME = _runtime_fingerprints()
+
+
+def _runtime_changed():
+    try:
+        return _runtime_fingerprints() != _LOADED_RUNTIME
+    except OSError:
+        return True
 
 
 def _secret_value(key: str) -> str | None:
@@ -103,12 +136,16 @@ def resolve_input(payload: dict, value=None):
 
 
 def _login(client: httpx.Client, username: str, password: str) -> str:
-    resp = client.post("/api/v1/auth/login", json={"username": username, "password": password})
+    resp = client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
     resp.raise_for_status()
     return resp.json()["data"]["access_token"]
 
 
-def _register_node(client: httpx.Client, token: str, project_id: int, node_id: str) -> str:
+def _register_node(
+    client: httpx.Client, token: str, project_id: int, node_id: str
+) -> str:
     resp = client.post(
         "/api/v1/ai/agents/register",
         headers={"Authorization": f"Bearer {token}", "X-Project-Id": str(project_id)},
@@ -136,7 +173,11 @@ def _capability_heartbeat(
     if resp.status_code == 409:
         return {"status": "conflict", "detail": resp.text[:300]}
     if resp.status_code >= 400:
-        return {"status": "http_error", "code": resp.status_code, "detail": resp.text[:300]}
+        return {
+            "status": "http_error",
+            "code": resp.status_code,
+            "detail": resp.text[:300],
+        }
     return dict(resp.json().get("data") or {})
 
 
@@ -148,7 +189,9 @@ def _claim(client: httpx.Client, headers: dict[str, str], node_id: str) -> dict 
     return resp.json().get("data")
 
 
-def _payload(client: httpx.Client, headers: dict[str, str], node_id: str, job_id: int) -> dict:
+def _payload(
+    client: httpx.Client, headers: dict[str, str], node_id: str, job_id: int
+) -> dict:
     resp = client.get(
         f"/api/v1/execution-jobs/{job_id}/payload",
         headers=headers,
@@ -223,7 +266,10 @@ def _upload_evidence(
     resp = client.post(
         f"/api/v1/execution-jobs/{job_id}/evidence",
         headers=headers,
-        params={"node_id": node_id, **({"fencing_token": fencing_token} if fencing_token else {})},
+        params={
+            "node_id": node_id,
+            **({"fencing_token": fencing_token} if fencing_token else {}),
+        },
         files=files,
     )
     resp.raise_for_status()
@@ -231,7 +277,11 @@ def _upload_evidence(
 
 
 def run_once(
-    client: httpx.Client, headers: dict[str, str], node_id: str, *, upload_evidence: bool = True
+    client: httpx.Client,
+    headers: dict[str, str],
+    node_id: str,
+    *,
+    upload_evidence: bool = True,
 ) -> dict:
     from types import SimpleNamespace
 
@@ -276,22 +326,84 @@ def run_once(
             detail={"reason": resolve_error},
             data={"error": resolve_error},
         )
+    elif payload.get("sports_qa") and _runtime_changed():
+        execution = node_executor.NodeExecution(
+            status="BLOCKED",
+            error_class="RUNNER_CODE_CHANGED",
+            detail={
+                "error_message": "节点源码自启动后已变化；请重启体育专用节点，避免手动与Agent运行使用不同版本。"
+            },
+            data={"blocked": True},
+        )
+    elif payload.get("sports_qa") and resolved_input.get("_sports_blocked_reason"):
+        execution = node_executor.NodeExecution(
+            status="BLOCKED",
+            error_class="BASELINE_PRECONDITION_MISSING",
+            detail={"error_message": resolved_input["_sports_blocked_reason"]},
+            data={"blocked": True},
+        )
     else:
         try:
             if payload.get("sports_qa") and node.driver_key == "playwright":
                 resolved_input["_sports_readonly"] = True
-            execution = node_executor.execute_node(
-                node, policy_context=policy, input_override=resolved_input
-            )
-        except Exception as exc:  # Runner 自身/浏览器崩溃必须上报，不能悬挂
+                from app.services.sports_qa_auth import prepare_admin_state
+
+                resolved_input = prepare_admin_state(resolved_input, policy)
+
+            def execute_current_node():
+                return node_executor.execute_node(
+                    node, policy_context=policy, input_override=resolved_input
+                )
+
+            if payload.get("sports_qa") and resolved_input.get("live_guard"):
+                from app.services.sports_qa_comparison import execute_live_page
+
+                execution = execute_live_page(
+                    execute_current_node, resolved_input["live_guard"], policy
+                )
+            else:
+                execution = execute_current_node()
+            if payload.get("sports_qa") and resolved_input.get("sports_comparison"):
+                from app.services.sports_qa_comparison import compare_page_with_api
+
+                execution = compare_page_with_api(
+                    execution, resolved_input["sports_comparison"], policy
+                )
+            if payload.get("sports_qa") and resolved_input.get("read_followup"):
+                from app.services.sports_qa_comparison import followup_news
+
+                execution = followup_news(
+                    execution, resolved_input["read_followup"], policy
+                )
+            if payload.get("sports_qa") and resolved_input.get("select_entity"):
+                from app.services.sports_qa_comparison import select_api_entity
+
+                execution = select_api_entity(
+                    execution, resolved_input["select_entity"]
+                )
+        except Exception as exc:  # noqa: BLE001 - Runner boundary reports crashes instead of leaving leased jobs hanging.
+            from app.services.sports_qa_auth import SportsAuthError
+
+            auth_failure = isinstance(exc, SportsAuthError)
             execution = node_executor.NodeExecution(
-                status="ERROR",
-                error_class="AUTOMATION/WORKER_FAILURE",
-                detail={"error": f"{type(exc).__name__}: {exc}"},
+                status="BLOCKED" if auth_failure else "ERROR",
+                error_class=str(exc).split(":", 1)[0]
+                if auth_failure
+                else "AUTOMATION/WORKER_FAILURE",
+                detail={"error_message": str(exc)}
+                if auth_failure
+                else {"error": f"{type(exc).__name__}: {exc}"},
                 data={"worker_failure": True},
             )
     if payload.get("sports_qa"):
+        execution.detail["runtime_provenance"] = {
+            **_LOADED_RUNTIME,
+            "auth_fixture": "managed-test5"
+            if os.environ.get("SPORTS_QA_ADMIN_PROFILE")
+            else "static-state",
+        }
         from app.services.sports_qa_evidence import redact_runner_execution
+
         execution = redact_runner_execution(execution, resolved_input)
     ok = execution.status == "PASSED"
     result = {
@@ -342,7 +454,9 @@ def main() -> int:
     parser.add_argument("--base-url", default="http://127.0.0.1:18000")
     parser.add_argument("--project-id", type=int, required=True)
     parser.add_argument("--node-id", default="local-device-runner")
-    parser.add_argument("--agent-token", default=os.environ.get("CAMELTV_NODE_TOKEN", ""))
+    parser.add_argument(
+        "--agent-token", default=os.environ.get("CAMELTV_NODE_TOKEN", "")
+    )
     parser.add_argument("--username", default="")
     parser.add_argument("--password", default=os.environ.get("CAMELTV_PASSWORD", ""))
     parser.add_argument("--once", action="store_true")
@@ -357,7 +471,9 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    with httpx.Client(base_url=args.base_url.rstrip("/"), timeout=120, trust_env=False) as client:
+    with httpx.Client(
+        base_url=args.base_url.rstrip("/"), timeout=120, trust_env=False
+    ) as client:
         token = args.agent_token
         if not token:
             if not args.username or not args.password:
@@ -374,7 +490,9 @@ def main() -> int:
             "X-AI-Agent-Token": token,
             "X-Project-Id": str(args.project_id),
         }
-        print(json.dumps({"node_id": args.node_id, "base_url": args.base_url}), flush=True)
+        print(
+            json.dumps({"node_id": args.node_id, "base_url": args.base_url}), flush=True
+        )
         heartbeat_interval = max(1.0, float(args.capability_heartbeat_interval))
         last_heartbeat = 0.0
         iterations = 0
@@ -382,7 +500,10 @@ def main() -> int:
             now = time.monotonic()
             if now - last_heartbeat >= heartbeat_interval:
                 heartbeat = _capability_heartbeat(client, headers, args.node_id)
-                print(json.dumps({"capability_heartbeat": heartbeat}, ensure_ascii=False), flush=True)
+                print(
+                    json.dumps({"capability_heartbeat": heartbeat}, ensure_ascii=False),
+                    flush=True,
+                )
                 last_heartbeat = now
             try:
                 report = run_once(
