@@ -93,7 +93,9 @@ def wait_run(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["doctor", "import", "run", "watch", "loop"])
+    parser.add_argument(
+        "mode", choices=["doctor", "import", "run", "watch", "loop", "batch"]
+    )
     parser.add_argument("--control-url", default="http://127.0.0.1:8367")
     parser.add_argument("--project-id", type=int, required=True)
     parser.add_argument("--username", default="")
@@ -108,6 +110,8 @@ def main() -> int:
     parser.add_argument("--max-runs", type=int, default=1)
     parser.add_argument("--output", type=Path, default=Path("artifacts/sports-qa"))
     args = parser.parse_args()
+    if args.mode == "batch" and args.max_runs > 20:
+        parser.error("连续验收每批最多20轮；请明确本批轮数")
     if (
         args.timeout <= 0
         or not 0 < args.poll <= 60
@@ -176,7 +180,11 @@ def main() -> int:
                     client, args.session_id, args.timeout, args.poll, args.output
                 )
             if not args.suite_id:
-                parser.error("doctor/run/loop 需要 --suite-id")
+                parser.error("doctor/run/loop/batch 需要 --suite-id")
+            if args.mode == "batch":
+                from sports_batch import run_batch
+
+                return run_batch(client, args, request, save_report)
             exit_code = 0
             for iteration in range(args.max_runs if args.mode == "loop" else 1):
                 preflight = request(

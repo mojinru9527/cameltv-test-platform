@@ -1,7 +1,9 @@
 """Credentials stay local; fixture writes bounded; placement follows explicit site/sport config."""
 
 import json
+import threading
 from contextlib import nullcontext
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -160,3 +162,36 @@ def test_excluded_case_cannot_also_execute():
     source["excluded_cases"] = [{"case_id": "S09", "reason": "known issue", "source_ref": "USER"}]
     with pytest.raises(Exception, match="INVALID_EXCLUSION"):
         validate_suite(SportsSuiteIn.model_validate(source))
+
+
+def test_browser_http_503_keeps_status_evidence_and_does_not_run_business_journey(monkeypatch):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(503)
+            self.end_headers()
+            self.wfile.write(b"Service temporarily unavailable")
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr(business, "SafeTargetValidator", lambda: SimpleNamespace(validate=lambda *a, **kw: None))
+    check = business.BusinessCheck(SimpleNamespace(project_id=1))
+    try:
+        check.browser(
+            f"http://127.0.0.1:{server.server_port}/my",
+            lambda *args: pytest.fail("503 must not be mistaken for a loaded application"),
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+    assert check.execution.status == "FAILED"
+    assert check.execution.error_class == "BROWSER_HTTP_ERROR"
+    assert "HTTP 503" in check.execution.detail["error_message"]
+    assert check.checks["browser_journey"] is False
+    assert {item.artifact_type for item in check.execution.evidence} >= {"response", "screenshot", "trace"}
+    evidence = next(item for item in check.execution.evidence if item.name == "browser-document.response.json")
+    assert json.loads(evidence.content)["status_code"] == 503

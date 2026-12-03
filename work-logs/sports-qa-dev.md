@@ -31,3 +31,9 @@
 ## 2026-12-04：显式排除及跨天复核
 
 新增build_test5_scope及--test5-accepted-scope，输出suite.test5-current.json；前端与导出单列排除理由和基线/执行分母。改进discover_match跨天日历复核，报告展示calendar_note。后台登录finally退出和只读业务边界保持不变。
+
+## 2026-12-04续：连续验收恢复
+
+新增sports_batch.py及CLI batch模式；start-sports-acceptance.ps1校验体育分支、工作区、独立本地项目及输出子目录，从忽略文件读取平台凭据，只经环境变量传递并在退出时恢复。运行记录和报告位于忽略目录，不保存认证头。现有通用loop/run/watch行为保持原样，启动包装补充VersionTaskId。batch每批最多20轮，输出失败实际/期望、诊断、证据ID、排除理由及后台释放证明。
+
+真实连续第二轮暴露S10页面503：新增BusinessCheck.navigate识别文档HTTP错误并保留状态证据；浏览器失败将browser_journey置false，错误信息带具体业务步骤及脱敏异常。避免“动作失败但business断言true”或只给笼统超时。实现文件指纹变化后已重启体育专用服务，再执行独立验证。

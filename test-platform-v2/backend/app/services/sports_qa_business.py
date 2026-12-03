@@ -38,6 +38,10 @@ BUSINESS_CASES = {
 }
 
 
+class BrowserDocumentError(RuntimeError):
+    """The target served an HTTP error page instead of the expected application."""
+
+
 def credential_cookie_values(cookies):
     """Locale/country flags are public data, not short secret substrings in images."""
     return [
@@ -53,6 +57,7 @@ class BusinessCheck:
         self.secrets = []
         self.execution = NodeExecution(status="PASSED", detail={}, data={"json": {"checks": {}}})
         self.checks = self.execution.data["json"]["checks"]
+        self.browser_step = "打开业务页面"
 
     def request(self, client, method, url, *, name, **kwargs):
         # Login/logout are fixed fixture operations, never a general POST policy grant.
@@ -93,6 +98,16 @@ class BusinessCheck:
             self.execution.detail["error_message"] = "业务核对未满足预期：" + key
         return bool(passed)
 
+    def navigate(self, page, url):
+        self.browser_step = "打开页面 " + url
+        response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        if response is not None and response.status >= 400:
+            self.evidence(
+                "browser-document.response.json", "response", {"url": response.url, "status_code": response.status}
+            )
+            raise BrowserDocumentError(f"页面返回 HTTP {response.status}，未进入业务页面")
+        self.browser_step = "核对页面业务内容"
+
     def browser(self, url, callback, *, state=None, auth=None, admin=False, prefix="business"):
         with tempfile.TemporaryDirectory(prefix="sports-business-") as folder, sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
@@ -128,11 +143,15 @@ class BusinessCheck:
             context.route("**/*", route)
             page = context.new_page()
             try:
-                page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                self.navigate(page, url)
                 callback(page, context)
             except Exception as exc:
-                self.execution.status, self.execution.error_class = "FAILED", "BROWSER_BUSINESS_CHECK_FAILED"
-                self.execution.detail["error_message"] = type(exc).__name__ + ": 页面业务检查未完成，见截图与Trace"
+                self.require("browser_journey", False)
+                self.execution.error_class = (
+                    "BROWSER_HTTP_ERROR" if isinstance(exc, BrowserDocumentError) else "BROWSER_BUSINESS_CHECK_FAILED"
+                )
+                message = str(redact(str(exc), known_secrets=self.secrets))[:300]
+                self.execution.detail["error_message"] = f"{self.browser_step}：{type(exc).__name__}: {message}"
             finally:
                 self.execution.data["url"] = page.url
                 self.execution.detail["url"] = page.url
@@ -242,14 +261,17 @@ def _user_check(check, mode):
 
                 def journey(page, context):
                     nonlocal released
+                    check.browser_step = "等待My页显示登录用户身份"
                     identity_text = page.locator(".sidebar-user-id").first
                     identity_text.wait_for(state="visible", timeout=10000)
                     check.require(
                         "authenticated_page_identity", identity_text.inner_text().strip() == str(auth["userId"])
                     )
-                    page.goto(WEB + "/my/setting", wait_until="domcontentloaded", timeout=30000)
+                    check.navigate(page, WEB + "/my/setting")
+                    check.browser_step = "等待设置页退出按钮"
                     logout_button = page.locator(".setting-logout")
                     logout_button.wait_for(state="visible", timeout=10000)
+                    check.browser_step = "点击退出并等待退出接口响应"
                     with page.expect_response(
                         lambda response: (
                             response.url == API + "/account-service/ee/client/logout"

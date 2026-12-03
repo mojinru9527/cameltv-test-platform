@@ -1,12 +1,13 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('demo', 'doctor', 'import', 'run', 'watch', 'loop', 'worker')]
+    [ValidateSet('demo', 'doctor', 'import', 'run', 'watch', 'loop', 'batch', 'worker')]
     [string]$Mode = 'doctor',
     [string]$ControlBaseUrl = 'http://127.0.0.1:8367',
     [Parameter(Mandatory)] [int]$ProjectId,
     [string]$SuiteId,
     [string]$SuiteFile,
     [string]$SessionId,
+    [int]$VersionTaskId,
     [string]$Username,
     [string]$NodeId = 'sports-local',
     [string]$Python = 'python',
@@ -42,6 +43,7 @@ if ($Mode -eq 'demo') {
     if ($SuiteId) { $operatorArgs += @('--suite-id', $SuiteId) }
     if ($SuiteFile) { $operatorArgs += @('--suite-file', $SuiteFile) }
     if ($SessionId) { $operatorArgs += @('--session-id', $SessionId) }
+    if ($VersionTaskId) { $operatorArgs += @('--version-task-id', $VersionTaskId) }
     if ($Username) { $operatorArgs += @('--username', $Username) }
     & $Python @operatorArgs
 }
