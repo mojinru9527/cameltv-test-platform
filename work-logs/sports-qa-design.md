@@ -1,5 +1,11 @@
 # 体育 QA Agent 设计与偏差说明
 
+## 2026-12-04续：开发进度与试运行观察
+
+仅扩展本地批次元数据与派生报告，不新增API/SQL表或业务授权。新批次记录operator_events及实际case_ids；恢复、等待超时、异常与中断保留事件。历史记录缺少该字段时为UNKNOWN。trial_progress检查结束轮数、完整执行源码指纹、同版本、范围完整性、后台释放与事件，输出三轮观察及业务结果；失败轮仍单列。样本须有断言及证据ID，排除项不计入；数量达到仅提示复核可比性，不自动产生稳定率或放行。
+
+真实试运行发现512 KiB保留上限截断HTTP200正文。选赛及跨天复核明确拒绝body_truncated，报LIVE_SOURCE_TRUNCATED。只对本机体育既有目标策略的max_response_bytes创建4 MiB新版本，不在执行器内越过服务端预算、不扩大访问权限，不改变公共默认；bootstrap预算专用模式保留其他策略字段，限512 KiB—8 MiB，无初始化/审批副作用。
+
 数据：`sports_qa_suites` 保存项目/测试环境/Workflow/套件Hash及真实审批人和有效期；`sports_qa_sessions` 保存幂等身份、版本任务关联、执行Run及不可变套件快照。
 
 执行：调用现有launch_run，HTTP请求只调度、不执行浏览器。AIQE NodeRun/StepAttempt/Assertion/Artifact为事实源。体育单独source_type；只有该source进入新增证据转换及目标收敛，其他source沿用原行为。

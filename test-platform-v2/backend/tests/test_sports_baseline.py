@@ -20,6 +20,55 @@ from app.services.sports_qa_validation import validate_suite
 ROOT = Path(__file__).resolve().parents[3]
 
 
+@pytest.mark.parametrize("maximum", [64 * 1024, 4 * 1024 * 1024])
+def test_sports_runner_preserves_server_budget_instead_of_resetting_defaults(maximum):
+    spec = importlib.util.spec_from_file_location("sports_policy_limits", ROOT / "scripts/qa/aiqe_local_runner.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    policy = TargetPolicy(decision=PolicyDecision.ALLOW, allowed_hosts=("test.example",),
+                          allowed_methods=("GET", "HEAD"), max_response_bytes=maximum,
+                          max_request_bytes=12345, connect_timeout_ms=2345, read_timeout_ms=6789)
+    restored = runner._policy_from_payload({"sports_qa": True, "target_policy": policy.snapshot()})
+    assert restored.max_response_bytes == maximum
+    assert restored.max_request_bytes == 12345
+    assert restored.connect_timeout_ms == 2345 and restored.read_timeout_ms == 6789
+    assert restored.allowed_hosts == policy.allowed_hosts and restored.allowed_methods == policy.allowed_methods
+    assert restored.policy_hash == policy.policy_hash
+    # This sports repair deliberately leaves the legacy non-sports path unchanged.
+    other = runner._policy_from_payload({"target_policy": policy.snapshot()})
+    assert other.max_response_bytes == 512 * 1024
+
+
+def test_live_guard_truncation_is_not_misreported_as_a_missing_match(monkeypatch):
+    result = SimpleNamespace(status_code=200, error=None, request={"method": "GET"},
+                             response={"body": '{"data":', "body_truncated": True})
+    monkeypatch.setattr(comparison, "SafeHttpExecutor", lambda: SimpleNamespace(request=lambda *a: result))
+    execution = comparison.execute_live_page(
+        lambda: pytest.fail("must not execute after a truncated observation"),
+        {"api_url": "https://test.example/list", "entity_id": "m1", "allowed_status_ids": [2, 4]}, None,
+    )
+    assert execution.status == "BLOCKED" and execution.error_class == "LIVE_OBSERVATION_TRUNCATED"
+    assert "截断" in execution.detail["error_message"]
+
+
+@pytest.mark.parametrize("truncated", [False, True])
+def test_failed_business_action_is_not_hidden_by_an_unavailable_recheck(monkeypatch, truncated):
+    from app.aiqe.services.node_executor import NodeExecution
+
+    responses = iter([
+        SimpleNamespace(status_code=200, error=None, request={}, response={"body": json.dumps(
+            {"data": {"group": [{"match": [{"id": "m1", "status_id": 2}]}]}})}),
+        SimpleNamespace(status_code=200 if truncated else 503, error=None, request={},
+                        response={"body": '{"data":', "body_truncated": truncated}),
+    ])
+    monkeypatch.setattr(comparison, "SafeHttpExecutor", lambda: SimpleNamespace(request=lambda *a: next(responses)))
+    failed = NodeExecution(status="FAILED", error_class="PRODUCT_ASSERTION_FAILED", detail={}, data={})
+    execution = comparison.execute_live_page(lambda: failed,
+        {"api_url": "https://test.example/list", "entity_id": "m1", "allowed_status_ids": [2, 4]}, None)
+    assert execution.status == "FAILED" and execution.error_class == "PRODUCT_ASSERTION_FAILED"
+    assert len(execution.evidence) == 4
+
+
 def definition():
     return json.loads((ROOT / "docs/sports-qa/suite.test5-15.json").read_text(encoding="utf-8"))
 

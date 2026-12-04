@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import time
+from dataclasses import replace as replace_policy
 from pathlib import Path
 
 import httpx
@@ -221,6 +222,13 @@ def _policy_from_payload(payload: dict):
     policy = TargetPolicy.from_snapshot(raw)
     if policy.decision is not PolicyDecision.ALLOW:
         return policy
+    if payload.get("sports_qa"):
+        # The legacy snapshot loader omits resource limits. Sports execution
+        # must retain the server's budget, including values below the default.
+        policy = replace_policy(policy, **{
+            key: int(raw.get(key, getattr(policy, key)))
+            for key in ("max_request_bytes", "max_response_bytes", "connect_timeout_ms", "read_timeout_ms")
+        })
     return policy
 
 
@@ -412,7 +420,7 @@ def run_once(
             if admin_lease is not None:
                 try:
                     admin_lease.__exit__(None, None, None)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 — every lease cleanup failure must block
                     execution.status, execution.error_class = (
                         "BLOCKED",
                         "AUTH_LOGOUT_UNVERIFIED",

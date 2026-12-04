@@ -6,6 +6,7 @@ import json
 import os
 import time
 import uuid
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -53,7 +54,104 @@ def journal_lock(path: Path):
                 fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
+def trial_progress(state: dict) -> dict:
+    """Separate execution closure from product outcomes; never infer release readiness."""
+    reports = [
+        item["report"]
+        for item in state["rounds"]
+        if item.get("report", {}).get("terminal")
+    ]
+    outcomes = Counter(report["outcome"] for report in reports)
+    samples = Counter()
+    versions = set()
+    provenance_complete = bool(reports)
+    for report in reports:
+        cases = report.get("cases", [])
+        provenance_complete = provenance_complete and bool(cases)
+        for case in cases:
+            if (
+                case.get("outcome") in {"PASS", "FAIL"}
+                and case.get("assertions")
+                and case.get("artifact_ids")
+            ):
+                samples[case["case_id"]] += 1
+            hashes = {
+                key: value
+                for key, value in (
+                    (case.get("diagnostic") or {}).get("runtime_provenance") or {}
+                ).items()
+                if key.endswith("_sha256")
+            }
+            required = {
+                f"{key}_sha256"
+                for key in (
+                    "runner",
+                    "driver",
+                    "executor",
+                    "auth",
+                    "business",
+                    "comparison",
+                    "match_selection",
+                    "policy",
+                )
+            }
+            provenance_complete = provenance_complete and required.issubset(hashes)
+            versions.add(tuple(sorted(hashes.items())))
+    tracked = "operator_events" in state
+    same_version = provenance_complete and len(versions) == 1
+    complete_batch = (
+        state["status"] == "COMPLETED" and len(reports) == state["target"]["rounds"]
+    )
+    case_ids = state.get("case_ids", [])
+    scope_complete = bool(case_ids) and all(
+        {case["case_id"] for case in report.get("cases", [])} == set(case_ids)
+        for report in reports
+    )
+    unique_sessions = all(report.get("session_id") for report in reports) and len(
+        {report["session_id"] for report in reports}
+    ) == len(reports)
+    observed = (
+        complete_batch
+        and len(reports) >= 3
+        and same_version
+        and scope_complete
+        and unique_sessions
+        and tracked
+        and not state["operator_events"]
+        and all(
+            report.get("status") == "COMPLETED" and not cleanup_unverified(report)
+            for report in reports
+        )
+    )
+    enough = (
+        len(reports) >= 20
+        and same_version
+        and scope_complete
+        and unique_sessions
+        and all(samples[key] >= 10 for key in case_ids)
+    )
+    return {
+        "completed_rounds": len(reports),
+        "planned_rounds": state["target"]["rounds"],
+        "business_outcomes": dict(outcomes),
+        "same_execution_version": bool(same_version),
+        "interruption_tracking": "RECORDED" if tracked else "UNKNOWN",
+        "operator_events": state.get("operator_events"),
+        "three_round_execution_observed": bool(observed),
+        "case_samples_with_assertions_and_evidence": {
+            key: samples[key] for key in case_ids
+        },
+        "sample_threshold_reached": enough,
+        "long_term_stability": "待复核样本可比性"
+        if enough
+        else "待验证：至少20个有效任务、每项至少10次可比执行",
+        "release_decision": "仍需负责人确认基线与业务放行；本报告不计算稳定率、不自动放行",
+    }
+
+
 def summarize(state: dict, output: Path) -> None:
+    progress = trial_progress(state)
+    checkpoint(output / "trial-progress.json", progress)
     lines = [
         "# 体育连续验收",
         "",
@@ -61,6 +159,18 @@ def summarize(state: dict, output: Path) -> None:
         f"套件：{state['target']['suite_id']}；指纹：{state['checksum']}",
         "",
         "排除项不计为通过；本报告不自动放行版本。",
+        "",
+        (
+            f"自动执行进度：{progress['completed_rounds']}/{progress['planned_rounds']} 轮结束；"
+            f"业务结果 {json.dumps(progress['business_outcomes'], ensure_ascii=False)}。"
+        ),
+        (
+            f"同一执行版本：{'已核对' if progress['same_execution_version'] else '未证实'}；"
+            f"中断/恢复记录：{len(progress['operator_events']) if progress['operator_events'] is not None else '历史记录未知'}。"
+        ),
+        f"同版本三轮自行完成：{'已观察到' if progress['three_round_execution_observed'] else '尚未证实'}。",
+        f"长期稳定性：{progress['long_term_stability']}。",
+        progress["release_decision"],
         "",
     ]
     for index, item in enumerate(state["rounds"], 1):
@@ -162,6 +272,8 @@ def run_batch(client, args, request, save_report) -> int:
                 raise RuntimeError("恢复参数与验收记录不同，请使用原参数或新的输出目录")
             if state.get("checksum") != suite["checksum"]:
                 raise RuntimeError("套件指纹已变更，不能恢复原验收")
+            if state["status"] != "COMPLETED" and "operator_events" in state:
+                state["operator_events"].append({"kind": "RESUMED", "at": time.time()})
         else:
             state = {
                 "schema_version": 1,
@@ -169,9 +281,15 @@ def run_batch(client, args, request, save_report) -> int:
                 "checksum": suite["checksum"],
                 "status": "RUNNING",
                 "rounds": [],
+                "case_ids": [
+                    case["case_id"]
+                    for case in suite.get("definition", {}).get("cases", [])
+                ],
+                "operator_events": [],
             }
             checkpoint(path, state)
         state.pop("stop_reason", None)
+        summarize(state, output)
         try:
             while True:
                 item = state["rounds"][-1] if state["rounds"] else None
@@ -246,6 +364,10 @@ def run_batch(client, args, request, save_report) -> int:
                         # Keep the active session; resume observes it instead of releasing
                         # an exclusive account while the runner could still be using it.
                         state["status"] = "WAITING"
+                        if "operator_events" in state:
+                            state["operator_events"].append(
+                                {"kind": "WAIT_TIMEOUT", "at": time.time()}
+                            )
                         state["stop_reason"] = (
                             "等待超时；原任务继续运行。用相同命令恢复，或在平台取消并确认后台退出。"
                         )
@@ -267,9 +389,17 @@ def run_batch(client, args, request, save_report) -> int:
             return int(failed)
         except KeyboardInterrupt:
             state["status"] = "INTERRUPTED"
+            if "operator_events" in state:
+                state["operator_events"].append(
+                    {"kind": "INTERRUPTED", "at": time.time()}
+                )
             raise
         except Exception:
             state["status"] = "INTERRUPTED"
+            if "operator_events" in state:
+                state["operator_events"].append(
+                    {"kind": "CONNECTION_OR_EXECUTION_ERROR", "at": time.time()}
+                )
             state["stop_reason"] = "连接或执行中断；保留原派发标识，使用相同命令恢复。"
             raise
         finally:

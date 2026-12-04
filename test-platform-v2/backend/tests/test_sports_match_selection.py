@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -15,6 +16,79 @@ from app.services import sports_qa_match_selection as live
 
 NOW = datetime(2026, 12, 3, 2, 0, tzinfo=UTC)
 ROOT = Path(__file__).resolve().parents[3]
+
+
+@pytest.mark.parametrize("truncated_call", [0, 1, 2])
+def test_truncated_api_homepage_or_calendar_response_is_never_used(truncated_call):
+    calls = []
+
+    def request(req, policy):
+        index = len(calls)
+        calls.append(req.url)
+        text = (
+            html() if index == 1 else json.dumps(body(record(), day="20261202" if truncated_call == 2 else "20261203"))
+        )
+        return SimpleNamespace(
+            error=None,
+            status_code=200,
+            request={"url": req.url},
+            response={"body": text, "body_truncated": index == truncated_call},
+        )
+
+    result = live.discover_match(
+        {"max_age_seconds": 1800},
+        TargetPolicy(decision=PolicyDecision.ALLOW),
+        now=NOW,
+        executor=SimpleNamespace(request=request),
+    )
+    assert result["status"] == "LIVE_SOURCE_TRUNCATED"
+    assert result["match"] is None and len(calls) == truncated_call + 1
+    assert "预算截断" in result["message"]
+
+
+def test_large_sources_select_only_when_the_server_policy_budget_is_sufficient():
+    payload = json.dumps({**body(record()), "padding": "x" * 600000})
+    homepage = html() + " " * 600000
+
+    def request(req, policy):
+        text = payload if "/home_match?" in req.url else homepage
+        truncated = len(text.encode()) > policy.max_response_bytes
+        return SimpleNamespace(
+            error=None,
+            status_code=200,
+            request={"url": req.url},
+            response={"body": text[: policy.max_response_bytes], "body_truncated": truncated},
+        )
+
+    execute = SimpleNamespace(request=request)
+    small = TargetPolicy(decision=PolicyDecision.ALLOW)
+    assert (
+        live.discover_match({"max_age_seconds": 1800}, small, now=NOW, executor=execute)["status"]
+        == "LIVE_SOURCE_TRUNCATED"
+    )
+    large = TargetPolicy(decision=PolicyDecision.ALLOW, max_response_bytes=4 * 1024 * 1024)
+    result = live.discover_match({"max_age_seconds": 1800}, large, now=NOW, executor=execute)
+    assert result["status"] == "SELECTED" and result["match"]["id"] == "match1"
+    assert all(not entry["response"]["body_truncated"] for entry in result["observations"])
+    assert small.max_response_bytes == 512 * 1024
+
+
+def test_local_response_budget_update_preserves_all_target_permissions():
+    spec = importlib.util.spec_from_file_location("sports_bootstrap", ROOT / "scripts/qa/bootstrap-sports-local.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    original = {
+        "allowed_hosts": ["camel-test5.elelive.cn"],
+        "allowed_methods": ["GET", "HEAD"],
+        "allowed_readonly_post_paths": ["/news/query"],
+        "allow_private_cidrs": ["192.168.50.170/32"],
+    }
+    changed = module.response_budget_policy(original, 4 * 1024 * 1024)
+    assert {k: v for k, v in changed.items() if k != "max_response_bytes"} == original
+    assert "max_response_bytes" not in original
+    for invalid in (0, 512 * 1024 - 1, 8 * 1024 * 1024 + 1):
+        with pytest.raises(ValueError):
+            module.response_budget_policy(original, invalid)
 
 
 def record(identity="match1", status=2, age=1200, **extra):

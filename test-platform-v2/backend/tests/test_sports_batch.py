@@ -222,3 +222,98 @@ def test_approval_expiry_does_not_prevent_recovering_committed_session(tmp_path,
     assert len(sessions) == 1
     state = json.loads((tmp_path / "batch-state.json").read_text(encoding="utf-8"))
     assert state["rounds"][0]["status"] == "COMPLETED"
+
+
+def progress_state(rounds=3):
+    hashes = {
+        f"{key}_sha256": "frozen-source"
+        for key in ("runner", "driver", "executor", "auth", "business", "comparison", "match_selection", "policy")
+    }
+    return {
+        "status": "COMPLETED",
+        "target": {"rounds": rounds},
+        "case_ids": ["S01"],
+        "operator_events": [],
+        "rounds": [
+            {
+                "report": {
+                    "session_id": f"session-{index}",
+                    "status": "COMPLETED",
+                    "terminal": True,
+                    "outcome": "PASS",
+                    "cases": [
+                        {
+                            "case_id": "S01",
+                            "outcome": "PASS",
+                            "assertions": [{"status": "PASS"}],
+                            "artifact_ids": ["proof"],
+                            "diagnostic": {"runtime_provenance": dict(hashes)},
+                        }
+                    ],
+                }
+            }
+            for index in range(rounds)
+        ],
+    }
+
+
+def test_three_round_closure_does_not_hide_product_failure_or_claim_long_term_stability():
+    state = progress_state()
+    state["rounds"][1]["report"]["outcome"] = "FAIL"
+    state["rounds"][1]["report"]["cases"][0]["outcome"] = "FAIL"
+    progress = batch.trial_progress(state)
+    assert progress["three_round_execution_observed"]
+    assert progress["business_outcomes"] == {"PASS": 2, "FAIL": 1}
+    assert not progress["sample_threshold_reached"]
+    assert "待验证" in progress["long_term_stability"]
+
+
+@pytest.mark.parametrize(
+    "change", ["old_journal", "interrupted", "version_changed", "missing_provenance", "unreleased", "duplicate_session"]
+)
+def test_incomplete_observation_never_claims_unattended_same_version_execution(change):
+    state = progress_state()
+    case = state["rounds"][1]["report"]["cases"][0]
+    if change == "old_journal":
+        state.pop("operator_events")
+    elif change == "interrupted":
+        state["operator_events"].append({"kind": "RESUMED", "at": 1})
+    elif change == "version_changed":
+        case["diagnostic"]["runtime_provenance"]["business_sha256"] = "different"
+    elif change == "missing_provenance":
+        case["diagnostic"]["runtime_provenance"].pop("runner_sha256")
+    elif change == "duplicate_session":
+        state["rounds"][1]["report"]["session_id"] = "session-0"
+    else:
+        case["diagnostic"]["admin_session_cleanup"] = {"required": True, "logout_verified": False}
+    assert not batch.trial_progress(state)["three_round_execution_observed"]
+
+
+def test_twenty_rounds_do_not_count_excluded_or_evidence_missing_cases_as_samples():
+    state = progress_state(20)
+    state["case_ids"].append("S02")
+    progress = batch.trial_progress(state)
+    assert progress["case_samples_with_assertions_and_evidence"] == {"S01": 20, "S02": 0}
+    assert not progress["sample_threshold_reached"]
+    state["case_ids"].remove("S02")
+    progress = batch.trial_progress(state)
+    assert progress["sample_threshold_reached"]
+    assert progress["long_term_stability"] == "待复核样本可比性"
+    for item in state["rounds"]:
+        item["report"]["cases"][0]["artifact_ids"] = []
+    assert not batch.trial_progress(state)["sample_threshold_reached"]
+
+
+def test_timeout_and_resume_events_are_preserved(tmp_path, monkeypatch):
+    _, _, _, _, request, run = setup(tmp_path, monkeypatch)
+
+    def interrupt(client, method, path, **kwargs):
+        if method == "POST":
+            raise KeyboardInterrupt
+        return request(client, method, path, **kwargs)
+
+    with pytest.raises(KeyboardInterrupt):
+        run(interrupt)
+    assert run() == 0
+    state = json.loads((tmp_path / "batch-state.json").read_text(encoding="utf-8"))
+    assert [e["kind"] for e in state["operator_events"]] == ["INTERRUPTED", "RESUMED"]

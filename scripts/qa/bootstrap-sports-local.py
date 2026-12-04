@@ -18,10 +18,22 @@ BACKEND = ROOT / "test-platform-v2/backend"
 RUNTIME = ROOT / "artifacts/sports-qa/local-runtime.private.json"
 
 
+def response_budget_policy(policy: dict, maximum: int) -> dict:
+    if not 512 * 1024 <= maximum <= 8 * 1024 * 1024:
+        raise ValueError("体育响应预算必须在512 KiB至8 MiB之间")
+    return {**policy, "max_response_bytes": maximum}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-cidr", action="append", default=[], help="Explicit single-address Test5 network exception")
+    parser.add_argument("--response-budget-only", action="store_true", help="Only version the existing local sports response budget")
+    parser.add_argument("--max-response-bytes", type=int)
     args = parser.parse_args()
+    if args.response_budget_only != (args.max_response_bytes is not None):
+        parser.error("response-budget-only与max-response-bytes需要同时提供")
+    if args.max_response_bytes is not None:
+        response_budget_policy({}, args.max_response_bytes)
     for value in args.test_cidr:
         network = ipaddress.ip_network(value, strict=True)
         if network.num_addresses != 1 or network.network_address.is_loopback or network.network_address.is_link_local:
@@ -82,6 +94,34 @@ def main() -> int:
     from app.services.ai_agent_service import register_agent
     from app.services.sports_qa_service import create_suite, list_suites
     from sqlalchemy import select
+
+    if args.response_budget_only:
+        from app.aiqe.models.security import TargetPolicyRecord
+
+        with SessionLocal() as db:
+            current = db.scalar(select(TargetPolicyRecord).where(
+                TargetPolicyRecord.project_id == 1,
+                TargetPolicyRecord.environment_id == private.get("environment_id"),
+                TargetPolicyRecord.active.is_(True),
+            ))
+            user = db.scalar(select(User).where(User.username == private["username"]))
+            if current is None or user is None or not private.get("environment_id"):
+                raise RuntimeError("缺少体育环境现有策略或本机管理员，未创建或放开目标")
+            before = dict(current.policy_json)
+            updated = response_budget_policy(before, args.max_response_bytes)
+            if before.get("max_response_bytes", 512 * 1024) == args.max_response_bytes:
+                print(json.dumps({"status": "SPORTS_RESPONSE_BUDGET_UNCHANGED", "policy_version": current.version}))
+                return 0
+            row = upsert_target_policy(
+                db, project_id=1, environment_id=current.environment_id, policy=updated,
+                name=current.name, created_by=user.id, base_version=current.version,
+            )
+            db.commit()
+            print(json.dumps({"status": "SPORTS_RESPONSE_BUDGET_UPDATED", "policy_version": row.version,
+                              "previous_max_bytes": before.get("max_response_bytes", 512 * 1024),
+                              "max_response_bytes": args.max_response_bytes,
+                              "changed_fields": ["max_response_bytes"]}))
+        return 0
 
     Base.metadata.create_all(engine)
     run_seed()

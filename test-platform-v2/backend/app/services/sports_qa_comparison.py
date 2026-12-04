@@ -42,6 +42,8 @@ def execute_live_page(execute, guard, policy):
 
     def observe():
         result = SafeHttpExecutor().request(SafeRequest(method="GET", url=guard["api_url"]), policy)
+        if (result.response or {}).get("body_truncated"):
+            return result, None
         try:
             body = json.loads((result.response or {}).get("body") or "null")
         except ValueError:
@@ -55,6 +57,8 @@ def execute_live_page(execute, guard, policy):
         code = (
             "LIVE_OBSERVATION_UNAVAILABLE"
             if result.error or result.status_code != 200
+            else "LIVE_OBSERVATION_TRUNCATED"
+            if (result.response or {}).get("body_truncated")
             else "FIXTURE_ENTITY_NOT_OBSERVABLE"
             if status is None
             else "MATCH_STATE_CHANGED"
@@ -62,7 +66,11 @@ def execute_live_page(execute, guard, policy):
         execution = NodeExecution(
             status="BLOCKED",
             error_class=code,
-            detail={"error_message": f"冻结赛事当前状态为{status}，已不满足进行中前置条件；未把状态变化判为产品故障。"},
+            detail={"error_message": (
+                "进行中状态复核响应被策略预算截断，无法观察赛事状态；不是赛事已结束。"
+                if code == "LIVE_OBSERVATION_TRUNCATED"
+                else f"冻结赛事当前状态为{status}，已不满足进行中前置条件；未把状态变化判为产品故障。"
+            )},
             data={"blocked": True},
         )
     else:
@@ -74,7 +82,7 @@ def execute_live_page(execute, guard, policy):
                     name=f"live-recheck.{kind}.json", artifact_type=kind, mime_type="application/json",
                     content=json.dumps(value, ensure_ascii=False, default=str).encode(),
                 ))
-            if current not in guard["allowed_status_ids"]:
+            if current is not None and current not in guard["allowed_status_ids"]:
                 execution.detail["initial_error"] = execution.detail.get("error_message", execution.error_class)
                 execution.status, execution.error_class = "BLOCKED", "MATCH_STATE_CHANGED"
                 execution.detail["error_message"] = (
@@ -136,6 +144,10 @@ def compare_page_with_api(execution, comparison: dict, policy):
     if result.error or result.status_code != 200:
         execution.status, execution.error_class = "BLOCKED", "COMPARISON_API_UNAVAILABLE"
         execution.detail["error_message"] = "同实体对比的API观察不可用，不能判为一致。"
+        return execution
+    if (result.response or {}).get("body_truncated"):
+        execution.status, execution.error_class = "BLOCKED", "COMPARISON_RESPONSE_TRUNCATED"
+        execution.detail["error_message"] = "同实体API观察被策略预算截断，未使用不完整响应判定一致性。"
         return execution
     body = json.loads((result.response or {}).get("body") or "null")
     if comparison.get("entity_collection"):

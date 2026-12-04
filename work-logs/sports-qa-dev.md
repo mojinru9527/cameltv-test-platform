@@ -1,5 +1,13 @@
 # 体育 QA Agent 实现记录
 
+## 2026-12-04续：开发进度与试运行观察
+
+新增trial_progress及trial-progress.json，连续汇总展示流程/业务双重进度、源码版本、中断事件和长期样本状态。补充docs/sports-qa/开发进度.md与看板当前入口，历史事实保留。续项还包含体育选赛及Runner资源预算传递修复，实际业务用例、批准范围和其他项目行为未改变。
+
+后续定位并修复赛事正文截断：sports_qa_match_selection.py新增显式截断诊断；bootstrap-sports-local.py新增预算专用模式，体育独立DB的既有策略v3→v4，仅max_response_bytes由524288改4194304，旧版本保留。非体育项目、公共策略默认、现有域名/方法/CIDR/只读POST范围均未改变。源码变化后等待旧批次结束、重启体育专用服务，再开独立复验批次；原阻塞记录保留。
+
+继续修复体育Runner恢复策略快照遗漏四项资源预算：仅sports_qa载荷恢复max_request_bytes/max_response_bytes/connect_timeout_ms/read_timeout_ms，保持服务端值和原权限/Hash。非体育载荷保持旧行为，公共TargetPolicy模块未修改。状态复核和同实体对比明确拒绝截断，不能把未知状态写成赛事已结束，也不以复核不可用掩盖原断言失败。每次改执行源码均等批次结束后再停/启体育服务，禁止热改运行图。
+
 新增：模型与迁移、Pydantic schema、套件校验/服务/报告/证据/目标策略模块、体育API和前端页、CLI与PowerShell入口、测试和运行手册。
 
 有条件扩展已有实现：AIQE dispatcher仅为sports_qa载荷增加标识；Resolver仅为sports_qa调用策略交集；执行收口仅为sports_qa导入证据并更新已脱敏状态；Runner读取环境凭据并为体育执行做上传前脱敏；Playwright可选storage_state默认None，既有调用不变。

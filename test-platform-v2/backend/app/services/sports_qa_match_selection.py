@@ -186,6 +186,12 @@ def discover_match(selection, policy, *, now=None, executor=None):
         if result.error or result.status_code != 200:
             snapshot["message"] = "赛事API或测试首页不可用；未使用旧场次。"
             return snapshot
+        if (result.response or {}).get("body_truncated"):
+            snapshot.update(
+                status="LIVE_SOURCE_TRUNCATED",
+                message=f"选赛来源响应被当前{policy.max_response_bytes}字节策略预算截断，未使用不完整正文；需调整该体育环境响应预算后复核。",
+            )
+            return snapshot
         responses.append((result.response or {}).get("body") or "")
     try:
         body = json.loads(responses[0])
@@ -222,6 +228,12 @@ def discover_match(selection, policy, *, now=None, executor=None):
         }
         observation["sha256"] = checksum(observation)
         snapshot["observations"].append(observation)
+        if (result.response or {}).get("body_truncated"):
+            snapshot.update(
+                status="LIVE_SOURCE_TRUNCATED",
+                message=f"业务日期复核响应被当前{policy.max_response_bytes}字节策略预算截断，未使用不完整正文。",
+            )
+            return snapshot
         try:
             fallback = json.loads((result.response or {}).get("body") or "null")
         except (ValueError, TypeError):
