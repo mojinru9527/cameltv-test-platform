@@ -236,3 +236,14 @@ Trace压缩输入限定20MiB、总展开50MiB、单成员8MiB、单文本行1MiB
 停用先暂停所有体育模板，等当前运行终态并核对退出，再将SPORTS_SCHEDULE_ENABLED=false并重启体育服务。保留新表与历史证据即可回退功能开关；回退旧代码前备份。若确需downgrade迁移，应先导出模板/时隙记录并确认没有活动任务；不可直接删除表丢失执行历史。生产默认不启用此本机功能。
 
 新增体育契约见`openapi.json`。接口：GET/POST recurring、GET recurring/{id}/review、POST recurring/{id}/approve、POST recurring/{id}/control/{pause|resume|revoke}、POST recurring/{id}/trigger、POST sessions/{id}/resource-release；均继承项目与权限校验。旧Session/Run/证据入口保持。
+
+
+### 本轮统一验证结果
+
+最终三轮同一执行版本cb26398均15/15、首轮通过数均15，无失败/阻塞/重试，45项匹配14份执行指纹；25个授权源文件未变化。每轮145份共435份证据逐份SHA256复验，含39截图、39Trace。后台12次退出、前端用户6次退出均确认，9组同步观察各2样本一致；无活动Job/未终态节点。
+
+在首轮终态且账号退出确认后停止/重启体育API、前端和Worker；原模板、时隙、Session、Run、15个节点和尝试数均保留。恢复后两轮自动调度。期间是有界、明确的人为暂停及重启验证，不宣传无人接管长期稳定性。实际S09运行时手动启动409拒绝，原键重放返回同一Session，项目Session数44→44。
+
+达到3轮次数上限后自动暂停，继续启用和派发第四轮均409/RECURRING_BUDGET_EXHAUSTED，时隙5→5；3个真实执行、2个上一轮未收口SKIPPED。最终已显式暂停收口并关闭通用调度关联开关，保留授权及全部历史。
+
+[统一验收报告与失败证据](../../artifacts/sports-qa/20261204/recurring-development/周期回归1-4阶段-统一验收报告.md)。当前模板已用尽3轮额度，继续运行需在页面创建新的明确预算草稿并人工核对，不会自动续期或扩容。
