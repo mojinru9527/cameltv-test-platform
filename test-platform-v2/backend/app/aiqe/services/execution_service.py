@@ -1365,6 +1365,7 @@ def complete_from_external_report(
                 "url", "title", "error_message", "security_denials", "evidence_errors", "sports_evidence_errors",
                 "runtime_provenance", "comparison", "admin_session_cleanup", "user_session_cleanup", "news_mapping", "login_method",
                 "sync_observations", "search_results", "account_scope",
+                "business_error", "failure_stage", "resource_observations",
                 "evidence_upload_error",
                 "initial_error",
             ) if key in execution.detail

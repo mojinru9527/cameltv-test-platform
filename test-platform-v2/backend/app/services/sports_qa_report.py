@@ -73,6 +73,9 @@ def _diagnostic(db, item, case, outcome=None):
         "news_mapping": detail.get("news_mapping", []),
         "login_method": detail.get("login_method"),
         "sync_observations": detail.get("sync_observations", []),
+        "business_error": detail.get("business_error"),
+        "failure_stage": detail.get("failure_stage"),
+        "resource_observations": detail.get("resource_observations", []),
         "search_results": detail.get("search_results", []),
         "account_scope": detail.get("account_scope"),
         "artifact_rejections": rejected,
@@ -288,8 +291,11 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
         "not_proven": sum(item["outcome"] == "NOT_PROVEN" for item in results),
         "not_run": sum(item["outcome"] == "NOT_RUN" for item in results),
         "blocked": sum(item["outcome"] == "BLOCKED" for item in results),
-        "cleanup_status": "PENDING_AUTH_RELEASE"
-        if any(
+        "cleanup_status": "MANUALLY_CONFIRMED"
+        if session.manifest_json.get("manual_resource_release")
+        else "PENDING_AUTH_RELEASE"
+        if session.manifest_json.get("cancel_auth_unknown")
+        or any(
             (item.get("diagnostic", {}).get("admin_session_cleanup") or {}).get("required")
             and not (item.get("diagnostic", {}).get("admin_session_cleanup") or {}).get("logout_verified")
             for item in results

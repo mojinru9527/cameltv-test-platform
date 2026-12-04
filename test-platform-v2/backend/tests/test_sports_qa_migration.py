@@ -14,7 +14,7 @@ def test_sports_migration_roundtrip(tmp_path):
     backend = Path(__file__).resolve().parents[1]
     database = tmp_path / "sports-migration.db"
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{database.as_posix()}", "AUTO_CREATE_TABLES": "false"}
-    for command in (("upgrade", "head"), ("downgrade", "-1"), ("upgrade", "head")):
+    for command in (("upgrade", "head"), ("downgrade", "20261122_v16_catalog_post_merge"), ("upgrade", "head")):
         result = subprocess.run(
             [sys.executable, "-m", "alembic", *command],
             cwd=backend,

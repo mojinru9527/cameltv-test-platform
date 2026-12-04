@@ -1,3 +1,4 @@
+import SportsRecurringPanel from './recurring'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -5,7 +6,7 @@ import { toast } from 'sonner'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageShell } from '@/ui'
 import { useAuthStore } from '@/stores/auth'
 import {
-  approveSportsSuite, cancelSportsSession, importSportsSuite, launchSportsSuite,
+  approveSportsSuite, cancelSportsSession, importSportsSuite, launchSportsSuite, releaseSportsResources,
   sportsPreflight, sportsReport, sportsSessions, sportsStatus, sportsSuites,
 } from '@/api/sportsQa'
 
@@ -37,6 +38,8 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
   const [suiteId, setSuiteId] = useState(search.get('suiteId') ?? '')
   const [sessionId, setSessionId] = useState(search.get('sessionId') ?? '')
   const [reviewed, setReviewed] = useState(false)
+  const [releaseNote, setReleaseNote] = useState('')
+  const [releaseConfirmed, setReleaseConfirmed] = useState(false)
   const [preflightText, setPreflightText] = useState('')
   const [actionMessage, setActionMessage] = useState('')
   const permissions = useAuthStore((state) => state.permissions)
@@ -51,8 +54,13 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
   const suite = suites.data?.find((item) => item.id === suiteId)
   const approved = Boolean(suite?.approved_by && suite.expires_at && new Date(suite.expires_at).getTime() > Date.now())
   const action = useMutation({
-    mutationFn: async (kind: 'approve' | 'preflight' | 'launch' | 'cancel') => {
+    mutationFn: async (kind: 'approve' | 'preflight' | 'launch' | 'cancel' | 'release') => {
       if (kind === 'cancel') return cancelSportsSession(sessionId)
+      if (kind === 'release') {
+        if (!releaseConfirmed || releaseNote.trim().length < 10) throw new Error('请人工确认账号已退出并填写核对说明')
+        const result = await releaseSportsResources(sessionId, releaseNote)
+        setReleaseConfirmed(false); setReleaseNote(''); return result
+      }
       if (!suite) throw new Error('请先选择体育套件')
       setActionMessage('')
       if (kind === 'approve') {
@@ -105,6 +113,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {actionMessage && <p role="status">{actionMessage}</p>}
       </>}
     </CardContent></Card>
+    {suite && <SportsRecurringPanel key={suite.id} suite={suite} projectId={projectId} versionTaskId={versionTaskId} canManage={can('execution:manage')} canExecute={can('mission:execute')} />}
     <Card><CardHeader><CardTitle>运行记录</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">
       {sessions.data?.map((item) => <Button key={item.session_id} aria-pressed={sessionId === item.session_id} variant={sessionId === item.session_id ? 'default' : 'outline'} onClick={() => setSessionId(item.session_id)}>{item.session_id.slice(0, 8)} · {text(item.status)}</Button>)}
       {!sessions.data?.length && <p>尚无运行记录。</p>}
@@ -127,6 +136,9 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {item.diagnostic?.admin_session_cleanup?.required && <p>后台账号释放：{item.diagnostic.admin_session_cleanup.logout_verified ? '已退出并验证' : '退出未确认，请核对占用'}</p>}
         {item.diagnostic?.news_mapping?.map((mapping) => <p key={`${mapping.sport_type}-${mapping.id}`}>资讯映射：node {mapping.node} · {mapping.sport_type} · {mapping.id === '***' ? `资讯标识 ${mapping.news_id ?? '***'}` : `ID ${mapping.id}`} · {mapping.page_url}</p>)}
         {item.diagnostic?.login_method && <p className="text-sm">{item.diagnostic.login_method}</p>}
+        {item.diagnostic?.business_error && <p role="alert">接口业务错误：HTTP {item.diagnostic.business_error.http_status} · code {item.diagnostic.business_error.code} · {item.diagnostic.business_error.message} · {item.diagnostic.business_error.stage} · {item.diagnostic.business_error.url}</p>}
+        {item.diagnostic?.failure_stage && <p>异常发生阶段：{item.diagnostic.failure_stage}（堆栈见步骤证据）</p>}
+        {item.diagnostic?.resource_observations?.map((resource, index) => <p key={index}>资源观察：{resource.stage} · Trace {(resource.trace_bytes / 1024 / 1024).toFixed(2)} MiB</p>)}
         {item.diagnostic?.account_scope && <p className="text-sm">{item.diagnostic.account_scope}</p>}
         {item.diagnostic?.search_results?.map((result) => <p key={`${result.category}-${result.entity_id}`}>搜索结果：{result.category} · {result.title}（仅核对结果）</p>)}
         {item.diagnostic?.sync_observations?.map((observation, index) => <div key={index} className="text-sm"><p>同步观察：{text(observation.status)} · {observation.samples.length} 次采样 · 首次一致耗时 {observation.first_match_seconds === null ? '未观察到' : `${observation.first_match_seconds.toFixed(2)} 秒`}</p><p>{observation.propagation_note}</p></div>)}
@@ -135,7 +147,8 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
       </div>)}
       {report.data.consistency.map((item) => <p key={item.rule_id}>{item.rule_id}：{text(item.status)} {item.reason ?? ''}</p>)}
       {report.data.defect_drafts.map((item) => <p key={item.case_id}>缺陷草稿：{item.title}（{item.note}）</p>)}
-      <p className="text-sm text-muted-foreground">资源处置：{report.data.cleanup_status === 'NOT_REQUIRED_READONLY' ? '只读运行，无业务数据需要恢复' : report.data.cleanup_status === 'PENDING_AUTH_RELEASE' ? '账号退出未确认，需人工核对' : '等待运行结束'}。原生 App 未纳入本套件。</p>
+      {report.data.terminal && report.data.cleanup_status === 'PENDING_AUTH_RELEASE' && can('execution:manage') && <div className="space-y-2 border p-3"><p>仅在人工核对账号已退出、没有遗留浏览器后解除隔离，原失败记录保留。</p><label>人工核对说明（勿填密码）<textarea value={releaseNote} onChange={(e) => setReleaseNote(e.target.value)} /></label><label><input type="checkbox" checked={releaseConfirmed} onChange={(e) => setReleaseConfirmed(e.target.checked)} />我已人工确认本轮账号退出和浏览器清理</label><Button disabled={!releaseConfirmed || releaseNote.trim().length < 10 || action.isPending} onClick={() => action.mutate('release')}>记录人工确认并解除资源隔离</Button></div>}
+      <p className="text-sm text-muted-foreground">资源处置：{report.data.cleanup_status === 'MANUALLY_CONFIRMED' ? '已人工确认退出，原失败记录保留' : report.data.cleanup_status === 'NOT_REQUIRED_READONLY' ? '只读运行，无业务数据需要恢复' : report.data.cleanup_status === 'PENDING_AUTH_RELEASE' ? '账号退出未确认，需人工核对' : '等待运行结束'}。原生 App 未纳入本套件。</p>
       <Link className="text-primary underline" to={`/runs/${report.data.run_id}`}>查看原始步骤、断言和证据文件</Link>
       {!report.data.terminal && can('mission:execute') && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate('cancel')}>取消本次运行</Button>}
     </CardContent></Card>}

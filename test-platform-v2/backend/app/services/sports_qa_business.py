@@ -60,10 +60,30 @@ class BusinessCheck:
         self.checks = self.execution.data["json"]["checks"]
         self.browser_step = "打开业务页面"
 
+    def request_policy(self, url, method, headers):
+        # Expiry stops new work, but an already-owned session still needs a bounded exit.
+        from dataclasses import replace
+        from datetime import UTC, datetime, timedelta
+
+        expiry = getattr(self.policy, "expires_at", None)
+        token = next((value for key, value in headers.items() if key.lower() == "accesstoken"), None)
+        if (
+            expiry is not None
+            and expiry <= datetime.now(UTC)
+            and method == "POST"
+            and url == API + "/account-service/ee/client/logout"
+            and token
+            and token in self.secrets
+        ):
+            return replace(self.policy, expires_at=datetime.now(UTC) + timedelta(seconds=30))
+        return self.policy
+
     def request(self, client, method, url, *, name, **kwargs):
         # Login/logout are fixed fixture operations, never a general POST policy grant.
         target = SafeTargetValidator().validate(
-            url, self.policy, method="GET" if method == "POST" and url in FIXTURE_POSTS else method
+            url,
+            self.request_policy(url, method, kwargs.get("headers") or client.headers),
+            method="GET" if method == "POST" and url in FIXTURE_POSTS else method,
         )
         with pinned_dns({target.hostname: target.resolved_ips}):
             response = client.request(method, url, **kwargs)
@@ -129,7 +149,9 @@ class BusinessCheck:
                 try:
                     validator.validate(
                         request_route.request.url,
-                        self.policy,
+                        self.request_policy(
+                            request_route.request.url, request_route.request.method, request_route.request.headers
+                        ),
                         method=(
                             "GET"
                             if (auth or auth_ui)
@@ -153,6 +175,18 @@ class BusinessCheck:
                 self.navigate(page, url)
                 callback(page, context)
             except Exception as exc:
+                import traceback
+
+                self.execution.detail["failure_stage"] = self.browser_step
+                self.evidence(
+                    prefix + "-exception.json",
+                    "log",
+                    {
+                        "stage": self.browser_step,
+                        "exception": type(exc).__name__,
+                        "stack": traceback.format_exc(limit=12),
+                    },
+                )
                 self.require("browser_journey", False)
                 self.execution.error_class = (
                     "BROWSER_HTTP_ERROR" if isinstance(exc, BrowserDocumentError) else "BROWSER_BUSINESS_CHECK_FAILED"
@@ -179,18 +213,27 @@ class BusinessCheck:
                         )
                     )
                 finally:
-                    trace = Path(folder) / "trace.zip"
-                    context.tracing.stop(path=str(trace))
-                    values = credential_cookie_values(context.cookies())
-                    self.execution.evidence.append(
-                        EvidenceFile(
-                            name=prefix + ".trace.zip",
-                            artifact_type="trace",
-                            mime_type="application/zip",
-                            content=sanitize_trace(trace.read_bytes(), [*self.secrets, *values]),
+                    try:
+                        self.browser_step = "归档浏览器Trace"
+                        trace = Path(folder) / "trace.zip"
+                        context.tracing.stop(path=str(trace))
+                        size = trace.stat().st_size
+                        self.execution.detail.setdefault("resource_observations", []).append(
+                            {"stage": self.browser_step, "trace_bytes": size}
                         )
-                    )
-                    browser.close()
+                        if size > 20 * 1024 * 1024:
+                            raise MemoryError("Trace exceeds the 20 MiB input budget")
+                        values = credential_cookie_values(context.cookies())
+                        self.execution.evidence.append(
+                            EvidenceFile(
+                                name=prefix + ".trace.zip",
+                                artifact_type="trace",
+                                mime_type="application/zip",
+                                content=sanitize_trace(trace.read_bytes(), [*self.secrets, *values]),
+                            )
+                        )
+                    finally:
+                        browser.close()
 
 
 def _payload(response):
@@ -244,11 +287,18 @@ def _user_check(check, mode):
             ]
             identity = {"uid": str(auth["userId"]), "accessToken": auth["token"]}
             url = API + "/account-service/ee/client/userInfo"
-            valid = _payload(
-                check.request(
-                    client, "GET", url, name="user-info-valid", headers=identity, params={"userId": auth["userId"]}
-                )
+            valid_response = check.request(
+                client, "GET", url, name="user-info-valid", headers=identity, params={"userId": auth["userId"]}
             )
+            valid = _payload(valid_response)
+            if valid.get("status") != 200:
+                check.execution.detail["business_error"] = {
+                    "url": url,
+                    "http_status": valid_response.status_code,
+                    "code": valid.get("code"),
+                    "message": valid.get("msg"),
+                    "stage": "登录后查询用户身份",
+                }
             check.require(
                 "authenticated_identity",
                 valid.get("status") == 200 and (valid.get("data") or {}).get("userId") == auth["userId"],
@@ -581,6 +631,14 @@ def execute_business_check(inputs, policy, admin_client=None):
         check.execution.status, check.execution.error_class = "BLOCKED", "BUSINESS_NETWORK_UNAVAILABLE"
         check.execution.detail["error_message"] = "业务检查网络不可用，已保留此前证据；账号退出结果另见清理记录"
     except Exception as exc:
+        import traceback
+
+        check.execution.detail["failure_stage"] = check.browser_step
+        check.evidence(
+            "business-exception.json",
+            "log",
+            {"stage": check.browser_step, "exception": type(exc).__name__, "stack": traceback.format_exc(limit=12)},
+        )
         check.execution.status, check.execution.error_class = "ERROR", "BUSINESS_CHECK_ERROR"
         check.execution.detail["error_message"] = (
             type(exc).__name__ + ": " + str(redact(str(exc), known_secrets=check.secrets))[:300]

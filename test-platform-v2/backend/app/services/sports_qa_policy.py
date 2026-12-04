@@ -25,6 +25,23 @@ def narrow_policy(db, run, policy: TargetPolicy) -> TargetPolicy:
         return denied("SPORTS_SESSION_REQUIRED")
     if digest(row.manifest_json.get("suite_definition") or {}) != row.suite_checksum:
         return denied("SPORTS_SESSION_CHANGED")
+    recurring_id = row.manifest_json.get("recurring_template_id")
+    if recurring_id:
+        from app.services import sports_qa_schedule as recurring
+
+        try:
+            template = recurring.get(db, run.project_id, recurring_id)
+            if (
+                template.state not in {"ACTIVE", "PAUSED"}
+                or not template.approved_until
+                or recurring.utc(template.approved_until) <= datetime.now(UTC)
+                or recurring.snapshot(db, template, template.approved_by) != template.snapshot
+            ):
+                return denied("SPORTS_RECURRING_AUTH_CHANGED")
+            if datetime.fromisoformat(row.manifest_json["recurring_until"]) <= datetime.now(UTC):
+                return denied("SPORTS_RECURRING_BUDGET_EXPIRED")
+        except (APIException, ValueError, TypeError, KeyError):
+            return denied("SPORTS_RECURRING_AUTH_INVALID")
     effective = row.manifest_json["suite_definition"]
     if effective.get("match_selection"):
         from app.aiqe.services.workflow_validator import workflow_checksum
@@ -48,6 +65,8 @@ def narrow_policy(db, run, policy: TargetPolicy) -> TargetPolicy:
     expiry = datetime.fromisoformat(row.manifest_json["approval_expires_at"])
     if expiry.tzinfo is None:
         expiry = expiry.replace(tzinfo=UTC)
+    if recurring_id:
+        expiry = min(expiry, datetime.fromisoformat(row.manifest_json["recurring_until"]))
     fixture_expiry = effective.get("fixture_expires_at")
     if fixture_expiry:
         until = datetime.fromisoformat(fixture_expiry.replace("Z", "+00:00"))

@@ -201,3 +201,5 @@ __all__ = [
     "LegacyObjectMapping",
 ]
 
+
+from app.models.sports_qa_schedule import SportsRecurring, SportsRecurringSlot, SportsProjectGate  # noqa: F401

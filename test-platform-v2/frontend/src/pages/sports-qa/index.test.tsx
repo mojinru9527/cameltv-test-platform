@@ -8,9 +8,10 @@ import SportsQaPage from './index'
 const mocks = vi.hoisted(() => ({
   sportsStatus: vi.fn(), sportsSuites: vi.fn(), sportsSessions: vi.fn(), sportsReport: vi.fn(),
   approveSportsSuite: vi.fn(), cancelSportsSession: vi.fn(), importSportsSuite: vi.fn(),
-  launchSportsSuite: vi.fn(), sportsPreflight: vi.fn(),
+  launchSportsSuite: vi.fn(), sportsPreflight: vi.fn(), releaseSportsResources: vi.fn(),
 }))
 vi.mock('@/api/sportsQa', () => mocks)
+vi.mock('./recurring', () => ({ default: () => null }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 function mount() {
@@ -165,4 +166,21 @@ describe('体育专项入口', () => {
     expect(screen.queryByText(/通过 15\/15/)).toBeNull()
   })
 
+})
+
+
+describe('账号隔离的人工处置', () => {
+  it('只在终态且人工确认后提交释放记录，不批准其他授权', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-1', status: 'CANCELED' }])
+    mocks.sportsReport.mockResolvedValue({ session_id: 'session-1', terminal: true, status: 'CANCELED', outcome: 'BLOCKED', run_id: 'run-1', passed: 0, first_passed: 0, total: 15, preflight: {}, consistency: [], defect_drafts: [], cases: [], cleanup_status: 'PENDING_AUTH_RELEASE' })
+    mount(); fireEvent.click(await screen.findByRole('button', { name: /session-.*已取消/ }))
+    const release = await screen.findByRole('button', { name: '记录人工确认并解除资源隔离' }) as HTMLButtonElement
+    expect(release.disabled).toBe(true)
+    fireEvent.change(screen.getByRole('textbox', { name: '人工核对说明（勿填密码）' }), { target: { value: '已经人工核对本轮用户账号退出和浏览器清理' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: '我已人工确认本轮账号退出和浏览器清理' }))
+    fireEvent.click(release)
+    await waitFor(() => expect(mocks.releaseSportsResources).toHaveBeenCalledOnce())
+    expect(mocks.approveSportsSuite).not.toHaveBeenCalled()
+    expect(mocks.launchSportsSuite).not.toHaveBeenCalled()
+  })
 })

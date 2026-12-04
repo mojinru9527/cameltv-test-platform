@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     app_name: str = "CamelTv Test Platform API"
     app_version: str = "2.1.0"
     # Explicit project allowlist: other projects retain their existing execution path.
+    sports_schedule_enabled: bool = False
     sports_qa_project_ids: str = ""
     environment: str = "development"          # "development" | "production"
     #: V16-024：Prometheus 抓取 token（生产必须配置；空值仅限非生产）。

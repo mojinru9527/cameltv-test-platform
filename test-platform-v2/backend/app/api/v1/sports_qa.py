@@ -7,7 +7,17 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import CurrentUser, get_db, require_permission
 from app.schemas.common import R
-from app.schemas.sports_qa import SportsApprovalIn, SportsDesignIn, SportsSessionIn, SportsSuiteIn
+from app.schemas.sports_qa import (
+    SportsResourceReleaseIn,
+    SportsApprovalIn,
+    SportsDesignIn,
+    SportsRecurringApproval,
+    SportsRecurringIn,
+    SportsRecurringTrigger,
+    SportsSessionIn,
+    SportsSuiteIn,
+)
+from app.services import sports_qa_schedule as recurring
 from app.services import sports_qa_service as service
 from app.services.sports_qa_report import session_report
 
@@ -86,5 +96,85 @@ def detail(session_id: str, current: CurrentUser = Depends(_read), db: Session =
 @router.post("/sessions/{session_id}/cancel", response_model=R[dict])
 def cancel(session_id: str, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)):
     row = service.cancel_session(db, current.project_id or 0, current.user.id, session_id)
+    db.commit()
+    return R.ok(session_report(db, current.project_id or 0, row.id))
+
+
+@router.get("/recurring", response_model=R[list[dict]])
+def recurring_list(current: CurrentUser = Depends(_read), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+
+    from app.models.sports_qa_schedule import SportsRecurring
+
+    service.require_enabled(current.project_id or 0)
+    return R.ok(
+        [
+            recurring.detail(db, r)
+            for r in db.scalars(
+                select(SportsRecurring)
+                .where(SportsRecurring.project_id == current.project_id)
+                .order_by(SportsRecurring.next_at.desc())
+                .limit(100)
+            )
+        ]
+    )
+
+
+@router.post("/recurring", response_model=R[dict], status_code=201)
+def recurring_create(body: SportsRecurringIn, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)):
+    row = recurring.create(db, current.project_id or 0, current.user.id, body)
+    db.commit()
+    return R.ok(recurring.detail(db, row))
+
+
+@router.post("/recurring/{template_id}/approve", response_model=R[dict])
+def recurring_approve(
+    template_id: str,
+    body: SportsRecurringApproval,
+    current: CurrentUser = Depends(_approve),
+    db: Session = Depends(get_db),
+):
+    row = recurring.approve(db, current.project_id or 0, current.user.id, template_id, body)
+    db.commit()
+    return R.ok(recurring.detail(db, row))
+
+
+@router.post("/recurring/{template_id}/control/{action}", response_model=R[dict])
+def recurring_control(
+    template_id: str, action: str, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)
+):
+    row = recurring.control(db, current.project_id or 0, current.user.id, template_id, action)
+    db.commit()
+    return R.ok(recurring.detail(db, row))
+
+
+@router.post("/recurring/{template_id}/trigger", response_model=R[dict])
+def recurring_trigger(
+    template_id: str,
+    body: SportsRecurringTrigger,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    row = recurring.get(db, current.project_id or 0, template_id)
+    slot = recurring.trigger(db, row, "manual:" + body.idempotency_key)
+    db.commit()
+    return R.ok({"session_id": slot.session_id, "slot_id": slot.id})
+
+
+@router.get("/recurring/{template_id}/review", response_model=R[dict])
+def recurring_review(template_id: str, current: CurrentUser = Depends(_approve), db: Session = Depends(get_db)):
+    row = recurring.get(db, current.project_id or 0, template_id)
+    candidate = recurring.snapshot(db, row, current.user.id)
+    return R.ok({"snapshot": candidate, "scope_checksum": service.digest(candidate)})
+
+
+@router.post("/sessions/{session_id}/resource-release", response_model=R[dict])
+def resource_release(
+    session_id: str,
+    body: SportsResourceReleaseIn,
+    current: CurrentUser = Depends(_approve),
+    db: Session = Depends(get_db),
+):
+    row = recurring.release_resources(db, current.project_id or 0, current.user.id, session_id, body)
     db.commit()
     return R.ok(session_report(db, current.project_id or 0, row.id))

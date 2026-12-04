@@ -52,6 +52,7 @@ def _runtime_fingerprints():
         "evidence": REPO_BACKEND / "app/services/sports_qa_evidence.py",
         "recovery": REPO_BACKEND / "app/services/sports_qa_recovery.py",
         "service": REPO_BACKEND / "app/services/sports_qa_service.py",
+        "schedule": REPO_BACKEND / "app/services/sports_qa_schedule.py",
         "control": REPO_BACKEND / "app/aiqe/services/execution_service.py",
         "match_selection": REPO_BACKEND / "app/services/sports_qa_match_selection.py",
         "policy": REPO_BACKEND / "app/aiqe/security/target_policy.py",

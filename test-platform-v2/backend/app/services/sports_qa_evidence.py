@@ -44,6 +44,8 @@ def _sanitize_trace(content: bytes, known_secrets=()) -> bytes:
             total += info.file_size
             if total > 50 * 1024 * 1024:
                 raise store.EvidenceStoreError("trace expanded size exceeds limit")
+            if info.file_size > 8 * 1024 * 1024:
+                raise store.EvidenceStoreError("trace member exceeds 8 MiB budget")
             raw = source.read(info)
             try:
                 text = raw.decode("utf-8")
@@ -54,7 +56,9 @@ def _sanitize_trace(content: bytes, known_secrets=()) -> bytes:
                 # NDJSON traces and bundled sources are text; redact actual values
                 # before recompressing rather than matching ZIP's arbitrary bytes.
                 cleaned_lines = []
-                for line in text.splitlines(keepends=True):
+                for line in io.StringIO(text):
+                    if len(line) > 1024 * 1024:
+                        raise store.EvidenceStoreError("trace line exceeds 1 MiB budget")
                     try:
                         parsed = json.loads(line)
                     except ValueError:

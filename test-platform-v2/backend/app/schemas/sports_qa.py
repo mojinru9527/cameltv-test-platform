@@ -83,3 +83,40 @@ class SportsDesignIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     goal: str = Field(min_length=1, max_length=2000)
     endpoint_ids: list[int] = Field(min_length=1, max_length=30)
+
+
+class SportsRecurringIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    suite_id: str = Field(min_length=1, max_length=36)
+    version_task_id: int = Field(gt=0)
+    name: str = Field(min_length=1, max_length=100)
+    interval_minutes: int = Field(default=60, ge=1, le=10080)
+    start_at: datetime
+    end_at: datetime
+    max_runs: int = Field(default=3, ge=1, le=100)
+    budget_seconds: int = Field(default=900, ge=60, le=1800)
+
+    @field_validator("start_at", "end_at")
+    @classmethod
+    def explicit_timezone(cls, value):
+        if value.utcoffset() is None:
+            raise ValueError("时间需要明确时区")
+        return value
+
+
+class SportsRecurringApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_scope_checksum: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expected_checksum: str = Field(pattern=r"^[0-9a-f]{64}$")
+    valid_hours: int = Field(default=24, ge=1, le=168)
+
+
+class SportsRecurringTrigger(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    idempotency_key: str = Field(pattern=r"^[A-Za-z0-9._-]{1,80}$")
+
+
+class SportsResourceReleaseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: Literal[True]
+    note: str = Field(min_length=10, max_length=500)

@@ -38,6 +38,9 @@ def _execute_schedule(schedule_id: int, run_id: int | None = None):
             logger.warning(f"[scheduler] Schedule #{schedule_id} not found, skipping")
             return {"triggered": False, "reason": "not_found"}
 
+        if sched.job_type == "sports":
+            return {"triggered": False, "reason": "sports_route_required"}
+
         if run_id is None:
             active_run = db.scalar(
                 select(TestScheduleRun)
@@ -331,10 +334,16 @@ def init_scheduler():
     from app.models.test_schedule import TestSchedule
     from sqlalchemy import select
 
+    if settings.sports_schedule_enabled and settings.sports_qa_project_ids:
+        from app.services.sports_qa_schedule import tick
+        scheduler.add_job(tick, "interval", seconds=5, id="sports_recurring_tick", max_instances=1, coalesce=True, replace_existing=True)
+        if not scheduler.running:
+            scheduler.start()
     if not settings.worker_execution_enabled:
         return
 
-    scheduler.start()
+    if not scheduler.running:
+        scheduler.start()
     logger.info("[scheduler] BackgroundScheduler started")
 
     db = SessionLocal()
@@ -344,6 +353,8 @@ def init_scheduler():
         ).scalars().all()
 
         for s in schedules:
+            if s.job_type == "sports":
+                continue
             try:
                 add_schedule_job(s.id, s.cron_expression)
             except Exception as e:

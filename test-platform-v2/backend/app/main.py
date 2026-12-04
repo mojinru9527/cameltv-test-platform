@@ -188,6 +188,11 @@ async def lifespan(application: FastAPI):
             from app.worker import task_consumers
 
             application.state.consumers_healthy = runtime.enter_context(task_consumers())
+        elif settings.sports_schedule_enabled and settings.sports_qa_project_ids:
+            # Sports-only dispatch is lightweight; browser execution remains external.
+            from app.core.scheduler import init_scheduler, shutdown_scheduler, scheduler
+            init_scheduler()
+            runtime.callback(lambda: shutdown_scheduler() if scheduler.running else None)
         if settings.aiqe_inprocess_executor_enabled:
             # M10-347：AIQE NodeRun 进程内执行器（http driver），默认关闭
             from app.aiqe.services.job_consumer import (

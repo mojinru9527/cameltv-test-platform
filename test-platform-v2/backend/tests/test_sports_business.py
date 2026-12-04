@@ -26,8 +26,8 @@ def test_business_template_keeps_fifteen_and_no_fake_account_prerequisite():
         validate_suite(SportsSuiteIn.model_validate(source))
 
 
-@pytest.mark.parametrize("network_fails", [False, True])
-def test_user_auth_masks_issued_credentials_and_always_releases_own_session(monkeypatch, tmp_path, network_fails):
+@pytest.mark.parametrize("network_fails,business_fails", [(False,False),(True,False),(False,True)])
+def test_user_auth_masks_issued_credentials_and_always_releases_own_session(monkeypatch, tmp_path, network_fails, business_fails):
     profile = tmp_path / "user.private.json"
     profile.write_text(
         json.dumps(
@@ -69,13 +69,18 @@ def test_user_auth_masks_issued_credentials_and_always_releases_own_session(monk
         if network_fails:
             raise httpx.ReadTimeout("timeout")
         if request.headers.get("accessToken") == "issued-private-token":
+            if business_fails:
+                return httpx.Response(503, json={"code":-1, "msg":"Backend unavailable"})
             return httpx.Response(200, json={"status": 200, "data": {"userId": "fixture-identity"}})
         return httpx.Response(200, json={"success": False, "code": 10000})
 
     original = httpx.Client
     monkeypatch.setattr(business.httpx, "Client", lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
     result = business.execute_business_check({"sports_business_check": "user_auth"}, SimpleNamespace(project_id=1))
-    assert result.status == ("BLOCKED" if network_fails else "PASSED")
+    assert result.status == ("BLOCKED" if network_fails else "FAILED" if business_fails else "PASSED")
+    if business_fails:
+        assert result.detail["business_error"]["http_status"] == 503
+        assert result.detail["business_error"]["code"] == -1
     assert requests[-1].endswith("/logout")
     assert result.detail["user_session_cleanup"]["verified"]
     evidence = b"".join(item.content for item in result.evidence)

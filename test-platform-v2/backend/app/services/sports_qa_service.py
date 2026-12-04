@@ -253,6 +253,13 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
             reject("WORKFLOW_NOT_APPROVED", "自动选赛规则的Workflow未审批或已撤销")
         if str(workflow.policy_status or "").upper() == "NEEDS_POLICY_REVIEW":
             reject("WORKFLOW_NEEDS_POLICY_REVIEW", "自动选赛规则需要重新核对目标策略")
+    reservation_id = None
+    if settings.sports_schedule_enabled:
+        import uuid
+        from app.services.sports_qa_schedule import acquire_project
+
+        reservation_id = str(uuid.uuid4())
+        acquire_project(db, project_id, reservation_id)
     readiness = preflight(db, project_id, suite.id)
     if not readiness["ok"]:
         reject("PREFLIGHT_BLOCKED", "; ".join(str(issue.get("code", "BLOCKED")) for issue in readiness["issues"]))
@@ -289,6 +296,7 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
         )
         runtime_snapshot_id = prior.id if prior else None
     row = SportsQaSession(
+        **({"id": reservation_id} if reservation_id else {}),
         project_id=project_id,
         suite_id=suite.id,
         requested_by=user_id,
@@ -385,7 +393,17 @@ def list_sessions(db: Session, project_id: int) -> list[dict]:
 def cancel_session(db: Session, project_id: int, user_id: int, session_id: str) -> SportsQaSession:
     row = get_session(db, project_id, session_id)
     if row.execution_run_id:
-        from app.aiqe.models.run import TestRun
+        from app.aiqe.models.run import TestRun, NodeRun
+
+        active_auth = db.scalar(
+            select(NodeRun).where(
+                NodeRun.run_id == row.execution_run_id,
+                NodeRun.status == "RUNNING",
+                NodeRun.node_key.in_(["S05", "S10", "S11", "S12", "S13", "S14"]),
+            )
+        )
+        if active_auth is not None:
+            row.manifest_json = {**row.manifest_json, "cancel_auth_unknown": True}
         from app.services.sports_qa_recovery import cancel_attempts
 
         run = db.get(TestRun, row.execution_run_id)
