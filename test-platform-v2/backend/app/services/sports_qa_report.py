@@ -59,6 +59,9 @@ def _diagnostic(db, item, case, outcome=None):
     if outcome == "NOT_PROVEN" and rejected:
         code = "EVIDENCE_REJECTED"
         message = "证据在归档安全扫描时被拒收：" + "、".join(str(value.get("artifact_type")) for value in rejected)
+    if detail.get("evidence_upload_error"):
+        code = code or "EVIDENCE_UPLOAD_FAILED"
+        message = (str(message) + "；" if message else "") + "证据上传失败：" + str(detail["evidence_upload_error"])
     return {
         "code": code or "",
         "message": str(message)[:1000],
@@ -69,6 +72,9 @@ def _diagnostic(db, item, case, outcome=None):
         "user_session_cleanup": detail.get("user_session_cleanup"),
         "news_mapping": detail.get("news_mapping", []),
         "login_method": detail.get("login_method"),
+        "sync_observations": detail.get("sync_observations", []),
+        "search_results": detail.get("search_results", []),
+        "account_scope": detail.get("account_scope"),
         "artifact_rejections": rejected,
     }
 

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('start', 'stop', 'status')] [string]$Action = 'status',
+    [ValidateSet('start', 'stop', 'status', 'start-worker', 'stop-worker', 'worker-status')] [string]$Action = 'status',
     [string]$Python = 'F:/CamelTv/.venv312/Scripts/python.exe',
     [string]$Node = 'C:/Users/xiaoxiang/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe'
 )
@@ -16,7 +16,15 @@ $sportsProcesses = @(Get-CimInstance Win32_Process | Where-Object {
     $sportsCommand.Replace('/', '\').Contains($sportsNormalizedRoot) -and
     ($sportsCommand -match 'uvicorn|vite\.js|aiqe_local_runner\.py')
 })
-if ($Action -eq 'stop') {
+if ($Action -eq 'worker-status') {
+    $sportsWorkers = @($sportsProcesses | Where-Object { $_.CommandLine -match 'aiqe_local_runner\.py' })
+    @{ exists = ($sportsWorkers.Count -gt 0); process_ids = @($sportsWorkers.ProcessId) } | ConvertTo-Json -Compress
+    exit 0
+}
+if ($Action -in @('stop', 'stop-worker')) {
+    if ($Action -eq 'stop-worker') {
+        $sportsProcesses = @($sportsProcesses | Where-Object { $_.CommandLine -match 'aiqe_local_runner\.py' })
+    }
     # venv python.exe can be a launcher process; stop its owned descendants too.
     $sportsInventory = @(Get-CimInstance Win32_Process)
     $sportsParents = @($sportsProcesses.ProcessId)
@@ -35,8 +43,11 @@ if ($Action -eq 'status') {
     Write-Output $sportsRuntime.frontend_url
     exit 0
 }
-if ($sportsProcesses.Count -gt 0) { throw 'Sports processes already exist; use -Action status or stop first.' }
-foreach ($sportsPort in @(5367, 8367)) {
+if ($Action -eq 'start-worker' -and @($sportsProcesses | Where-Object { $_.CommandLine -match 'aiqe_local_runner\.py' }).Count -gt 0) {
+    throw 'Sports worker already exists; refusing to start another worker.'
+}
+if ($Action -eq 'start' -and $sportsProcesses.Count -gt 0) { throw 'Sports processes already exist; use -Action status or stop first.' }
+foreach ($sportsPort in $(if ($Action -eq 'start') { @(5367, 8367) } else { @() })) {
     if (Get-NetTCPConnection -LocalPort $sportsPort -State Listen -ErrorAction SilentlyContinue) {
         throw "Port $sportsPort is occupied; refusing to touch the existing process."
     }
@@ -51,6 +62,14 @@ if (Test-Path -LiteralPath $sportsAuthProfile) { $env:SPORTS_QA_ADMIN_PROFILE = 
 $sportsUserProfile = Join-Path $sportsOutput 'user-login-profile.private.json'
 if (Test-Path -LiteralPath $sportsUserProfile) { $env:SPORTS_QA_USER_PROFILE = $sportsUserProfile }
 $env:PYTHONIOENCODING = 'utf-8'
+if ($Action -eq 'start-worker') {
+    if (-not (Get-NetTCPConnection -LocalPort 8367 -State Listen -ErrorAction SilentlyContinue)) { throw 'Start the sports API before its worker.' }
+    $sportsWorker = Start-Process -FilePath $Python -ArgumentList @((Join-Path $sportsRoot 'scripts/qa/aiqe_local_runner.py'), '--base-url', 'http://127.0.0.1:8367', '--project-id', '1', '--node-id', $sportsRuntime.node_id) -WorkingDirectory $sportsRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $sportsOutput 'worker.out.log') -RedirectStandardError (Join-Path $sportsOutput 'worker.err.log')
+    $sportsRuntime | Add-Member -NotePropertyName worker_pid -NotePropertyValue $sportsWorker.Id -Force
+    $sportsRuntime | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $sportsRuntimePath -Encoding UTF8
+    Write-Output 'Started owned sports worker; API and frontend were kept running.'
+    exit 0
+}
 $sportsApi = Start-Process -FilePath $Python -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--app-dir', $sportsBackend, '--host', '127.0.0.1', '--port', '8367') -WorkingDirectory $sportsBackend -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $sportsOutput 'api.out.log') -RedirectStandardError (Join-Path $sportsOutput 'api.err.log')
 $sportsUi = Start-Process -FilePath $Node -ArgumentList @((Join-Path $sportsFrontend 'node_modules/vite/bin/vite.js'), '--config', (Join-Path $sportsFrontend 'vite.config.ts'), '--host', '127.0.0.1', '--port', '5367', '--strictPort') -WorkingDirectory $sportsFrontend -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $sportsOutput 'frontend.out.log') -RedirectStandardError (Join-Path $sportsOutput 'frontend.err.log')
 $sportsRuntime | Add-Member -NotePropertyName api_pid -NotePropertyValue $sportsApi.Id -Force

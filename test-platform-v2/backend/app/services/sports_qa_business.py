@@ -36,6 +36,7 @@ BUSINESS_CASES = {
     "S13": "readonly_role",
     "S14": "news_mapping",
 }
+BUSINESS_VARIANTS = {"S09": {"search_results"}, "S10": {"user_login_modal"}, "S13": {"admin_session_access"}}
 
 
 class BrowserDocumentError(RuntimeError):
@@ -108,11 +109,13 @@ class BusinessCheck:
             raise BrowserDocumentError(f"页面返回 HTTP {response.status}，未进入业务页面")
         self.browser_step = "核对页面业务内容"
 
-    def browser(self, url, callback, *, state=None, auth=None, admin=False, prefix="business"):
+    def browser(
+        self, url, callback, *, state=None, auth=None, admin=False, auth_ui=False, viewport=None, prefix="business"
+    ):
         with tempfile.TemporaryDirectory(prefix="sports-business-") as folder, sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
             context = browser.new_context(
-                viewport={"width": 1440, "height": 900},
+                viewport=viewport or {"width": 1440, "height": 900},
                 service_workers="block",
                 storage_state=state,
                 extra_http_headers=ADMIN_HEADERS if admin else {},
@@ -129,9 +132,13 @@ class BusinessCheck:
                         self.policy,
                         method=(
                             "GET"
-                            if auth
+                            if (auth or auth_ui)
                             and request_route.request.method == "POST"
-                            and request_route.request.url == API + "/account-service/ee/client/logout"
+                            and request_route.request.url
+                            in {
+                                API + "/account-service/ee/client/logout",
+                                *({API + "/account-service/ee/client/demo/login"} if auth_ui else set()),
+                            }
                             else request_route.request.method
                         ),
                     )
@@ -159,7 +166,7 @@ class BusinessCheck:
                     text = page.locator("body").inner_text(timeout=3000)
                     self.execution.data["body_text"] = redact(text, known_secrets=self.secrets)
                     masks = [page.locator("input"), page.locator("cite.adminName")]
-                    if auth:
+                    if auth or auth_ui:
                         masks.append(
                             page.locator("header, .header, .homeHeader, .sidebar-user-id, .sidebar-user-nickname")
                         )
@@ -493,6 +500,46 @@ def _news_check(check, mode, admin_client, inputs):
                     admin=True,
                     prefix=sport + "-admin",
                 )
+            if inputs.get("sync_observation"):
+                from app.services.sports_qa_completion import observe_sync
+
+                reference_title = admin_record.get("sport_live_news_title")
+
+                def observe_current(remaining, *, record=record, page_url=page_url, sport=sport):
+                    try:
+                        current = check.request(
+                            client,
+                            "GET",
+                            API + "/camel-service/ee/news/get_visible",
+                            name=sport + "-sync-api",
+                            params={"id": record["id"]},
+                            timeout=min(5, remaining / 2),
+                        ).json()
+                        page_response = check.request(
+                            client, "GET", page_url, name=sport + "-sync-web", timeout=min(5, remaining / 2)
+                        )
+                        title_match = re.search(r"<h1\b[^>]*>(.*?)</h1>", page_response.text, re.S | re.I)
+                        from html import unescape
+
+                        page_title = unescape(re.sub(r"<[^>]+>", "", title_match[1])).strip() if title_match else None
+                        article_now = current.get("data") or {}
+                        return {
+                            "available": current.get("status") == 200 and page_response.status_code == 200,
+                            "identity": article_now.get("id"),
+                            "values": {"api_title": article_now.get("sport_live_news_title"), "web_title": page_title},
+                        }
+                    except (httpx.HTTPError, ValueError):
+                        return {"available": False, "identity": None, "values": {}}
+
+                observation = observe_sync(
+                    observe_current,
+                    record["id"],
+                    {"api_title": reference_title, "web_title": reference_title},
+                    inputs["sync_observation"],
+                )
+                check.execution.detail.setdefault("sync_observations", []).append({"sport_type": sport, **observation})
+                check.evidence(sport + "-sync-observation.json", "response", observation)
+                check.require(sport + "_synchronized_observation", observation["status"] == "CONSISTENT")
             mappings.append(mapping)
     check.execution.detail["news_mapping"] = mappings
     check.checks["news_mapping"] = bool(mappings) and check.execution.status == "PASSED"
@@ -513,7 +560,16 @@ def execute_business_check(inputs, policy, admin_client=None):
         )
     check = BusinessCheck(policy)
     try:
-        if mode in {"user_auth", "user_login_logout"}:
+        if mode in {"user_login_modal", "search_results", "admin_session_access"}:
+            from app.services.sports_qa_completion import admin_session_access, search_results, user_login_modal
+
+            if mode == "user_login_modal":
+                user_login_modal(check, API_HEADERS)
+            elif mode == "search_results":
+                search_results(check, API_HEADERS)
+            else:
+                admin_session_access(check, admin_client)
+        elif mode in {"user_auth", "user_login_logout"}:
             _user_check(check, mode)
             check.checks["user_flow"] = all(check.checks.values())
         else:

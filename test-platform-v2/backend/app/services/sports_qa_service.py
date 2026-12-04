@@ -385,7 +385,18 @@ def list_sessions(db: Session, project_id: int) -> list[dict]:
 def cancel_session(db: Session, project_id: int, user_id: int, session_id: str) -> SportsQaSession:
     row = get_session(db, project_id, session_id)
     if row.execution_run_id:
-        cancel_run(db, project_id=project_id, run_id=row.execution_run_id, user_id=user_id)
+        from app.aiqe.models.run import TestRun
+        from app.services.sports_qa_recovery import cancel_attempts
+
+        run = db.get(TestRun, row.execution_run_id)
+        if run is None or run.project_id != project_id or run.source_type != "sports_qa":
+            reject("SPORTS_RUN_MISSING", "体育运行不存在", 404)
+        if run.status != "CANCELED":
+            try:
+                cancel_run(db, project_id=project_id, run_id=run.id, user_id=user_id)
+            except LaunchError as exc:
+                reject(exc.code, str(exc), 409)
+        cancel_attempts(db, run)
     _audit(db, project_id, user_id, "sports_qa.cancel", row.id)
     return row
 

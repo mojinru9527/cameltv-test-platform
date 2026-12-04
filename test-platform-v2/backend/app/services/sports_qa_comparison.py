@@ -66,11 +66,13 @@ def execute_live_page(execute, guard, policy):
         execution = NodeExecution(
             status="BLOCKED",
             error_class=code,
-            detail={"error_message": (
-                "进行中状态复核响应被策略预算截断，无法观察赛事状态；不是赛事已结束。"
-                if code == "LIVE_OBSERVATION_TRUNCATED"
-                else f"冻结赛事当前状态为{status}，已不满足进行中前置条件；未把状态变化判为产品故障。"
-            )},
+            detail={
+                "error_message": (
+                    "进行中状态复核响应被策略预算截断，无法观察赛事状态；不是赛事已结束。"
+                    if code == "LIVE_OBSERVATION_TRUNCATED"
+                    else f"冻结赛事当前状态为{status}，已不满足进行中前置条件；未把状态变化判为产品故障。"
+                )
+            },
             data={"blocked": True},
         )
     else:
@@ -78,10 +80,14 @@ def execute_live_page(execute, guard, policy):
         if execution.status not in {"PASSED", "BLOCKED"}:
             check, current = observe()
             for kind, value in (("request", check.request), ("response", check.response)):
-                execution.evidence.append(EvidenceFile(
-                    name=f"live-recheck.{kind}.json", artifact_type=kind, mime_type="application/json",
-                    content=json.dumps(value, ensure_ascii=False, default=str).encode(),
-                ))
+                execution.evidence.append(
+                    EvidenceFile(
+                        name=f"live-recheck.{kind}.json",
+                        artifact_type=kind,
+                        mime_type="application/json",
+                        content=json.dumps(value, ensure_ascii=False, default=str).encode(),
+                    )
+                )
             if current is not None and current not in guard["allowed_status_ids"]:
                 execution.detail["initial_error"] = execution.detail.get("error_message", execution.error_class)
                 execution.status, execution.error_class = "BLOCKED", "MATCH_STATE_CHANGED"
@@ -128,7 +134,7 @@ def followup_news(execution, followup, policy):
     return execution
 
 
-def compare_page_with_api(execution, comparison: dict, policy):
+def compare_page_with_api(execution, comparison: dict, policy, sync_config=None):
     if execution.status != "PASSED":
         return execution
     result = SafeHttpExecutor().request(SafeRequest(method="GET", url=comparison["api_url"]), policy)
@@ -168,6 +174,83 @@ def compare_page_with_api(execution, comparison: dict, policy):
     identity_matches = found and identity == entity and entity in page_url.split("?")[0].split("/")
     fields_match = all(ok and isinstance(value, str) and value.strip() and value in text for ok, value in values)
     matched = bool(identity_matches and fields_match)
+    if sync_config:
+        from html.parser import HTMLParser
+        from app.services.sports_qa_completion import observe_sync
+
+        class Text(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.parts, self.hidden = [], 0
+
+            def handle_starttag(self, tag, attrs):
+                if tag in {"script", "style"}:
+                    self.hidden += 1
+
+            def handle_endtag(self, tag):
+                if tag in {"script", "style"}:
+                    self.hidden = max(0, self.hidden - 1)
+
+            def handle_data(self, data):
+                if not self.hidden:
+                    self.parts.append(data)
+
+        def observe(remaining):
+            api = SafeHttpExecutor().request(
+                SafeRequest(
+                    method="GET", url=comparison["api_url"], timeout_ms=max(1, min(5000, int(remaining * 500)))
+                ),
+                policy,
+            )
+            web = SafeHttpExecutor().request(
+                SafeRequest(method="GET", url=page_url, timeout_ms=max(1, min(5000, int(remaining * 500)))), policy
+            )
+            for label, response in (("api", api), ("web", web)):
+                execution.evidence.append(
+                    EvidenceFile(
+                        name=f"sync-{label}.response.json",
+                        artifact_type="response",
+                        mime_type="application/json",
+                        content=json.dumps(response.response, ensure_ascii=False).encode(),
+                    )
+                )
+            if any(r.error or r.status_code != 200 or (r.response or {}).get("body_truncated") for r in (api, web)):
+                return {"available": False, "identity": None, "values": {}}
+            try:
+                current = json.loads(api.response["body"])
+                if comparison.get("entity_collection"):
+                    current = select_entity(
+                        current, {"collection_path": comparison["entity_collection"], "entity_id": entity}
+                    )
+                parser = Text()
+                parser.feed(web.response["body"])
+                rendered = " ".join(parser.parts)
+                found_now, id_now = resolve_json_path(current, comparison["identity_path"])
+                values_now = [resolve_json_path(current, path) for path in comparison["value_paths"]]
+                return {
+                    "available": found_now,
+                    "identity": id_now,
+                    "values": {
+                        "fields": [v for _, v in values_now],
+                        "web_matches": all(ok and isinstance(v, str) and v in rendered for ok, v in values_now),
+                    },
+                }
+            except (ValueError, TypeError):
+                return {"available": False, "identity": None, "values": {}}
+
+        sync = observe_sync(
+            observe, entity, {"fields": [value for _, value in values], "web_matches": True}, sync_config
+        )
+        execution.detail["sync_observations"] = [sync]
+        execution.evidence.append(
+            EvidenceFile(
+                name="match-sync-observation.json",
+                artifact_type="response",
+                mime_type="application/json",
+                content=json.dumps(sync, ensure_ascii=False).encode(),
+            )
+        )
+        matched = matched and sync["status"] == "CONSISTENT"
     observation = {
         "entity_id": identity,
         "page_url": page_url,

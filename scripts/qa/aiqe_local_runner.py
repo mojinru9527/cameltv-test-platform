@@ -48,6 +48,11 @@ def _runtime_fingerprints():
         "auth": REPO_BACKEND / "app/services/sports_qa_auth.py",
         "business": REPO_BACKEND / "app/services/sports_qa_business.py",
         "comparison": REPO_BACKEND / "app/services/sports_qa_comparison.py",
+        "completion": REPO_BACKEND / "app/services/sports_qa_completion.py",
+        "evidence": REPO_BACKEND / "app/services/sports_qa_evidence.py",
+        "recovery": REPO_BACKEND / "app/services/sports_qa_recovery.py",
+        "service": REPO_BACKEND / "app/services/sports_qa_service.py",
+        "control": REPO_BACKEND / "app/aiqe/services/execution_service.py",
         "match_selection": REPO_BACKEND / "app/services/sports_qa_match_selection.py",
         "policy": REPO_BACKEND / "app/aiqe/security/target_policy.py",
     }
@@ -388,7 +393,7 @@ def run_once(
                 from app.services.sports_qa_comparison import compare_page_with_api
 
                 execution = compare_page_with_api(
-                    execution, resolved_input["sports_comparison"], policy
+                    execution, resolved_input["sports_comparison"], policy, resolved_input.get("sync_observation")
                 )
             if payload.get("sports_qa") and resolved_input.get("read_followup"):
                 from app.services.sports_qa_comparison import followup_news
@@ -472,6 +477,11 @@ def run_once(
             )
         except Exception as exc:  # noqa: BLE001 - 证据上传失败不应吞掉执行结论
             result["evidence_upload_error"] = f"{type(exc).__name__}: {exc}"
+            if payload.get("sports_qa"):
+                response = getattr(exc, "response", None)
+                result["detail"]["evidence_upload_error"] = (
+                    f"HTTP {response.status_code}: {response.text[:400]}" if response is not None else str(exc)[:400]
+                )
     _report(
         client,
         headers,

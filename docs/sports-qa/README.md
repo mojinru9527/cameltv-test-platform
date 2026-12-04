@@ -187,3 +187,21 @@ S13仍需独立只读角色账号。运营管理员不能替代，只报告READO
 输出包含逐轮JSON/Markdown及`连续验收汇总.md`：通过/失败/阻塞、实际分母、排除理由、本轮赛事、后台退出确认；失败项附实际/期望、诊断与证据ID。JSON由平台报告服务生成，保留证据验证结果；截图/Trace下载仍使用`export-sports-report.py`。失败轮不会被后续通过覆盖。退出码0=所有轮PASS，1=有非PASS轮，2=预检/恢复/释放阻塞，3=等待超时，130=中断。停止后原报告仍可在体育页面查看。
 
 首次真实连续验收为13/13和12/13。第二轮S10的/my返回HTTP503，截图为Service temporarily unavailable；用户会话最终清理已确认。该失败保留在`artifacts/sports-qa/20261204/continuous-acceptance/连续验收-失败原因与证据.md`。已改进业务浏览器检查，HTTP错误直接显示地址和状态，不再只报告身份元素等待超时；未通过浏览器检查不会让整体业务断言显示通过。
+
+
+## 11. 修订15项首用验收（2026-12-04）
+
+范围及已知限制见[首用补齐验收](首用补齐验收.md)，资产为`suite.test5-completion.json`。用户已批准的套件为`df3b8c2f-61e6-4e65-a95d-3c22f74e8084`，批准有期限，运行前继续预检；不使用AI代批。
+
+S09核对Test5移动端球队、联赛、资讯搜索结果，不点击结果；S10真实填写登录弹窗后退出；S13使用运营账号验证访问及匿名隔离，已撤回只读角色要求。S14/S15做15秒只读稳定性观察，保存连续采样；没有源变更时刻，不宣称真实传播延迟。没有合格的进行中赛事时，仅赛事相关项阻塞，其余继续。
+
+故障注入只用于本机体育工作区：
+
+```powershell
+python scripts/qa/sports_recovery_acceptance.py --suite-id <已批准套件ID> --mode interrupt --rounds 2 --output artifacts/sports-qa/<日期>/interrupt
+python scripts/qa/sports_recovery_acceptance.py --suite-id <已批准套件ID> --mode cancel-running --rounds 2 --output artifacts/sports-qa/<日期>/cancel
+```
+
+仅在未登录的S09搜索节点实际被Worker认领时中断或取消。中断只停止体育Worker，保留API/UI，等待租约自然到期后重领；旧尝试必须记为结果未知，新尝试追加，不覆盖旧记录。没有安全节点、另有活动任务或账号释放未确认则停止并保留记录。重复同一命令恢复原任务，不另建运行。注入轮的业务结果与恢复验收结果分别判断。
+
+`start-sports-local.ps1`新增`worker-status`、`stop-worker`、`start-worker`，均按本工作区进程归属限定。故障控制器使用已有PowerShell 7及文件日志，不更改系统执行策略。默认租约300秒；测试期间如临时调整本机体育租约，必须留存调整记录、还原配置并重启后再进行正常轮验证。

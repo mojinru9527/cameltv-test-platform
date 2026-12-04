@@ -108,7 +108,14 @@ def redact_runner_execution(execution, inputs: dict):
     execution.detail = redact(execution.detail, known_secrets=secrets)
     execution.data = redact(execution.data, known_secrets=secrets)
     clean_files = []
-    for file in execution.evidence:
+    seen_names = set()
+    for index, file in enumerate(execution.evidence):
+        original_name = file.name
+        sequence = 0
+        while file.name in seen_names:
+            sequence += 1
+            file = file.model_copy(update={"name": f"{index:04d}-{sequence}-{original_name}"})
+        seen_names.add(file.name)
         if file.artifact_type == "trace":
             try:
                 clean_files.append(file.model_copy(update={"content": sanitize_trace(file.content, secrets)}))

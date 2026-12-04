@@ -37,7 +37,7 @@ export interface SportsReport extends SportsSessionSummary {
   cases: {
     case_id: string; title: string; platform: string; outcome: string; first_outcome: string
     reasons: string[]; artifact_ids: string[]; failure_category: string | null
-    diagnostic?: { code: string; message: string; target_url: string; page_url: string; admin_session_cleanup?: { required: boolean; logout_verified: boolean } | null; news_mapping?: { node: string; sport_type: string; id: string; news_id?: string; page_url: string }[]; login_method?: string | null }
+    diagnostic?: { code: string; message: string; target_url: string; page_url: string; admin_session_cleanup?: { required: boolean; logout_verified: boolean } | null; news_mapping?: { node: string; sport_type: string; id: string; news_id?: string; page_url: string }[]; login_method?: string | null; account_scope?: string | null; search_results?: { category: string; title: string; entity_id: string }[]; sync_observations?: { status: string; samples: unknown[]; first_match_seconds: number | null; propagation_note: string }[] }
     evidence?: { id: string; type: string }[]
     assertions?: { key: string; status: string; expected: unknown; actual: unknown; error: string }[]
   }[]

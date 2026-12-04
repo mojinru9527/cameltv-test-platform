@@ -56,7 +56,7 @@ def admin_session(inputs, policy, *, client_factory=httpx.Client):
     """Own only sessions created here. Never log out a supplied personal/shared state."""
     needed = (
         str(inputs.get("url", "")).startswith(ADMIN_ORIGIN + "/") and inputs.get("sports_storage_state")
-    ) or inputs.get("sports_business_check") in {"admin_news", "news_mapping"}
+    ) or inputs.get("sports_business_check") in {"admin_news", "news_mapping", "admin_session_access"}
     proof = {"required": bool(needed), "login_succeeded": False, "logout_verified": False}
     if not needed:
         yield inputs, None, proof

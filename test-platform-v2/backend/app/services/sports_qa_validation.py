@@ -93,6 +93,7 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
                 "live_guard",
                 "sports_business_check",
                 "news_sports",
+                "sync_observation",
             }
             if driver == "http"
             else {
@@ -106,13 +107,29 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
                 "live_guard",
                 "sports_business_check",
                 "news_sports",
+                "sync_observation",
             }
         )
         business = inputs.get("sports_business_check")
+        if "sync_observation" in inputs:
+            config = inputs["sync_observation"]
+            if (
+                case.case_id not in {"S14", "S15"}
+                or not isinstance(config, dict)
+                or set(config) != {"sla_seconds", "poll_seconds", "stable_samples"}
+                or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in config.values())
+                or not 0 < config["sla_seconds"] <= 30
+                or not 0.1 <= config["poll_seconds"] <= 3
+                or config["stable_samples"] not in {2, 3}
+                or config["poll_seconds"] * (config["stable_samples"] - 1) > config["sla_seconds"]
+            ):
+                reject("INVALID_SYNC_OBSERVATION", "同步观察限固定用例、30秒内、最多3次连续一致样本", 422)
         if business:
-            from app.services.sports_qa_business import BUSINESS_CASES
+            from app.services.sports_qa_business import BUSINESS_CASES, BUSINESS_VARIANTS
 
-            if BUSINESS_CASES.get(case.case_id) != business:
+            if BUSINESS_CASES.get(case.case_id) != business and business not in BUSINESS_VARIANTS.get(
+                case.case_id, set()
+            ):
                 reject("INVALID_BUSINESS_CHECK", "业务检查类型与固定用例不匹配", 422)
         if "news_sports" in inputs:
             if (

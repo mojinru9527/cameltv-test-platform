@@ -296,5 +296,7 @@ def bind_definition(template, selection):
     if selection["status"] != "SELECTED":
         for case in bound["cases"]:
             if case["case_id"] in MATCH_CASES:
+                if case["node"]["input"].get("sports_business_check") == "search_results":
+                    continue
                 case["blocked_reason"] = selection["status"] + ": " + selection["message"]
     return bound

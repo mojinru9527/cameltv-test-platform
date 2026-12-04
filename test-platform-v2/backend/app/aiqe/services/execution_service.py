@@ -1095,6 +1095,10 @@ def policy_gate_for_external_runner(db: Session, job_id: int) -> dict[str, Any]:
             "policy": policy.snapshot(),
             "status": "BLOCKED",
         }
+    if run.source_type == "sports_qa":
+        from app.services.sports_qa_recovery import claim_attempt
+
+        claim_attempt(db, run, node, job)
     db.commit()
     return {"allowed": True, "code": None, "policy": policy.snapshot(), "status": "RUNNING"}
 
@@ -1360,6 +1364,8 @@ def complete_from_external_report(
             key: execution.detail[key] for key in (
                 "url", "title", "error_message", "security_denials", "evidence_errors", "sports_evidence_errors",
                 "runtime_provenance", "comparison", "admin_session_cleanup", "user_session_cleanup", "news_mapping", "login_method",
+                "sync_observations", "search_results", "account_scope",
+                "evidence_upload_error",
                 "initial_error",
             ) if key in execution.detail
         }, "summary": summary}

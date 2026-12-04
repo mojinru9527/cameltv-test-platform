@@ -30,6 +30,23 @@ beforeEach(() => {
 })
 
 describe('体育专项入口', () => {
+  it('区分搜索结果、运营账号访问和只读同步观察，不把采样耗时称为传播延迟', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-1', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'PASS', run_id: 'run-1',
+      passed: 1, first_passed: 1, total: 1, preflight: {}, consistency: [], defect_drafts: [],
+      cases: [{ case_id: 'S14', title: '同步观察', outcome: 'PASS', reasons: [], artifact_ids: [], diagnostic: {
+        code: '', message: '', target_url: '', page_url: '', account_scope: '运营账号访问，不验证只读角色',
+        search_results: [{ category: 'team', title: 'Liverpool', entity_id: 'team-1' }],
+        sync_observations: [{ status: 'CONSISTENT', samples: [{}, {}], first_match_seconds: 0.25,
+          propagation_note: '没有源变更，不宣称真实传播延迟' }],
+      } }] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    await screen.findByText(/搜索结果：team · Liverpool/)
+    expect(screen.getByText('运营账号访问，不验证只读角色')).toBeTruthy()
+    expect(screen.getByText(/2 次采样 · 首次一致耗时 0.25 秒/)).toBeTruthy()
+    expect(screen.getByText('没有源变更，不宣称真实传播延迟')).toBeTruthy()
+  })
   it('未启用的项目不能导入或执行体育套件', async () => {
     mocks.sportsStatus.mockResolvedValue({ enabled: false })
     mount()

@@ -127,6 +127,9 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {item.diagnostic?.admin_session_cleanup?.required && <p>后台账号释放：{item.diagnostic.admin_session_cleanup.logout_verified ? '已退出并验证' : '退出未确认，请核对占用'}</p>}
         {item.diagnostic?.news_mapping?.map((mapping) => <p key={`${mapping.sport_type}-${mapping.id}`}>资讯映射：node {mapping.node} · {mapping.sport_type} · {mapping.id === '***' ? `资讯标识 ${mapping.news_id ?? '***'}` : `ID ${mapping.id}`} · {mapping.page_url}</p>)}
         {item.diagnostic?.login_method && <p className="text-sm">{item.diagnostic.login_method}</p>}
+        {item.diagnostic?.account_scope && <p className="text-sm">{item.diagnostic.account_scope}</p>}
+        {item.diagnostic?.search_results?.map((result) => <p key={`${result.category}-${result.entity_id}`}>搜索结果：{result.category} · {result.title}（仅核对结果）</p>)}
+        {item.diagnostic?.sync_observations?.map((observation, index) => <div key={index} className="text-sm"><p>同步观察：{text(observation.status)} · {observation.samples.length} 次采样 · 首次一致耗时 {observation.first_match_seconds === null ? '未观察到' : `${observation.first_match_seconds.toFixed(2)} 秒`}</p><p>{observation.propagation_note}</p></div>)}
         <p className="text-sm text-muted-foreground">{item.failure_category ? `待核查分类：${item.failure_category} · ` : ''}证据 {item.artifact_ids.length} 份</p>
         {item.evidence?.length ? <p className="text-sm">已保存：{[...new Set(item.evidence.map((value) => value.type))].join('、')} · <Link className="text-primary underline" to={`/runs/${report.data!.run_id}`}>查看步骤与证据</Link></p> : null}
       </div>)}

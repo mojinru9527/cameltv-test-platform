@@ -467,6 +467,30 @@ def build_test5_scope(fixture: dict, environment_id=1) -> dict:
     return suite
 
 
+def build_completion(fixture: dict, environment_id=1) -> dict:
+    suite = build_business(fixture, environment_id)
+    suite["name"] = "体育Test5 15项首用补齐（登录弹窗、搜索结果、运营账号、同步观察）"
+    by_id = {case["case_id"]: case for case in suite["cases"]}
+    for key, mode, path, check in (
+        ("S09", "search_results", WEB + "/search", "search_results"),
+        ("S10", "user_login_modal", WEB + "/my", "user_flow"),
+        ("S13", "admin_session_access", ADMIN + "/main", "admin_session_access"),
+    ):
+        case = by_id[key]
+        case.pop("blocked_reason", None)
+        case["node"]["input"] = {"url": path, "sports_business_check": mode}
+        case["node"]["assertions"] = [{"assertion_key": "business", "type": "jsonpath", "path": "$.checks." + check,
+            "expected": True, "oracle_layer": "REQ", "oracle_ref": "USER-20261204-COMPLETION:" + key, "severity": "P0"}]
+        case["source_ref"] = "USER-20261204:补齐登录弹窗；搜索核对联赛球队资讯不验比赛跳转；运营账号访问非只读角色"
+    by_id["S09"]["title"] = "测试环境联赛/球队/资讯搜索结果（不点击结果、不验比赛跳转）"
+    by_id["S10"]["title"] = "真实登录弹窗填写提交与页面退出"
+    by_id["S13"]["title"] = "运营账号受保护访问、匿名隔离与退出验证（非只读角色）"
+    for key in ("S14", "S15"):
+        by_id[key]["node"]["input"]["sync_observation"] = {"sla_seconds": 15, "poll_seconds": 2, "stable_samples": 2}
+        by_id[key]["source_ref"] = "USER-20261204:同步延迟检查；15秒只读观察窗、连续2样本；无写入则不宣称真实传播延迟"
+    return suite
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", type=Path, required=True)
@@ -482,13 +506,18 @@ def main():
         help="include account lifecycle and node/sport news checks",
     )
     parser.add_argument(
+        "--completion-checks", action="store_true", help="restore 15 cases with UI login, result-only search and operator access",
+    )
+    parser.add_argument(
         "--test5-accepted-scope",
         action="store_true",
         help="apply explicit user exclusions for known search issue and readonly-role check",
     )
     args = parser.parse_args()
     builder = (
-        build_test5_scope
+        build_completion
+        if args.completion_checks
+        else build_test5_scope
         if args.test5_accepted_scope
         else build_business
         if args.business_checks

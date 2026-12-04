@@ -106,6 +106,46 @@ def approved(db):
     return service.approve_suite(db, 1, 1, row.id, row.checksum, 24)
 
 
+def test_reclaimed_sports_claim_appends_attempt_and_never_rewrites_unknown_result(sports):
+    from app.services.sports_qa_recovery import claim_attempt
+
+    record = session(sports)
+    run = sports.get(AiqeRun, record.execution_run_id)
+    node = sports.scalar(select(NodeRun).where(NodeRun.run_id == run.id))
+    job = sports.get(ExecutionJob, node.execution_job_id)
+    job.status, job.node_id, job.attempt = "running", "sports-node", 1
+    job.claimed_at = datetime.now(UTC)
+    before = claim_attempt(sports, run, node, job)
+    assert before is not None and before.fencing_token == 1
+    before.status = "RUNNING"
+    job.attempt = 2
+    recovered = claim_attempt(sports, run, node, job)
+    assert recovered.id != before.id and recovered.attempt_no == 2
+    assert before.status == "ERROR" and before.error_json["unknown_result"]
+    assert before.fencing_token == 1 and recovered.fencing_token == node.fencing_token == 2
+    assert claim_attempt(sports, run, node, job).id == recovered.id
+    assert len(list(sports.scalars(select(StepAttempt).where(StepAttempt.node_run_id == node.id)))) == 2
+    assert node.attempt_count == 2
+
+
+def test_recovery_does_not_change_other_projects_or_terminal_results(sports):
+    from app.services.sports_qa_recovery import claim_attempt
+
+    record = session(sports)
+    run = sports.get(AiqeRun, record.execution_run_id)
+    node = sports.scalar(select(NodeRun).where(NodeRun.run_id == run.id))
+    job = sports.get(ExecutionJob, node.execution_job_id)
+    job.status, job.attempt = "running", 1
+    before = claim_attempt(sports, run, node, job)
+    job.attempt = 2
+    run.source_type = "manual"
+    assert claim_attempt(sports, run, node, job).id == before.id
+    assert node.attempt_count == 1
+    run.source_type, run.status = "sports_qa", "CANCELED"
+    assert claim_attempt(sports, run, node, job).id == before.id
+    assert before.status != "ERROR"
+
+
 def session(db):
     suite = approved(db)
     return service.launch_session(db, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="test-1"))
@@ -223,6 +263,34 @@ def test_cancel_revokes_job_and_retains_history(sports):
     report = session_report(sports, 1, row.id)
     assert report["status"] == "CANCELED" and report["outcome"] == "BLOCKED"
     assert sports.scalar(select(ExecutionJob)).status == "canceled"
+
+
+def test_running_cancel_closes_attempt_and_duplicate_preserves_terminal_result(sports):
+    from app.services.sports_qa_recovery import claim_attempt
+
+    row = session(sports)
+    run = sports.get(AiqeRun, row.execution_run_id)
+    node = sports.scalar(select(NodeRun).where(NodeRun.run_id == run.id))
+    job = sports.get(ExecutionJob, node.execution_job_id)
+    run.status, job.status, job.attempt = "RUNNING", "running", 1
+    attempt = claim_attempt(sports, run, node, job)
+    assert attempt.status == "RUNNING"
+    service.cancel_session(sports, 1, 1, row.id)
+    assert attempt.status == "CANCELED" and attempt.error_json["unknown_result"]
+    finished = attempt.finished_at
+    service.cancel_session(sports, 1, 1, row.id)
+    assert attempt.finished_at == finished
+    assert len(list(sports.scalars(select(StepAttempt)))) == 1
+    assert job.status == "canceled"
+
+
+def test_cancel_completed_sports_run_returns_conflict_without_rewriting_history(sports):
+    row = session(sports)
+    run = sports.get(AiqeRun, row.execution_run_id)
+    run.status = "COMPLETED"
+    with pytest.raises(APIException, match="RUN_TERMINAL"):
+        service.cancel_session(sports, 1, 1, row.id)
+    assert run.status == "COMPLETED"
 
 
 def test_missing_evidence_never_passes(sports):
