@@ -529,7 +529,20 @@ class PlaywrightDriver:
             if action.type in {"navigate", "goto"}:
                 if not action.url:
                     raise PlaywrightActionError(action.type, "URL_MISSING", "navigate 缺少 url")
-                self._page.goto(action.url, wait_until="domcontentloaded", timeout=action.timeout_ms)
+                # Sports readonly checks wait for their explicit business assertions
+                # after the main response, rather than unrelated blocking scripts.
+                response = self._page.goto(
+                    action.url,
+                    wait_until="commit" if self._readonly_mode else "domcontentloaded",
+                    timeout=action.timeout_ms,
+                )
+                if self._readonly_mode:
+                    if response is None:
+                        raise PlaywrightActionError(action.type, "DOCUMENT_RESPONSE_MISSING", "主文档没有HTTP响应")
+                    if response.status >= 400:
+                        raise PlaywrightActionError(
+                            action.type, "DOCUMENT_HTTP_ERROR", f"主文档返回HTTP {response.status}"
+                        )
                 record.dispatched = True
             elif action.type == "click":
                 locator = self._locator(action)

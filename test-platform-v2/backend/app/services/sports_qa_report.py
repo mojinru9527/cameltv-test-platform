@@ -55,6 +55,15 @@ def _diagnostic(db, item, case, outcome=None):
     if detail.get("evidence_errors"):
         message = "；".join(detail["evidence_errors"])
         code = code or "EVIDENCE_CAPTURE_ERROR"
+    sports_evidence_errors = detail.get("sports_evidence_errors") or []
+    if outcome == "NOT_PROVEN" and sports_evidence_errors:
+        from app.services.sports_qa_evidence import TRACE_REJECTIONS
+
+        allowed = dict(TRACE_REJECTIONS.values())
+        first_error = sports_evidence_errors[0]
+        candidate = first_error.get("code") if isinstance(first_error, dict) else None
+        code = candidate if candidate in allowed else "TRACE_SANITIZATION_FAILED"
+        message = allowed.get(code, "Trace脱敏未完成，证据未入库；历史记录未保存具体拒收原因")
     rejected = item.get("artifact_rejections", []) if item else []
     if outcome == "NOT_PROVEN" and rejected:
         code = "EVIDENCE_REJECTED"
@@ -82,6 +91,7 @@ def _diagnostic(db, item, case, outcome=None):
         "public_comparison": detail.get("public_comparison"),
         "transport_error": detail.get("transport_error"),
         "artifact_rejections": rejected,
+        "sports_evidence_errors": sports_evidence_errors,
     }
 
 

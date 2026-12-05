@@ -19,6 +19,18 @@ TYPES = {
     ".webm": ("video", "video/webm"),
 }
 
+# Only our fixed sanitizer reasons may enter a user-visible diagnostic. Never
+# forward arbitrary exception text (which may contain local paths or secrets).
+TRACE_REJECTIONS = {
+    "trace line exceeds 1 MiB budget": ("TRACE_LINE_BUDGET", "Trace单行超过1 MiB脱敏上限"),
+    "trace member exceeds 8 MiB budget": ("TRACE_MEMBER_BUDGET", "Trace成员超过8 MiB脱敏上限"),
+    "trace expanded size exceeds limit": ("TRACE_ARCHIVE_BUDGET", "Trace展开后超过50 MiB上限"),
+    "trace contains too many members": ("TRACE_MEMBER_COUNT", "Trace超过1000个成员上限"),
+    "invalid trace archive": ("TRACE_INVALID_ARCHIVE", "Trace压缩包无效"),
+    "trace binary resource contains a secret": ("TRACE_SECRET_REJECTED", "Trace二进制成员包含凭据，已拒收"),
+    "trace textual resource still contains sensitive data": ("TRACE_SECRET_REJECTED", "Trace文字成员仍含凭据，已拒收"),
+}
+
 
 def sanitize_trace(content: bytes, known_secrets=()) -> bytes:
     try:
@@ -124,7 +136,19 @@ def redact_runner_execution(execution, inputs: dict):
             try:
                 clean_files.append(file.model_copy(update={"content": sanitize_trace(file.content, secrets)}))
             except (ValueError, OSError) as exc:
-                execution.detail.setdefault("sports_evidence_errors", []).append(type(exc).__name__)
+                code, message = TRACE_REJECTIONS.get(
+                    str(exc), ("TRACE_SANITIZATION_FAILED", "Trace脱敏未完成，证据未入库")
+                )
+                rejection = {"code": code, "message": message, "stage": "trace_sanitization"}
+                execution.detail.setdefault("sports_evidence_errors", []).append(rejection)
+                clean_files.append(
+                    EvidenceFile(
+                        name=f"trace-rejection-{index:04d}.json",
+                        artifact_type="log",
+                        mime_type="application/json",
+                        content=json.dumps(rejection, ensure_ascii=False).encode("utf-8"),
+                    )
+                )
                 continue  # Required trace is then missing, making the report NOT_PROVEN.
         elif file.mime_type.startswith("text/") or file.mime_type == "application/json":
             clean_files.append(

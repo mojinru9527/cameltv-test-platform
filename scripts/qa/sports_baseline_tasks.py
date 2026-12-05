@@ -153,7 +153,11 @@ def build_bundle(catalog):
         raise ValueError("Context slices do not match the draft suite")
     implementation["slices"] += context["slices"]
     implementation["context_suite_file"] = context["suite_file"]
-    implementation["status"] = "MIXED_LIVE_VERIFIED_AND_PENDING_SLICES"
+    implementation["status"] = (
+        "PARTIAL_SLICES_LIVE_VERIFIED_TEST5"
+        if all(s["state"] == "LIVE_VERIFIED_TEST5" for s in implementation["slices"])
+        else "MIXED_LIVE_VERIFIED_AND_PENDING_SLICES"
+    )
     suites = {"daily-test5.json": deepcopy(baseline)}
     tickets = []
     foundation = [
@@ -341,7 +345,7 @@ def task_markdown(tasks):
         "3. 每模块完成执行器、断言、数据选择、受控测试和套件草稿；人批准后真实执行，保留失败。",
         "4. ACCEPT-DAILY统一验收后，推进隔离写入/提测以及独立生产通道；生产定时仍未启用。",
         "",
-        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。原4个API片段已真实验证，新增5项上下文/FAQ入口待人工批准及真实运行；5项父任务仍进行中，完整模板缺口不算通过。",
+        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。局部片段的真实验证状态及Session证据见下列任务；5项父任务仍进行中，完整模板缺口不算通过。",
         "",
         "## 可直接导入的现有套件",
         "",
@@ -354,8 +358,8 @@ def task_markdown(tasks):
         )
     lines += [
         "",
-        "新增套件：[4项公开只读检查](../suite.test5-public-reads.json)，已单独真实验证；不代表完整模块通过或19项合并回归，重新导入仍不继承批准。",
-        "下一批：[5项上下文与FAQ](../suite.test5-context.json)及[合并24项](../suite.test5-expanded-24.json)，均待新的冻结范围人工批准；合并24项包含原15项和先前4项，不重复计覆盖。",
+        "新增套件：[4项公开只读检查](../suite.test5-public-reads.json)，已单独真实验证；不代表完整模块通过，重新导入仍不继承批准。",
+        "本批：[5项上下文与FAQ](../suite.test5-context.json)及[合并24项](../suite.test5-expanded-24.json)，真实执行及失败说明见[本批说明](../赛季阵容统计与FAQ执行说明.md)。合并24项包含原15项和先前4项，不重复计覆盖；审批状态以本机对应冻结记录为准。",
         "",
         "## 新基线开发任务",
         "",

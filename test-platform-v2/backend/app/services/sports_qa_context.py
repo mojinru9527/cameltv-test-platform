@@ -338,13 +338,35 @@ def _faq_pages(run):
     )
 
 
-def _safe_link(page, destination):
+def _safe_link(page, destination, *, allow_faq_button=False):
+    # DOMContentLoaded precedes the site's client-rendered account navigation.
+    # Wait for an observed, visible link within the frozen origin/path scope.
+    try:
+        page.wait_for_function(
+            "scope => Array.from(document.querySelectorAll('a[href]')).some(a => {"
+            "const u = new URL(a.getAttribute('href'), location.href);"
+            "return u.origin === scope.origin && "
+            "[scope.path, '/en' + scope.path].includes(u.pathname) && a.getClientRects().length > 0;})"
+            " || (scope.allowFAQ && Array.from(document.querySelectorAll('[role=button],button')).some(b => "
+            "b.textContent.trim() === 'FAQ & Feedback' && b.getClientRects().length > 0))",
+            arg={"origin": WEB, "path": destination, "allowFAQ": allow_faq_button and destination == "/my/faq"},
+            timeout=15000,
+        )
+    except Exception:
+        _stop("CONTEXT_FAQ_LINK_MISSING", "页面在15秒内未出现已冻结的站内入口：" + destination)
     matches = []
     for href in page.locator("a[href]").evaluate_all("els => els.map(e => e.getAttribute('href'))"):
         url = urlsplit(urljoin(page.url, href or ""))
         if f"{url.scheme}://{url.netloc}" == WEB and url.path in {destination, "/en" + destination}:
             matches.append(href)
     if not matches:
+        if allow_faq_button and destination == "/my/faq":
+            # Observed in Test5's My navigation: MUI role=button, no href.
+            # Do not click a generic text match or search other destinations.
+            button = page.get_by_role("button", name="FAQ & Feedback", exact=True)
+            if button.count() == 1 and button.is_visible():
+                button.click(timeout=10000)
+                return
         _stop("CONTEXT_FAQ_LINK_MISSING", "页面缺少已冻结的站内入口：" + destination)
     # Match the observed href, not a generated URL or third-party result.
     locator = page.locator("a[href=" + repr(matches[0]) + "]")
@@ -366,17 +388,27 @@ def _faq_entry(run):
         _stop("CONTEXT_FAQ_DETAIL_INVALID", "FAQ详情身份/标题不一致")
     body = unescape(re.sub(r"<[^>]+>", " ", str(detail.get("en_content") or "")))
     body = " ".join(body.split())
-    if len(body) < 10:
-        _stop("CONTEXT_FAQ_CONTENT_MISSING", "FAQ缺少足够用于页面定位的正文样本", blocked=True)
+    if not body:
+        _stop("CONTEXT_FAQ_CONTENT_MISSING", "FAQ缺少可用于页面核对的正文", blocked=True)
 
     def journey(page, _context):
         run.check.browser_step = "从个人中心进入FAQ"
-        _safe_link(page, "/my/faq")
+        _safe_link(page, "/my/faq", allow_faq_button=True)
         page.wait_for_url(re.compile(r"/my/faq(?:[?#].*)?$"), timeout=15000)
-        title = page.get_by_text(selected["en_title"], exact=True)
+        title = page.get_by_role("link", name=selected["en_title"], exact=True).or_(
+            page.get_by_role("button", name=selected["en_title"], exact=True)
+        )
         title.wait_for(state="visible", timeout=10000)
         run.check.browser_step = "展开FAQ并核对同一标题和正文"
+        detail_path = "/my/faq/" + selected["id"]
+        href = title.get_attribute("href")
+        if href:
+            target = urlsplit(urljoin(page.url, href))
+            if f"{target.scheme}://{target.netloc}" != WEB or target.path not in {detail_path, "/en" + detail_path}:
+                _stop("CONTEXT_FAQ_DETAIL_LINK_INVALID", "FAQ标题链接不属于本轮同ID的站内详情")
         title.click(timeout=10000)
+        if href:
+            page.wait_for_url(lambda u: urlsplit(u).path in {detail_path, "/en" + detail_path}, timeout=15000)
         page.wait_for_function(
             "text => document.body.innerText.replace(/\\s+/g, '').includes(text)",
             arg=re.sub(r"\s+", "", body)[:60],
@@ -388,8 +420,13 @@ def _faq_entry(run):
         if page.locator("textarea").count() < 1:
             _stop("CONTEXT_FEEDBACK_FORM_MISSING", "反馈入口未出现可读表单")
         page.go_back(wait_until="domcontentloaded", timeout=15000)
-        page.wait_for_url(re.compile(r"/my/faq(?:[?#].*)?$"), timeout=15000)
-        page.get_by_text(selected["en_title"], exact=True).wait_for(state="visible", timeout=10000)
+        page.wait_for_url(
+            lambda u: urlsplit(u).path in {"/my/faq", "/en/my/faq", detail_path, "/en" + detail_path},
+            timeout=15000,
+        )
+        page.get_by_role("link", name=selected["en_title"], exact=True).or_(
+            page.get_by_role("button", name=selected["en_title"], exact=True)
+        ).wait_for(state="visible", timeout=10000)
         run.proof(
             selected["id"],
             {"en_title": selected["en_title"], "returned_to_faq": True},

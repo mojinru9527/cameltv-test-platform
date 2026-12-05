@@ -1,5 +1,13 @@
 # 体育测试 Agent QA 记录
 
+## 2026-12-05：24项实测及自动化适配收口
+
+91项相关检查通过；最终45项上下文/管线/Trace诊断复核（与前者重叠）、15项导航与通用Driver、18项覆盖任务检查通过，质量门禁Ruff395/768、mypy89/193无新增，F821通过。导航真实本机夹具覆盖延迟脚本、503正文恰含预期文本仍拒绝、缺队伍内容仍失败及通用默认行为。最初诊断测试替身409、导航夹具缺Content-Type与成功枚举误用均作为开发校验失败保留说明，不当作真实产品失败；最终检查均已复核。未跑全仓CI，未重跑未改动前端。
+
+第六轮23/24通过、失败0、阻塞0、证据不足1。新增B05—B09第五轮已5/5真实通过，第六轮逐项结论见报告；加上先前4项，共9个局部片段已具Test5验证，5项父模板仍进行中，其余99模板未开始。
+
+六轮共1365份脱敏证据逐份Hash复验、已知凭据扫描无命中，全部按各轮17份运行源码指纹核对；每轮后台4次和用户2次退出均有证明（最终逐项值见审计）。Session 6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b / Run 17cc23ed-3571-4fed-acff-5994bde4496a。 报告：artifacts/sports-qa/20261205/context-baseline/体育24项扩充基线-真实测试报告.md。
+
 ## 2026-12-05：赛季、阵容、统计及FAQ批次待实测
 
 整组212项相关后端通过：context/context_pipeline/public/public_pipeline/qa/recurring/baseline/match_selection/business/completion/baseline_tasks/baseline_inventory。其后补充空联赛/赛季返回null的候选处理，新上下文26项复核通过，不与整组重叠累加。前端18项、typecheck、ESLint、构建13.72秒通过；Ruff395/768、mypy89/193质量门禁无新增问题，全app F821及新增文件Ruff通过。浏览器用本地HTTP夹具走真实My→FAQ展开→Feedback→返回并保存截图Trace；统计经实际Runner/服务端授权/上传DB/最终报告验证，不仅测试执行器函数。

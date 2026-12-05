@@ -238,7 +238,13 @@ def test_context_post_is_rejected_without_frozen_suite_read_url():
         validate_suite(SportsSuiteIn.model_validate(raw))
 
 
-def test_faq_entry_real_browser_journey_is_anonymous_and_never_submits(monkeypatch):
+@pytest.mark.parametrize("answer", ["A sufficiently long answer for the observed FAQ question.", "12c"])
+@pytest.mark.parametrize("navigation_delay", [0, 150])
+@pytest.mark.parametrize("button_entry", [False, True])
+@pytest.mark.parametrize("detail_link", [False, True])
+def test_faq_entry_real_browser_journey_is_anonymous_and_never_submits(
+    monkeypatch, answer, navigation_delay, button_entry, detail_link
+):
     paths = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -246,12 +252,25 @@ def test_faq_entry_real_browser_journey_is_anonymous_and_never_submits(monkeypat
             paths.append(self.path)
             if self.path == "/my":
                 text = "<a href='/my/faq'>FAQ &amp; Feedback</a>"
-            elif self.path == "/my/faq":
+                if button_entry:
+                    text = "<div role='button' onclick=\"location.href='/my/faq'\">FAQ &amp; Feedback</div>"
+                if navigation_delay:
+                    text = (
+                        "<div id='navigation'></div><script>setTimeout(() => {"
+                        "document.querySelector('#navigation').innerHTML=" + json.dumps(text)
+                        + f";}}, {navigation_delay});</script>"
+                    )
+            elif self.path in {"/my/faq", "/my/faq/f01"}:
                 text = (
                     "<button onclick=\"document.querySelector('p').hidden=false\">Question 1</button>"
-                    "<p hidden>A sufficiently long answer for the observed FAQ question.</p>"
+                    f"<p hidden>{answer}</p>"
                     "<a href='/my/feedback'>Feedback</a>"
                 )
+                if detail_link:
+                    text = (
+                        "<a href='/my/faq/f01'>Question 1</a><h2>Question 1</h2>"
+                        f"<p>{answer}</p><a href='/my/feedback'>Feedback</a>"
+                    )
             elif self.path == "/my/feedback":
                 text = "<textarea aria-label='Feedback'></textarea>"
             else:
@@ -276,7 +295,12 @@ def test_faq_entry_real_browser_journey_is_anonymous_and_never_submits(monkeypat
         allow_private_cidrs=("127.0.0.0/8",),
     )
     try:
-        result, _ = execute(monkeypatch, "faq_entry", policy=policy)
+        def short_answer(request, data):
+            if request.url.path.endswith("/faq/one"):
+                return {**data, "en_content": f"<p>{answer}</p>"}
+            return data
+
+        result, _ = execute(monkeypatch, "faq_entry", mutate=short_answer, policy=policy)
         assert result.status == "PASSED", result.detail
         assert result.data["json"]["checks"]["context_consistent"]
         assert {"/my", "/my/faq", "/my/feedback"} <= set(paths)
@@ -285,3 +309,14 @@ def test_faq_entry_real_browser_journey_is_anonymous_and_never_submits(monkeypat
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_faq_entry_empty_body_remains_blocked_before_browser(monkeypatch):
+    def empty_body(request, data):
+        return {**data, "en_content": "<p> &nbsp; </p>"} if request.url.path.endswith("/faq/one") else data
+
+    result, calls = execute(monkeypatch, "faq_entry", mutate=empty_body)
+    assert result.status == "BLOCKED"
+    assert result.error_class == "CONTEXT_FAQ_CONTENT_MISSING"
+    assert len(calls) == 2
+    assert not any(e.artifact_type == "trace" for e in result.evidence)

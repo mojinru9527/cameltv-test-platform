@@ -3,7 +3,7 @@
   "kind": "PARTIAL_IMPLEMENTATION_SLICES",
   "suite_file": "docs/sports-qa/suite.test5-context.json",
   "combined_suite_file": "docs/sports-qa/suite.test5-expanded-24.json",
-  "status": "IMPLEMENTED_PENDING_HUMAN_APPROVAL_AND_LIVE_VERIFICATION",
+  "status": "PARTIAL_SLICES_LIVE_VERIFIED_TEST5",
   "production_enabled": false,
   "full_templates_completed": false,
   "slices": [
@@ -12,32 +12,172 @@
       "parent_templates": [
         "REG-M03-01"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "两赛季积分表上下文和结构；联赛前端切换/赛程/榜单仍待补"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "两赛季积分表上下文和结构；联赛前端切换/赛程/榜单仍待补",
+      "verification": {
+        "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+        "run_id": "17cc23ed-3571-4fed-acff-5994bde4496a",
+        "outcome": "PASS",
+        "evidence_count": 11,
+        "suite_checksum": "5df94cff961fef17f97b8866d9339471ed0930fffc22e13d4b488fa0a9a84a58",
+        "report": "artifacts/sports-qa/20261205/context-baseline/real-round-6/report.json",
+        "first_session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+        "history": [
+          {
+            "session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "0fb602f5-42a7-4b69-b825-c02c69e27e41",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "3ea5056a-459d-456d-ac94-5ee81c18d6cc",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "9e25db76-ca02-4115-a772-72bfd1de3ac1",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "2619c39d-5d35-45ce-8bc8-490ff38817a9",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+            "outcome": "PASS"
+          }
+        ]
+      }
     },
     {
       "case_id": "B06",
       "parent_templates": [
         "REG-M03-02"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "当前阵容四位置组及最多3位成员归属；历史赛季/战绩和完整成员独立真值仍待补"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "当前阵容四位置组及最多3位成员归属；历史赛季/战绩和完整成员独立真值仍待补",
+      "verification": {
+        "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+        "run_id": "17cc23ed-3571-4fed-acff-5994bde4496a",
+        "outcome": "PASS",
+        "evidence_count": 15,
+        "suite_checksum": "5df94cff961fef17f97b8866d9339471ed0930fffc22e13d4b488fa0a9a84a58",
+        "report": "artifacts/sports-qa/20261205/context-baseline/real-round-6/report.json",
+        "first_session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+        "history": [
+          {
+            "session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "0fb602f5-42a7-4b69-b825-c02c69e27e41",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "3ea5056a-459d-456d-ac94-5ee81c18d6cc",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "9e25db76-ca02-4115-a772-72bfd1de3ac1",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "2619c39d-5d35-45ce-8bc8-490ff38817a9",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+            "outcome": "PASS"
+          }
+        ]
+      }
     },
     {
       "case_id": "B07",
       "parent_templates": [
         "REG-M03-03"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "两赛季球员统计身份、数值类型和基础约束；独立统计真值及前端仍待补"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "两赛季球员统计身份、数值类型和基础约束；独立统计真值及前端仍待补",
+      "verification": {
+        "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+        "run_id": "17cc23ed-3571-4fed-acff-5994bde4496a",
+        "outcome": "PASS",
+        "evidence_count": 17,
+        "suite_checksum": "5df94cff961fef17f97b8866d9339471ed0930fffc22e13d4b488fa0a9a84a58",
+        "report": "artifacts/sports-qa/20261205/context-baseline/real-round-6/report.json",
+        "first_session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+        "history": [
+          {
+            "session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "0fb602f5-42a7-4b69-b825-c02c69e27e41",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "3ea5056a-459d-456d-ac94-5ee81c18d6cc",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "9e25db76-ca02-4115-a772-72bfd1de3ac1",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "2619c39d-5d35-45ce-8bc8-490ff38817a9",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+            "outcome": "PASS"
+          }
+        ]
+      }
     },
     {
       "case_id": "B08",
       "parent_templates": [
         "REG-M09-02"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "个人中心进入FAQ、展开API对应标题正文、进入反馈并返回；不提交表单"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "个人中心进入FAQ、展开API对应标题正文、进入反馈并返回；不提交表单",
+      "verification": {
+        "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+        "run_id": "17cc23ed-3571-4fed-acff-5994bde4496a",
+        "outcome": "PASS",
+        "evidence_count": 8,
+        "suite_checksum": "5df94cff961fef17f97b8866d9339471ed0930fffc22e13d4b488fa0a9a84a58",
+        "report": "artifacts/sports-qa/20261205/context-baseline/real-round-6/report.json",
+        "first_session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+        "history": [
+          {
+            "session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+            "outcome": "BLOCKED"
+          },
+          {
+            "session_id": "0fb602f5-42a7-4b69-b825-c02c69e27e41",
+            "outcome": "FAIL"
+          },
+          {
+            "session_id": "3ea5056a-459d-456d-ac94-5ee81c18d6cc",
+            "outcome": "FAIL"
+          },
+          {
+            "session_id": "9e25db76-ca02-4115-a772-72bfd1de3ac1",
+            "outcome": "FAIL"
+          },
+          {
+            "session_id": "2619c39d-5d35-45ce-8bc8-490ff38817a9",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+            "outcome": "PASS"
+          }
+        ]
+      }
     },
     {
       "case_id": "B09",
@@ -45,8 +185,43 @@
         "REG-M09-01",
         "REG-M09-02"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "FAQ前两页去重和第二页详情身份；全部分页、分类和语言矩阵仍待补"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "FAQ前两页去重和第二页详情身份；全部分页、分类和语言矩阵仍待补",
+      "verification": {
+        "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+        "run_id": "17cc23ed-3571-4fed-acff-5994bde4496a",
+        "outcome": "PASS",
+        "evidence_count": 8,
+        "suite_checksum": "5df94cff961fef17f97b8866d9339471ed0930fffc22e13d4b488fa0a9a84a58",
+        "report": "artifacts/sports-qa/20261205/context-baseline/real-round-6/report.json",
+        "first_session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+        "history": [
+          {
+            "session_id": "eb73828a-8b81-4f51-8931-10bced2e22c5",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "0fb602f5-42a7-4b69-b825-c02c69e27e41",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "3ea5056a-459d-456d-ac94-5ee81c18d6cc",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "9e25db76-ca02-4115-a772-72bfd1de3ac1",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "2619c39d-5d35-45ce-8bc8-490ff38817a9",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "6ef622fc-1b1c-4cb7-bdb7-05aa1b89370b",
+            "outcome": "PASS"
+          }
+        ]
+      }
     }
   ]
 }
