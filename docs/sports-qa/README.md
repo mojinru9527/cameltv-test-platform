@@ -1,5 +1,7 @@
 # 体育测试 Agent 运行手册
 
+2026-12-05新增：[基线任务执行指南](基线任务执行指南.md)。104项新模板已整理为开发任务，后台展开共254个待实现检查点；原15项生成日常及7个模块套件。新增任务尚未实现，生产定时未启用。
+
 本分支：`feature/sports-qa-agent`。独立工作树：`F:/CamelTv/worktrees/codex-sports-qa-agent`。
 前端端口 5367，后端端口 8367，数据库 `data/platform-sports-qa-agent.db`。
 

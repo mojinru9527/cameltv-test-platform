@@ -1,0 +1,5875 @@
+{
+  "schema_version": "1.0",
+  "kind": "SPORTS_BASELINE_DEVELOPMENT_TASKS",
+  "production_enabled": false,
+  "auto_approve": false,
+  "implementation_templates": 104,
+  "expanded_new_subchecks": 254,
+  "tasks": [
+    {
+      "task_id": "FOUNDATION-CONTRACT",
+      "title": "复核当前页面和接口契约",
+      "kind": "FOUNDATION",
+      "state": "NOT_STARTED",
+      "depends_on": [],
+      "acceptance": [
+        "补齐后台无效OpenAPI，按菜单核实路由/字段/预期；带副作用信号的GET不放行。"
+      ]
+    },
+    {
+      "task_id": "FOUNDATION-DATA",
+      "title": "通用每轮数据发现与维度清单",
+      "kind": "FOUNDATION",
+      "state": "NOT_STARTED",
+      "depends_on": [
+        "FOUNDATION-CONTRACT"
+      ],
+      "acceptance": [
+        "按模块、球类、站点node、语言、状态独立发现并固定实体；有效空态与缺夹具分开。"
+      ]
+    },
+    {
+      "task_id": "FOUNDATION-SESSION",
+      "title": "扩充账号生命周期验证",
+      "kind": "FOUNDATION",
+      "state": "NOT_STARTED",
+      "depends_on": [],
+      "acceptance": [
+        "复用已有Test5前端/运营账号登录退出；逐新增模块验证退出和互斥，不要求额外只读账号。"
+      ]
+    },
+    {
+      "task_id": "FOUNDATION-ISOLATION",
+      "title": "T14写入与副作用隔离",
+      "kind": "FOUNDATION",
+      "state": "NOT_STARTED",
+      "depends_on": [
+        "ACCEPT-DAILY"
+      ],
+      "acceptance": [
+        "为写入、金融、媒体、遥测和外链分别明确隔离数据、预算、授权及恢复；无证明保持阻塞。"
+      ]
+    },
+    {
+      "task_id": "FOUNDATION-PRODUCTION",
+      "title": "独立生产公开只读执行通道",
+      "kind": "FOUNDATION",
+      "state": "NOT_STARTED",
+      "depends_on": [
+        "ACCEPT-DAILY"
+      ],
+      "acceptance": [
+        "实现生产专属目标、接口语义白名单、流量预算、第三方约束、脱敏、暂停与故障分级；另行人工授权。"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M01-01",
+      "module_id": "M01",
+      "title": "入口、TLS与首页主体",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "域名和证书符合目标配置；主体不是错误页或登录替代页，必要首屏资源可用",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M01-01-U01",
+          "scope": "入口、TLS与首页主体",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "域名和证书符合目标配置；主体不是错误页或登录替代页，必要首屏资源可用"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M01-02",
+      "module_id": "M01",
+      "title": "全局导航与页脚入口",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M01-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按当前站点配置核对入口、站内目标与返回路径，不沿用旧站点路由猜测",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M01-02-U01",
+          "scope": "全局导航与页脚入口",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按当前站点配置核对入口、站内目标与返回路径，不沿用旧站点路由猜测"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M01-03",
+      "module_id": "M01",
+      "title": "足球与篮球首页切换",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M01-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "两个球类入口、筛选状态和内容球类一致，选中态及空态正确",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M01-03-U01",
+          "scope": "足球与篮球首页切换",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "两个球类入口、筛选状态和内容球类一致，选中态及空态正确"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M01-04",
+      "module_id": "M01",
+      "title": "移动与桌面基础布局",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M01-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "导航、核心内容和操作入口在两种视口可见，不被遮挡",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M01-04-U01",
+          "scope": "移动与桌面基础布局",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "导航、核心内容和操作入口在两种视口可见，不被遮挡"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M02-01",
+      "module_id": "M02",
+      "title": "日期、时区与状态筛选",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "未开赛/进行中/完场及跨天日期按已确认规则显示，切换后结果与API一致",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M02-01-U01",
+          "scope": "日期、时区与状态筛选",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "未开赛/进行中/完场及跨天日期按已确认规则显示，切换后结果与API一致"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M02-02",
+      "module_id": "M02",
+      "title": "足球详情各基础页签",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M02-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "本轮固定同一赛事ID，事件/阵容/统计/赛程各页签有对应内容或合法空态",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M02-02-U01",
+          "scope": "足球详情各基础页签",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "本轮固定同一赛事ID，事件/阵容/统计/赛程各页签有对应内容或合法空态"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M02-03",
+      "module_id": "M02",
+      "title": "篮球详情与分节数据",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M02-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "列表到详情同ID，队名、比赛状态、分节及统计与接口对应",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M02-03-U01",
+          "scope": "篮球详情与分节数据",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "列表到详情同ID，队名、比赛状态、分节及统计与接口对应"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M02-04",
+      "module_id": "M02",
+      "title": "直播播放链路",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "MEDIA_STREAM",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M02-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "在明确CDN目标和流量预算内核对播放器加载、首帧或可诊断失败，不进行广告点击",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M02-04-U01",
+          "scope": "直播播放链路",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "在明确CDN目标和流量预算内核对播放器加载、首帧或可诊断失败，不进行广告点击"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M03-01",
+      "module_id": "M03",
+      "title": "联赛列表到赛季详情",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "发现有效联赛/赛季ID，积分榜、赛程及榜单同一上下文，切换后无串数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M03-01-U01",
+          "scope": "联赛列表到赛季详情",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "发现有效联赛/赛季ID，积分榜、赛程及榜单同一上下文，切换后无串数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M03-02",
+      "module_id": "M03",
+      "title": "球队详情基础资料与阵容",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M03-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "本轮发现球队ID，资料/战绩/阵容对应同队及指定赛季",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M03-02-U01",
+          "scope": "球队详情基础资料与阵容",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "本轮发现球队ID，资料/战绩/阵容对应同队及指定赛季"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M03-03",
+      "module_id": "M03",
+      "title": "球员详情与赛季统计",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M03-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "球员ID、所属球队/联赛、基础资料及赛季切换与接口对应",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M03-03-U01",
+          "scope": "球员详情与赛季统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "球员ID、所属球队/联赛、基础资料及赛季切换与接口对应"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M03-04",
+      "module_id": "M03",
+      "title": "双方交锋与近期战绩",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M03-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "双方ID、日期及主客关系一致，缺历史数据按当前产品规则验证空态",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每轮发现符合条件的实体后固定ID；赛事按状态/足球篮球独立取样，不回退到过期固定场次。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M03-04-U01",
+          "scope": "双方交锋与近期战绩",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "双方ID、日期及主客关系一致，缺历史数据按当前产品规则验证空态"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M04-01",
+      "module_id": "M04",
+      "title": "资讯分类与翻页",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "分类切换、分页和列表详情同ID，标题及发布时间符合当前内容规则",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "资讯按实际node、后台news站点配置、球类及语言映射；不把跨站点或不同记录当一致。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M04-01-U01",
+          "scope": "资讯分类与翻页",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "分类切换、分页和列表详情同ID，标题及发布时间符合当前内容规则"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M04-02",
+      "module_id": "M04",
+      "title": "站点、语言和球类投放",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-M04-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按当前node/news站点配置检查正向投放，跨站/跨语言/跨球类不串内容",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "资讯按实际node、后台news站点配置、球类及语言映射；不把跨站点或不同记录当一致。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M04-02-U01",
+          "scope": "站点、语言和球类投放",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按当前node/news站点配置检查正向投放，跨站/跨语言/跨球类不串内容"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M04-03",
+      "module_id": "M04",
+      "title": "未审核与下架内容不展示",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-M04-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "使用已确认的正反向资讯夹具，核对公开端可见性，不现场修改共享内容",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "资讯按实际node、后台news站点配置、球类及语言映射；不把跨站点或不同记录当一致。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M04-03-U01",
+          "scope": "未审核与下架内容不展示",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "使用已确认的正反向资讯夹具，核对公开端可见性，不现场修改共享内容"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M04-04",
+      "module_id": "M04",
+      "title": "专题与预测文章展示",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M04-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "专题入口、赛程/文章引用及内容身份正确，旧路由缺陷不能成为新预期",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "资讯按实际node、后台news站点配置、球类及语言映射；不把跨站点或不同记录当一致。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M04-04-U01",
+          "scope": "专题与预测文章展示",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "专题入口、赛程/文章引用及内容身份正确，旧路由缺陷不能成为新预期"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M05-01",
+      "module_id": "M05",
+      "title": "未登录与失效会话入口",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "匿名访问个人区域按规则引导登录，不展示其他用户信息",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M05-01-U01",
+          "scope": "未登录与失效会话入口",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "匿名访问个人区域按规则引导登录，不展示其他用户信息"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M05-02",
+      "module_id": "M05",
+      "title": "已登录资料、记录与设置",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "USER_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-M05-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "使用专用测试用户核对资料及个人记录；每次结束退出，失效Token不可再访问",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M05-02-U01",
+          "scope": "已登录资料、记录与设置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "使用专用测试用户核对资料及个人记录；每次结束退出，失效Token不可再访问"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M05-03",
+      "module_id": "M05",
+      "title": "注册、验证与找回密码",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "STATE_WRITE",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M05-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "仅专用测试环境和可处置用户执行，验证发送频率、错误码及凭据清理方案",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M05-03-U01",
+          "scope": "注册、验证与找回密码",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "仅专用测试环境和可处置用户执行，验证发送频率、错误码及凭据清理方案"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M05-04",
+      "module_id": "M05",
+      "title": "收藏、关注及个人设置回归",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "STATE_WRITE",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M05-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "使用独占测试资源验证添加/取消/持久化/退出后状态，保留恢复证明",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M05-04-U01",
+          "scope": "收藏、关注及个人设置回归",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "使用独占测试资源验证添加/取消/持久化/退出后状态，保留恢复证明"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M06-01",
+      "module_id": "M06",
+      "title": "联赛、球队、球员和资讯分类",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "分类结果、实体身份、球类和页面可见内容一致，覆盖球员这一缺口",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "校验联赛、球队、资讯等结果；保留Test5比赛跳转生产的已知排除，不点击比赛跳转。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M06-01-U01",
+          "scope": "联赛、球队、球员和资讯分类",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "分类结果、实体身份、球类和页面可见内容一致，覆盖球员这一缺口"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M06-02",
+      "module_id": "M06",
+      "title": "空关键词、无结果与特殊字符",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "NEGATIVE_QUERY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M06-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "区分合法空结果、校验失败及接口故障；负例在测试环境执行",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "校验联赛、球队、资讯等结果；保留Test5比赛跳转生产的已知排除，不点击比赛跳转。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M06-02-U01",
+          "scope": "空关键词、无结果与特殊字符",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "区分合法空结果、校验失败及接口故障；负例在测试环境执行"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M06-03",
+      "module_id": "M06",
+      "title": "搜索结果关联详情",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M06-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "只验证已确认留在Test5的联赛/球队/球员/资讯详情，当前不验比赛模块跳转",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "校验联赛、球队、资讯等结果；保留Test5比赛跳转生产的已知排除，不点击比赛跳转。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M06-03-U01",
+          "scope": "搜索结果关联详情",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "只验证已确认留在Test5的联赛/球队/球员/资讯详情，当前不验比赛模块跳转"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M06-04",
+      "module_id": "M06",
+      "title": "分页、分类切换与移动端交互",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M06-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "保留关键词及球类上下文，切换/清空/翻页无旧结果串用",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "校验联赛、球队、资讯等结果；保留Test5比赛跳转生产的已知排除，不点击比赛跳转。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M06-04-U01",
+          "scope": "分页、分类切换与移动端交互",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "保留关键词及球类上下文，切换/清空/翻页无旧结果串用"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M07-01",
+      "module_id": "M07",
+      "title": "公开预测入口与比赛关联",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "预测内容、对阵和赛事ID对应；不提交预测或消耗资产",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M07-01-U01",
+          "scope": "公开预测入口与比赛关联",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "预测内容、对阵和赛事ID对应；不提交预测或消耗资产"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M07-02",
+      "module_id": "M07",
+      "title": "未登录预测入口引导",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M07-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "独立匿名上下文验证登录引导，拦截任何实际提交请求",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M07-02-U01",
+          "scope": "未登录预测入口引导",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "独立匿名上下文验证登录引导，拦截任何实际提交请求"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M07-03",
+      "module_id": "M07",
+      "title": "个人预测历史和排行展示",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "USER_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-M07-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "专用测试账号的记录及分页按已确认规则核对，退出确认",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M07-03-U01",
+          "scope": "个人预测历史和排行展示",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "专用测试账号的记录及分页按已确认规则核对，退出确认"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M07-04",
+      "module_id": "M07",
+      "title": "预测提交、结算和奖励",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "FINANCIAL_WRITE",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M07-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "需明确模拟账本、业务规则及可处置资源；不得用于真实生产交易",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M07-04-U01",
+          "scope": "预测提交、结算和奖励",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "需明确模拟账本、业务规则及可处置资源；不得用于真实生产交易"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M08-01",
+      "module_id": "M08",
+      "title": "广告配置与站点位置映射",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按node/站点/球类/展位核对素材引用和投放条件；查询POST需单独确认只读语义",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M08-01-U01",
+          "scope": "广告配置与站点位置映射",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按node/站点/球类/展位核对素材引用和投放条件；查询POST需单独确认只读语义"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M08-02",
+      "module_id": "M08",
+      "title": "广告素材可用与布局",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M08-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "展示位尺寸、素材加载及遮挡符合产品规则，不点击外链广告",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M08-02-U01",
+          "scope": "广告素材可用与布局",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "展示位尺寸、素材加载及遮挡符合产品规则，不点击外链广告"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M08-03",
+      "module_id": "M08",
+      "title": "无投放与失效素材处理",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M08-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "使用固定测试夹具验证空位、素材失败和兜底，不修改生产投放",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M08-03-U01",
+          "scope": "无投放与失效素材处理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "使用固定测试夹具验证空位、素材失败和兜底，不修改生产投放"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M08-04",
+      "module_id": "M08",
+      "title": "广告跳转与弹窗专项",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "EXTERNAL_NAVIGATION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M08-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "只在测试环境及明确域名白名单验证，不自动访问第三方落地页",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M08-04-U01",
+          "scope": "广告跳转与弹窗专项",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "只在测试环境及明确域名白名单验证，不自动访问第三方落地页"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M09-01",
+      "module_id": "M09",
+      "title": "FAQ列表、分类与加载更多",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "列表分页正常，分类及空态正确，不能只用HTTP200判定可用",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M09-01-U01",
+          "scope": "FAQ列表、分类与加载更多",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "列表分页正常，分类及空态正确，不能只用HTTP200判定可用"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M09-02",
+      "module_id": "M09",
+      "title": "FAQ详情与入口关联",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M09-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "同一FAQ标识及内容一致，从个人中心和反馈入口均可返回",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M09-02-U01",
+          "scope": "FAQ详情与入口关联",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "同一FAQ标识及内容一致，从个人中心和反馈入口均可返回"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M09-03",
+      "module_id": "M09",
+      "title": "反馈表单前端校验",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M09-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按当前需求验证类型、长度、必填项，不上传或提交生产反馈",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M09-03-U01",
+          "scope": "反馈表单前端校验",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按当前需求验证类型、长度、必填项，不上传或提交生产反馈"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M09-04",
+      "module_id": "M09",
+      "title": "反馈提交与后台对应记录",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "STATE_WRITE",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M09-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "仅可处置测试数据，提交记录同ID可在后台核对，清理方式先确认",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M09-04-U01",
+          "scope": "反馈提交与后台对应记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "仅可处置测试数据，提交记录同ID可在后台核对，清理方式先确认"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M10-01",
+      "module_id": "M10",
+      "title": "实际配置语种入口",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "读取当前站点真实语种清单，切换后导航与内容语言一致，不假定旧语种数量",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M10-01-U01",
+          "scope": "实际配置语种入口",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "读取当前站点真实语种清单，切换后导航与内容语言一致，不假定旧语种数量"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M10-02",
+      "module_id": "M10",
+      "title": "日期时间与地区格式",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M10-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "展示日期、时区、数字格式符合当前地区配置与产品规则",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M10-02-U01",
+          "scope": "日期时间与地区格式",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "展示日期、时区、数字格式符合当前地区配置与产品规则"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M10-03",
+      "module_id": "M10",
+      "title": "RTL及移动端排版",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M10-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "对已配置RTL语言验证方向、关键按钮与内容无遮挡",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M10-03-U01",
+          "scope": "RTL及移动端排版",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "对已配置RTL语言验证方向、关键按钮与内容无遮挡"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M10-04",
+      "module_id": "M10",
+      "title": "语言上下文与回退",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M10-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "详情、分页及返回操作保留语种；缺译按确认的回退规则处理",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M10-04-U01",
+          "scope": "语言上下文与回退",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "详情、分页及返回操作保留语种；缺译按确认的回退规则处理"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M11-01",
+      "module_id": "M11",
+      "title": "镜像列表配置展示",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "只读取当前正式配置，站点名称、状态和链接格式正确",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M11-01-U01",
+          "scope": "镜像列表配置展示",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "只读取当前正式配置，站点名称、状态和链接格式正确"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M11-02",
+      "module_id": "M11",
+      "title": "当前站内入口目标",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M11-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "只检查已授权站内目标，不跟随未知外域跳转",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M11-02-U01",
+          "scope": "当前站内入口目标",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "只检查已授权站内目标，不跟随未知外域跳转"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M11-03",
+      "module_id": "M11",
+      "title": "镜像地址可达性",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "EXTERNAL_NAVIGATION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M11-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐一获批域名后才检测，不绕过浏览器安全警告或扩大网络范围",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M11-03-U01",
+          "scope": "镜像地址可达性",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐一获批域名后才检测，不绕过浏览器安全警告或扩大网络范围"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M11-04",
+      "module_id": "M11",
+      "title": "回放与镜像路由身份",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M11-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "回放详情必须对应回放；旧探索报告中的镜像错页视为历史问题待复核",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M11-04-U01",
+          "scope": "回放与镜像路由身份",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "回放详情必须对应回放；旧探索报告中的镜像错页视为历史问题待复核"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M12-01",
+      "module_id": "M12",
+      "title": "关于与联系页面",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "内容主体及站内联系方式入口符合当前配置，不发送消息",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M12-01-U01",
+          "scope": "关于与联系页面",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "内容主体及站内联系方式入口符合当前配置，不发送消息"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M12-02",
+      "module_id": "M12",
+      "title": "条款和隐私页面",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M12-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "页面内容可读取、语言及导航正确，不把页面可达称为法律合规结论",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M12-02-U01",
+          "scope": "条款和隐私页面",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "页面内容可读取、语言及导航正确，不把页面可达称为法律合规结论"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M12-03",
+      "module_id": "M12",
+      "title": "RSS与站点公开清单",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M12-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "格式可解析、链接归属与内容身份正确，错误HTML不能冒充XML成功",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M12-03-U01",
+          "scope": "RSS与站点公开清单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "格式可解析、链接归属与内容身份正确，错误HTML不能冒充XML成功"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M12-04",
+      "module_id": "M12",
+      "title": "不存在页面和错误引导",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "NEGATIVE_QUERY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M12-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "测试环境校验404/错误页身份及返回入口，不向生产发起攻击性负载",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M12-04-U01",
+          "scope": "不存在页面和错误引导",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "测试环境校验404/错误页身份及返回入口，不向生产发起攻击性负载"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M13-01",
+      "module_id": "M13",
+      "title": "事件结构观察",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "TELEMETRY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "在测试环境拦截并检查事件字段，避免向真实统计系统发送测试量",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M13-01-U01",
+          "scope": "事件结构观察",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "在测试环境拦截并检查事件字段，避免向真实统计系统发送测试量"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M13-02",
+      "module_id": "M13",
+      "title": "重复事件与上下文",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "TELEMETRY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M13-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按当前事件规范检查事件去重、页面来源和球类/语言上下文",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M13-02-U01",
+          "scope": "重复事件与上下文",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按当前事件规范检查事件去重、页面来源和球类/语言上下文"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M13-03",
+      "module_id": "M13",
+      "title": "敏感字段检查",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "TELEMETRY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M13-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "事件和证据不得携带密码、Token或非必要个人资料",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M13-03-U01",
+          "scope": "敏感字段检查",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "事件和证据不得携带密码、Token或非必要个人资料"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M13-04",
+      "module_id": "M13",
+      "title": "巡检流量隔离",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "TELEMETRY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M13-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "确认监控标识、第三方请求拦截及流量预算后才进入巡检配置",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M13-04-U01",
+          "scope": "巡检流量隔离",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "确认监控标识、第三方请求拦截及流量预算后才进入巡检配置"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M14-01",
+      "module_id": "M14",
+      "title": "商务联系入口",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "核对当前配置与页面展示，不自动发邮件或消息",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M14-01-U01",
+          "scope": "商务联系入口",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "核对当前配置与页面展示，不自动发邮件或消息"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M14-02",
+      "module_id": "M14",
+      "title": "App链接和二维码配置",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M14-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "目标平台、包标识及二维码目标与批准配置一致，不安装应用",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M14-02-U01",
+          "scope": "App链接和二维码配置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "目标平台、包标识及二维码目标与批准配置一致，不安装应用"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M14-03",
+      "module_id": "M14",
+      "title": "移动端引导与返回",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "READ_ONLY",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "DEV-REG-M14-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "移动端入口可见，取消或返回不阻断主页面浏览",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M14-03-U01",
+          "scope": "移动端引导与返回",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "移动端入口可见，取消或返回不阻断主页面浏览"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-M14-04",
+      "module_id": "M14",
+      "title": "原生App基础回归",
+      "priority": "P2",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "DEVICE",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-ISOLATION",
+        "DEV-REG-M14-01"
+      ],
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "需要安装包、设备、系统及驱动证据，网页引导通过不代表App通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "先明确隔离资源、流量/副作用边界和恢复证明；未具备时不得进入默认日常基线或生产。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-M14-04-U01",
+          "scope": "原生App基础回归",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "需要安装包、设备、系统及驱动证据，网页引导通过不代表App通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A01-01",
+      "module_id": "A01",
+      "title": "UGC管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A01-01-U01",
+          "scope": "订阅记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A01-01-U02",
+          "scope": "文章购买记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A01-01-U03",
+          "scope": "文章统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A01-01-U04",
+          "scope": "创作者统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A01-01-U05",
+          "scope": "文章列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A01-01-U06",
+          "scope": "文章分类",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A01-01-U07",
+          "scope": "创作者列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A01-02",
+      "module_id": "A01",
+      "title": "UGC管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A01-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A01-02-U01",
+          "scope": "订阅记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A01-02-U02",
+          "scope": "文章购买记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A01-02-U03",
+          "scope": "文章统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A01-02-U04",
+          "scope": "创作者统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A01-02-U05",
+          "scope": "文章列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A01-02-U06",
+          "scope": "文章分类",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A01-02-U07",
+          "scope": "创作者列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A01-03",
+      "module_id": "A01",
+      "title": "UGC管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A01-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A01-03-U01",
+          "scope": "订阅记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A01-03-U02",
+          "scope": "文章购买记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A01-03-U03",
+          "scope": "文章统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A01-03-U04",
+          "scope": "创作者统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A01-03-U05",
+          "scope": "文章列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A01-03-U06",
+          "scope": "文章分类",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A01-03-U07",
+          "scope": "创作者列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A02-01",
+      "module_id": "A02",
+      "title": "活动管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A02-01-U01",
+          "scope": "充值赠币活动",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A02-02",
+      "module_id": "A02",
+      "title": "活动管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A02-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A02-02-U01",
+          "scope": "充值赠币活动",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A02-03",
+      "module_id": "A02",
+      "title": "活动管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A02-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A02-03-U01",
+          "scope": "充值赠币活动",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A03-01",
+      "module_id": "A03",
+      "title": "消息管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A03-01-U01",
+          "scope": "推送消息",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A03-02",
+      "module_id": "A03",
+      "title": "消息管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A03-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A03-02-U01",
+          "scope": "推送消息",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A03-03",
+      "module_id": "A03",
+      "title": "消息管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A03-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A03-03-U01",
+          "scope": "推送消息",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A04-01",
+      "module_id": "A04",
+      "title": "联赛及球队管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A04-01-U01",
+          "scope": "热门联赛",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A04-01-U02",
+          "scope": "屏蔽赛事视频",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A04-02",
+      "module_id": "A04",
+      "title": "联赛及球队管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A04-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A04-02-U01",
+          "scope": "热门联赛",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A04-02-U02",
+          "scope": "屏蔽赛事视频",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A04-03",
+      "module_id": "A04",
+      "title": "联赛及球队管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A04-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A04-03-U01",
+          "scope": "热门联赛",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A04-03-U02",
+          "scope": "屏蔽赛事视频",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A05-01",
+      "module_id": "A05",
+      "title": "商城与装扮：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A05-01-U01",
+          "scope": "购买记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A05-01-U02",
+          "scope": "商品管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A05-01-U03",
+          "scope": "勋章",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A05-01-U04",
+          "scope": "头像框",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A05-02",
+      "module_id": "A05",
+      "title": "商城与装扮：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A05-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A05-02-U01",
+          "scope": "购买记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A05-02-U02",
+          "scope": "商品管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A05-02-U03",
+          "scope": "勋章",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A05-02-U04",
+          "scope": "头像框",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A05-03",
+      "module_id": "A05",
+      "title": "商城与装扮：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A05-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A05-03-U01",
+          "scope": "购买记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A05-03-U02",
+          "scope": "商品管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A05-03-U03",
+          "scope": "勋章",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A05-03-U04",
+          "scope": "头像框",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A06-01",
+      "module_id": "A06",
+      "title": "内容管理：菜单及列表读取",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。",
+        "资讯按实际node、后台news站点配置、球类及语言映射；不把跨站点或不同记录当一致。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A06-01-U01",
+          "scope": "客服地址管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A06-01-U02",
+          "scope": "FAQ管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A06-01-U03",
+          "scope": "资讯分类",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A06-01-U04",
+          "scope": "资讯列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A06-02",
+      "module_id": "A06",
+      "title": "内容管理：筛选、搜索、分页和空态",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A06-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。",
+        "资讯按实际node、后台news站点配置、球类及语言映射；不把跨站点或不同记录当一致。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A06-02-U01",
+          "scope": "客服地址管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A06-02-U02",
+          "scope": "FAQ管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A06-02-U03",
+          "scope": "资讯分类",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A06-02-U04",
+          "scope": "资讯列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A06-03",
+      "module_id": "A06",
+      "title": "内容管理：记录详情与来源一致性",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A06-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。",
+        "资讯按实际node、后台news站点配置、球类及语言映射；不把跨站点或不同记录当一致。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A06-03-U01",
+          "scope": "客服地址管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A06-03-U02",
+          "scope": "FAQ管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A06-03-U03",
+          "scope": "资讯分类",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A06-03-U04",
+          "scope": "资讯列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A07-01",
+      "module_id": "A07",
+      "title": "直播管理：菜单及列表读取",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A07-01-U01",
+          "scope": "在播管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A07-01-U02",
+          "scope": "直播间封面审核",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A07-01-U03",
+          "scope": "OBS断流白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A07-01-U04",
+          "scope": "录制配置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A07-01-U05",
+          "scope": "主播公告管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A07-01-U06",
+          "scope": "LIVE房直播记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A07-01-U07",
+          "scope": "赛程白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A07-01-U08",
+          "scope": "开播记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A07-02",
+      "module_id": "A07",
+      "title": "直播管理：筛选、搜索、分页和空态",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A07-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A07-02-U01",
+          "scope": "在播管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A07-02-U02",
+          "scope": "直播间封面审核",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A07-02-U03",
+          "scope": "OBS断流白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A07-02-U04",
+          "scope": "录制配置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A07-02-U05",
+          "scope": "主播公告管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A07-02-U06",
+          "scope": "LIVE房直播记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A07-02-U07",
+          "scope": "赛程白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A07-02-U08",
+          "scope": "开播记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A07-03",
+      "module_id": "A07",
+      "title": "直播管理：记录详情与来源一致性",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A07-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A07-03-U01",
+          "scope": "在播管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A07-03-U02",
+          "scope": "直播间封面审核",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A07-03-U03",
+          "scope": "OBS断流白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A07-03-U04",
+          "scope": "录制配置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A07-03-U05",
+          "scope": "主播公告管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A07-03-U06",
+          "scope": "LIVE房直播记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A07-03-U07",
+          "scope": "赛程白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A07-03-U08",
+          "scope": "开播记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A08-01",
+      "module_id": "A08",
+      "title": "体育直播运营：菜单及列表读取",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A08-01-U01",
+          "scope": "弹幕白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U02",
+          "scope": "热门搜索",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U03",
+          "scope": "自动封禁敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U04",
+          "scope": "敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U05",
+          "scope": "禁言管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U06",
+          "scope": "运营用户配置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U07",
+          "scope": "Banner展位管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U08",
+          "scope": "赛事推流记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A08-01-U09",
+          "scope": "昵称敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A08-02",
+      "module_id": "A08",
+      "title": "体育直播运营：筛选、搜索、分页和空态",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A08-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A08-02-U01",
+          "scope": "弹幕白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U02",
+          "scope": "热门搜索",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U03",
+          "scope": "自动封禁敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U04",
+          "scope": "敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U05",
+          "scope": "禁言管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U06",
+          "scope": "运营用户配置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U07",
+          "scope": "Banner展位管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U08",
+          "scope": "赛事推流记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A08-02-U09",
+          "scope": "昵称敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A08-03",
+      "module_id": "A08",
+      "title": "体育直播运营：记录详情与来源一致性",
+      "priority": "P0",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A08-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A08-03-U01",
+          "scope": "弹幕白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U02",
+          "scope": "热门搜索",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U03",
+          "scope": "自动封禁敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U04",
+          "scope": "敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U05",
+          "scope": "禁言管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U06",
+          "scope": "运营用户配置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U07",
+          "scope": "Banner展位管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U08",
+          "scope": "赛事推流记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A08-03-U09",
+          "scope": "昵称敏感词管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A09-01",
+      "module_id": "A09",
+      "title": "赛事预测运营：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A09-01-U01",
+          "scope": "赛事预测列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A09-01-U02",
+          "scope": "用户参与记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A09-01-U03",
+          "scope": "奖励发放记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A09-01-U04",
+          "scope": "赛事预测风控设置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A09-02",
+      "module_id": "A09",
+      "title": "赛事预测运营：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A09-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A09-02-U01",
+          "scope": "赛事预测列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A09-02-U02",
+          "scope": "用户参与记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A09-02-U03",
+          "scope": "奖励发放记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A09-02-U04",
+          "scope": "赛事预测风控设置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A09-03",
+      "module_id": "A09",
+      "title": "赛事预测运营：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A09-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A09-03-U01",
+          "scope": "赛事预测列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A09-03-U02",
+          "scope": "用户参与记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A09-03-U03",
+          "scope": "奖励发放记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A09-03-U04",
+          "scope": "赛事预测风控设置",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A10-01",
+      "module_id": "A10",
+      "title": "用户统计：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A10-01-U01",
+          "scope": "每日统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A10-02",
+      "module_id": "A10",
+      "title": "用户统计：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A10-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A10-02-U01",
+          "scope": "每日统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A10-03",
+      "module_id": "A10",
+      "title": "用户统计：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A10-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A10-03-U01",
+          "scope": "每日统计",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A11-01",
+      "module_id": "A11",
+      "title": "广告管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A11-01-U01",
+          "scope": "广告商管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A11-01-U02",
+          "scope": "广告白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A11-01-U03",
+          "scope": "广告位管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A11-01-U04",
+          "scope": "广告素材管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A11-01-U05",
+          "scope": "广告活动管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A11-02",
+      "module_id": "A11",
+      "title": "广告管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A11-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A11-02-U01",
+          "scope": "广告商管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A11-02-U02",
+          "scope": "广告白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A11-02-U03",
+          "scope": "广告位管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A11-02-U04",
+          "scope": "广告素材管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A11-02-U05",
+          "scope": "广告活动管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A11-03",
+      "module_id": "A11",
+      "title": "广告管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A11-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A11-03-U01",
+          "scope": "广告商管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A11-03-U02",
+          "scope": "广告白名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A11-03-U03",
+          "scope": "广告位管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A11-03-U04",
+          "scope": "广告素材管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A11-03-U05",
+          "scope": "广告活动管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A12-01",
+      "module_id": "A12",
+      "title": "银钻任务：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A12-01-U01",
+          "scope": "任务内容",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A12-01-U02",
+          "scope": "邀请好友记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A12-01-U03",
+          "scope": "任务完成记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A12-02",
+      "module_id": "A12",
+      "title": "银钻任务：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A12-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A12-02-U01",
+          "scope": "任务内容",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A12-02-U02",
+          "scope": "邀请好友记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A12-02-U03",
+          "scope": "任务完成记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A12-03",
+      "module_id": "A12",
+      "title": "银钻任务：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A12-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A12-03-U01",
+          "scope": "任务内容",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A12-03-U02",
+          "scope": "邀请好友记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A12-03-U03",
+          "scope": "任务完成记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A13-01",
+      "module_id": "A13",
+      "title": "财务管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A13-01-U01",
+          "scope": "充值订单管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A13-01-U02",
+          "scope": "充值渠道管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A13-01-U03",
+          "scope": "绿钻流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A13-01-U04",
+          "scope": "提现管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A13-01-U05",
+          "scope": "骆驼币流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A13-01-U06",
+          "scope": "银钻流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A13-01-U07",
+          "scope": "用户账户",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A13-02",
+      "module_id": "A13",
+      "title": "财务管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A13-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A13-02-U01",
+          "scope": "充值订单管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A13-02-U02",
+          "scope": "充值渠道管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A13-02-U03",
+          "scope": "绿钻流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A13-02-U04",
+          "scope": "提现管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A13-02-U05",
+          "scope": "骆驼币流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A13-02-U06",
+          "scope": "银钻流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A13-02-U07",
+          "scope": "用户账户",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A13-03",
+      "module_id": "A13",
+      "title": "财务管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A13-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A13-03-U01",
+          "scope": "充值订单管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A13-03-U02",
+          "scope": "充值渠道管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A13-03-U03",
+          "scope": "绿钻流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A13-03-U04",
+          "scope": "提现管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A13-03-U05",
+          "scope": "骆驼币流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A13-03-U06",
+          "scope": "银钻流水",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A13-03-U07",
+          "scope": "用户账户",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A14-01",
+      "module_id": "A14",
+      "title": "用户管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A14-01-U01",
+          "scope": "举报记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A14-01-U02",
+          "scope": "屏蔽记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A14-01-U03",
+          "scope": "意见反馈",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A14-01-U04",
+          "scope": "用户列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A14-02",
+      "module_id": "A14",
+      "title": "用户管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A14-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A14-02-U01",
+          "scope": "举报记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A14-02-U02",
+          "scope": "屏蔽记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A14-02-U03",
+          "scope": "意见反馈",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A14-02-U04",
+          "scope": "用户列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A14-03",
+      "module_id": "A14",
+      "title": "用户管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A14-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A14-03-U01",
+          "scope": "举报记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A14-03-U02",
+          "scope": "屏蔽记录",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A14-03-U03",
+          "scope": "意见反馈",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A14-03-U04",
+          "scope": "用户列表",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A15-01",
+      "module_id": "A15",
+      "title": "风控管理：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A15-01-U01",
+          "scope": "聊天文案百名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A15-02",
+      "module_id": "A15",
+      "title": "风控管理：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A15-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A15-02-U01",
+          "scope": "聊天文案百名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A15-03",
+      "module_id": "A15",
+      "title": "风控管理：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A15-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A15-03-U01",
+          "scope": "聊天文案百名单",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A16-01",
+      "module_id": "A16",
+      "title": "系统管理与运营登录：菜单及列表读取",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A16-01-U01",
+          "scope": "日志管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A16-01-U02",
+          "scope": "账号管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A16-01-U03",
+          "scope": "角色管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A16-01-U04",
+          "scope": "菜单管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        },
+        {
+          "check_id": "REG-A16-01-U05",
+          "scope": "版本更新",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A16-02",
+      "module_id": "A16",
+      "title": "系统管理与运营登录：筛选、搜索、分页和空态",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A16-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A16-02-U01",
+          "scope": "日志管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A16-02-U02",
+          "scope": "账号管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A16-02-U03",
+          "scope": "角色管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A16-02-U04",
+          "scope": "菜单管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        },
+        {
+          "check_id": "REG-A16-02-U05",
+          "scope": "版本更新",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "DEV-REG-A16-03",
+      "module_id": "A16",
+      "title": "系统管理与运营登录：记录详情与来源一致性",
+      "priority": "P1",
+      "state": "NOT_STARTED",
+      "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
+      "execution_ready": false,
+      "effect": "ADMIN_READ_SESSION",
+      "depends_on": [
+        "FOUNDATION-CONTRACT",
+        "FOUNDATION-DATA",
+        "FOUNDATION-SESSION",
+        "DEV-REG-A16-01"
+      ],
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "steps": [
+        "逐范围复核当前页面路由、调用接口、字段和业务预期；登记只读语义，禁止仅按GET放行。",
+        "实现每轮数据发现、同轮固定实体及空态判定；记录选取依据，不携带静态过期ID。",
+        "接入现有体育执行器与报告，加入必需断言、错误阶段、请求响应或截图Trace。",
+        "补齐成功、业务失败、缺夹具及清理失败验证；产出模块套件和真实首轮证据。"
+      ],
+      "acceptance": [
+        "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+        "预期来源核实到当前Test5；HTTP200、菜单出现或截图存在均不能单独判业务通过。",
+        "缺数据/权限/未实现分别记录BLOCKED，实际不符记录FAIL；不删除失败或自动重试冲绿。",
+        "完成受控测试后生成模块草稿，由人批准冻结范围后真实运行，导出首轮结果与脱敏证据。",
+        "每个菜单逐一取证，配置/列表/详情以同一记录ID核对；zz账号正常登录后finally退出并验证。"
+      ],
+      "subchecks": [
+        {
+          "check_id": "REG-A16-03-U01",
+          "scope": "日志管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A16-03-U02",
+          "scope": "账号管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A16-03-U03",
+          "scope": "角色管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A16-03-U04",
+          "scope": "菜单管理",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        },
+        {
+          "check_id": "REG-A16-03-U05",
+          "scope": "版本更新",
+          "state": "NOT_IMPLEMENTED",
+          "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据"
+        }
+      ],
+      "deliverables": [
+        "可复核的接口/页面契约",
+        "执行器与断言及受控测试",
+        "模块套件JSON",
+        "真实结果及失败证据索引"
+      ]
+    },
+    {
+      "task_id": "ACCEPT-DAILY",
+      "title": "组装扩充日常Test5基线",
+      "state": "NOT_STARTED",
+      "kind": "PROFILE_ACCEPTANCE",
+      "depends_on": [
+        "DEV-REG-M01-01",
+        "DEV-REG-M01-02",
+        "DEV-REG-M01-03",
+        "DEV-REG-M01-04",
+        "DEV-REG-M02-01",
+        "DEV-REG-M02-02",
+        "DEV-REG-M02-03",
+        "DEV-REG-M03-01",
+        "DEV-REG-M03-02",
+        "DEV-REG-M03-03",
+        "DEV-REG-M03-04",
+        "DEV-REG-M04-01",
+        "DEV-REG-M04-02",
+        "DEV-REG-M04-03",
+        "DEV-REG-M04-04",
+        "DEV-REG-M05-01",
+        "DEV-REG-M05-02",
+        "DEV-REG-M06-01",
+        "DEV-REG-M06-02",
+        "DEV-REG-M06-03",
+        "DEV-REG-M06-04",
+        "DEV-REG-M07-01",
+        "DEV-REG-M07-02",
+        "DEV-REG-M07-03",
+        "DEV-REG-M08-01",
+        "DEV-REG-M08-02",
+        "DEV-REG-M08-03",
+        "DEV-REG-M09-01",
+        "DEV-REG-M09-02",
+        "DEV-REG-M09-03",
+        "DEV-REG-M10-01",
+        "DEV-REG-M10-02",
+        "DEV-REG-M10-03",
+        "DEV-REG-M10-04",
+        "DEV-REG-M11-01",
+        "DEV-REG-M11-02",
+        "DEV-REG-M11-04",
+        "DEV-REG-M12-01",
+        "DEV-REG-M12-02",
+        "DEV-REG-M12-03",
+        "DEV-REG-M12-04",
+        "DEV-REG-M14-01",
+        "DEV-REG-M14-02",
+        "DEV-REG-M14-03",
+        "DEV-REG-A01-01",
+        "DEV-REG-A01-02",
+        "DEV-REG-A01-03",
+        "DEV-REG-A02-01",
+        "DEV-REG-A02-02",
+        "DEV-REG-A02-03",
+        "DEV-REG-A03-01",
+        "DEV-REG-A03-02",
+        "DEV-REG-A03-03",
+        "DEV-REG-A04-01",
+        "DEV-REG-A04-02",
+        "DEV-REG-A04-03",
+        "DEV-REG-A05-01",
+        "DEV-REG-A05-02",
+        "DEV-REG-A05-03",
+        "DEV-REG-A06-01",
+        "DEV-REG-A06-02",
+        "DEV-REG-A06-03",
+        "DEV-REG-A07-01",
+        "DEV-REG-A07-02",
+        "DEV-REG-A07-03",
+        "DEV-REG-A08-01",
+        "DEV-REG-A08-02",
+        "DEV-REG-A08-03",
+        "DEV-REG-A09-01",
+        "DEV-REG-A09-02",
+        "DEV-REG-A09-03",
+        "DEV-REG-A10-01",
+        "DEV-REG-A10-02",
+        "DEV-REG-A10-03",
+        "DEV-REG-A11-01",
+        "DEV-REG-A11-02",
+        "DEV-REG-A11-03",
+        "DEV-REG-A12-01",
+        "DEV-REG-A12-02",
+        "DEV-REG-A12-03",
+        "DEV-REG-A13-01",
+        "DEV-REG-A13-02",
+        "DEV-REG-A13-03",
+        "DEV-REG-A14-01",
+        "DEV-REG-A14-02",
+        "DEV-REG-A14-03",
+        "DEV-REG-A15-01",
+        "DEV-REG-A15-02",
+        "DEV-REG-A15-03",
+        "DEV-REG-A16-01",
+        "DEV-REG-A16-02",
+        "DEV-REG-A16-03"
+      ],
+      "acceptance": [
+        "所有纳入项有真实证据；球类、状态、站点和菜单缺口可见；人工批准后完成三轮及取消/恢复检查。"
+      ]
+    },
+    {
+      "task_id": "ACCEPT-RELEASE",
+      "title": "组装提测基线",
+      "state": "NOT_STARTED",
+      "kind": "PROFILE_ACCEPTANCE",
+      "depends_on": [
+        "ACCEPT-DAILY",
+        "DEV-REG-M02-04",
+        "DEV-REG-M05-03",
+        "DEV-REG-M05-04",
+        "DEV-REG-M07-04",
+        "DEV-REG-M08-04",
+        "DEV-REG-M09-04",
+        "DEV-REG-M11-03",
+        "DEV-REG-M13-01",
+        "DEV-REG-M13-02",
+        "DEV-REG-M13-03",
+        "DEV-REG-M13-04",
+        "DEV-REG-M14-04"
+      ],
+      "acceptance": [
+        "状态修改、资金及恢复均具隔离证明；设备项独立验收，不混入浏览器通过数。"
+      ]
+    },
+    {
+      "task_id": "ACCEPT-PRODUCTION",
+      "title": "生产只读小范围与定时验收",
+      "state": "NOT_STARTED",
+      "kind": "PROFILE_ACCEPTANCE",
+      "depends_on": [
+        "FOUNDATION-PRODUCTION"
+      ],
+      "acceptance": [
+        "人在页面核对目标、频率、预算并批准后小范围真实验证；未批准前不创建生产定时任务。"
+      ]
+    }
+  ],
+  "existing_runnable_suites": [
+    {
+      "file": "daily-test5.json",
+      "case_ids": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S15"
+      ],
+      "requires_fresh_human_approval": true
+    },
+    {
+      "file": "module-m01-test5.json",
+      "case_ids": [
+        "S06"
+      ],
+      "requires_fresh_human_approval": true
+    },
+    {
+      "file": "module-m02-test5.json",
+      "case_ids": [
+        "S01",
+        "S02",
+        "S03",
+        "S07",
+        "S15"
+      ],
+      "requires_fresh_human_approval": true
+    },
+    {
+      "file": "module-m04-test5.json",
+      "case_ids": [
+        "S04",
+        "S08"
+      ],
+      "requires_fresh_human_approval": true
+    },
+    {
+      "file": "module-m05-test5.json",
+      "case_ids": [
+        "S05",
+        "S10"
+      ],
+      "requires_fresh_human_approval": true
+    },
+    {
+      "file": "module-m06-test5.json",
+      "case_ids": [
+        "S09"
+      ],
+      "requires_fresh_human_approval": true
+    },
+    {
+      "file": "module-a06-test5.json",
+      "case_ids": [
+        "S12",
+        "S14"
+      ],
+      "requires_fresh_human_approval": true
+    },
+    {
+      "file": "module-a16-test5.json",
+      "case_ids": [
+        "S11",
+        "S13"
+      ],
+      "requires_fresh_human_approval": true
+    }
+  ]
+}

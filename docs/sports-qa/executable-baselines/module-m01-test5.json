@@ -1,0 +1,73 @@
+{
+  "name": "体育Test5模块 M01：首页与导航（现有已实现范围）",
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn",
+    "https://camelive-g3-test5.elelive.cn",
+    "https://camel-admintest5.elelive.cn"
+  ],
+  "cases": [
+    {
+      "case_id": "S06",
+      "title": "首页体育模块与指定赛事完成加载",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S06；冻结数据auto-live-v1",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Football Today"
+            },
+            {
+              "type": "assert_visible",
+              "selector": "a[href*=\"${SPORTS_MATCH:id}\"]:visible"
+            },
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "${SPORTS_MATCH:home}"
+            }
+          ],
+          "live_guard": {
+            "api_url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/home_match?day=${SPORTS_MATCH:day}",
+            "entity_id": "${SPORTS_MATCH:id}",
+            "allowed_status_ids": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          }
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "${SPORTS_MATCH:home}",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:auto-live-v1:content",
+            "severity": "P0"
+          }
+        ]
+      }
+    }
+  ],
+  "read_query_urls": [
+    "https://camel-test5.elelive.cn/camel-service/ee/news/list_visible",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/query",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/hot",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/recommend"
+  ],
+  "match_selection": {
+    "mode": "live_football",
+    "max_age_seconds": 1800
+  },
+  "consistency_rules": []
+}

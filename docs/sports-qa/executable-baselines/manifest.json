@@ -1,0 +1,26 @@
+{
+  "kind": "SPORTS_BASELINE_ASSET_MANIFEST",
+  "schema_version": "1.0",
+  "source_hash_normalization": "UTF8_TEXT_LF",
+  "catalog_sha256": "3000a8777aca27185087ebe1cffc53ba23ff6d52549de7f6222c399344184a04",
+  "baseline_sha256": "12ea6a64e16aee431bc5f416a8925b9e1b3704646f1221cca618add174e70f5e",
+  "generator_sha256": "474deb7438a059c6faa20393db65576b4519d3b6486a6416f3c909f33ea9eed7",
+  "files": {
+    "daily-test5.json": "12ea6a64e16aee431bc5f416a8925b9e1b3704646f1221cca618add174e70f5e",
+    "module-m01-test5.json": "f066583cbce9d63f18f7e0d4cf4be472964c716d1ba8ee1cd3a71223d09f7729",
+    "module-m02-test5.json": "ada7640e303a9c83d903f0852d7673568f51ed2ef9351a7d2352b7fce7df342d",
+    "module-m04-test5.json": "2ba97a906cf537e5288c4719c96593f96d2d0b3afa4ce410e691f009919d49ad",
+    "module-m05-test5.json": "07c2051e68e861602b9b46a8586ddfc810edd092c5858fc3966163775edb3128",
+    "module-m06-test5.json": "40903d64f4a8e617eb7e61a9d80f05a4bf6cdbd7057dc7a1bdb359be06fd4c0a",
+    "module-a06-test5.json": "6241c52d98df02f218423ad096ed068a6f69de91df33f060a2fdf9088b346e4e",
+    "module-a16-test5.json": "ca32df9c3478642d2237fd7b03a273858c22b797d884d3ff99add495a4781856",
+    "development-tasks.json": "cb35c350aa35ab923c407322ee5b8d835f4c62b2909da8ec8e38f3aa393848e0",
+    "开发任务单.md": "f7687abe04a521ed39a5776aa4284721854d463e16e2079f3ef0781c1cde4f52"
+  },
+  "runnable_unique_cases": 15,
+  "new_implementation_templates": 104,
+  "expanded_new_subchecks": 254,
+  "production_suite_created": false,
+  "schedule_created": false,
+  "approval_created": false
+}

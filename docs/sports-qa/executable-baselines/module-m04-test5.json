@@ -1,0 +1,73 @@
+{
+  "name": "体育Test5模块 M04：资讯、分类、专题与内容展示（现有已实现范围）",
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn",
+    "https://camelive-g3-test5.elelive.cn",
+    "https://camel-admintest5.elelive.cn"
+  ],
+  "cases": [
+    {
+      "case_id": "S04",
+      "title": "资讯列表及同ID详情",
+      "platform": "api",
+      "source_ref": "用户授权15条；Test5前端X_NODE/球类查询、后台News配置与正常登录退出契约",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/news/list_visible",
+          "sports_business_check": "news_api",
+          "news_sports": [
+            "football"
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "business",
+            "type": "jsonpath",
+            "path": "$.checks.news_mapping",
+            "expected": true,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-TEST5-BUSINESS-MAPPING-20261203:S04",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S08",
+      "title": "资讯列表到同一文章详情",
+      "platform": "web",
+      "source_ref": "用户授权15条；Test5前端X_NODE/球类查询、后台News配置与正常登录退出契约",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "news_web",
+          "news_sports": [
+            "football"
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "business",
+            "type": "jsonpath",
+            "path": "$.checks.news_mapping",
+            "expected": true,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-TEST5-BUSINESS-MAPPING-20261203:S08",
+            "severity": "P0"
+          }
+        ]
+      }
+    }
+  ],
+  "read_query_urls": [
+    "https://camel-test5.elelive.cn/camel-service/ee/news/list_visible",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/query",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/hot",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/recommend"
+  ],
+  "consistency_rules": []
+}
