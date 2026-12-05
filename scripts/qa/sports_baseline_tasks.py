@@ -20,6 +20,7 @@ from scripts.qa.sports_baseline_inventory import CATALOG, load_catalog
 BASELINE = ROOT / "docs/sports-qa/suite.test5-completion.json"
 IMPLEMENTATION = ROOT / "docs/sports-qa/public-read-implementation.json"
 CONTEXT_IMPLEMENTATION = ROOT / "docs/sports-qa/context-read-implementation.json"
+NAVIGATION_IMPLEMENTATION = ROOT / "docs/sports-qa/navigation-implementation.json"
 DEFAULT_OUTPUT = ROOT / "docs/sports-qa/executable-baselines"
 PRIORITY_MODULES = {"M01", "M02", "M03", "M04", "M06", "M09", "A06", "A07", "A08"}
 RESTRICTED = {
@@ -153,6 +154,14 @@ def build_bundle(catalog):
         raise ValueError("Context slices do not match the draft suite")
     implementation["slices"] += context["slices"]
     implementation["context_suite_file"] = context["suite_file"]
+    navigation = json.loads(NAVIGATION_IMPLEMENTATION.read_text(encoding="utf8"))
+    if navigation["suite_file"] != "docs/sports-qa/suite.test5-navigation.json" or navigation["production_enabled"]:
+        raise ValueError("Unexpected navigation implementation scope")
+    navigation_suite = json.loads((ROOT / navigation["suite_file"]).read_text(encoding="utf8"))
+    if {c["case_id"] for c in navigation_suite["cases"]} != {s["case_id"] for s in navigation["slices"]}:
+        raise ValueError("Navigation slices do not match their draft suite")
+    implementation["slices"] += navigation["slices"]
+    implementation["navigation_suite_file"] = navigation["suite_file"]
     implementation["status"] = (
         "PARTIAL_SLICES_LIVE_VERIFIED_TEST5"
         if all(s["state"] == "LIVE_VERIFIED_TEST5" for s in implementation["slices"])
@@ -345,7 +354,7 @@ def task_markdown(tasks):
         "3. 每模块完成执行器、断言、数据选择、受控测试和套件草稿；人批准后真实执行，保留失败。",
         "4. ACCEPT-DAILY统一验收后，推进隔离写入/提测以及独立生产通道；生产定时仍未启用。",
         "",
-        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。局部片段的真实验证状态及Session证据见下列任务；5项父任务仍进行中，完整模板缺口不算通过。",
+        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。局部片段的真实验证状态及Session证据见下列任务；父任务的完整缺口不算通过。",
         "",
         "## 可直接导入的现有套件",
         "",
@@ -360,6 +369,7 @@ def task_markdown(tasks):
         "",
         "新增套件：[4项公开只读检查](../suite.test5-public-reads.json)，已单独真实验证；不代表完整模块通过，重新导入仍不继承批准。",
         "本批：[5项上下文与FAQ](../suite.test5-context.json)及[合并24项](../suite.test5-expanded-24.json)，真实执行及失败说明见[本批说明](../赛季阵容统计与FAQ执行说明.md)。合并24项包含原15项和先前4项，不重复计覆盖；审批状态以本机对应冻结记录为准。",
+        "下一批：[首页导航3项](../suite.test5-navigation.json)及[整合27项](../suite.test5-expanded-27.json)，新增范围待人核对批准；原24项逐条保留。B11只验证用户端球类状态及链接，API对照与全部目标页面仍待补。",
         "",
         "## 新基线开发任务",
         "",
@@ -407,6 +417,9 @@ def bundle_files():
         "baseline_sha256": digest(BASELINE),
         "partial_implementation_sha256": digest(IMPLEMENTATION),
         "context_implementation_sha256": digest(CONTEXT_IMPLEMENTATION),
+        "navigation_implementation_sha256": digest(NAVIGATION_IMPLEMENTATION),
+        "navigation_suite_sha256": digest(ROOT / "docs/sports-qa/suite.test5-navigation.json"),
+        "navigation_combined_suite_sha256": digest(ROOT / "docs/sports-qa/suite.test5-expanded-27.json"),
         "context_suite_sha256": digest(
             ROOT / "docs/sports-qa/suite.test5-context.json"
         ),

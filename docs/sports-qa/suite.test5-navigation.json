@@ -1,0 +1,83 @@
+{
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn",
+    "https://camelive-g3-test5.elelive.cn"
+  ],
+  "name": "体育Test5新增3项：首页导航、球类切换与响应式",
+  "cases": [
+    {
+      "case_id": "B10",
+      "title": "首页主体、必要标识资源、全局导航及页脚反馈返回",
+      "platform": "web",
+      "source_ref": "USER-20261206:首页导航继续开发；20261205实际Test5 DOM导航来源；本批新增范围待人工核对",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "site_navigation"
+        },
+        "assertions": [
+          {
+            "assertion_key": "navigation",
+            "type": "jsonpath",
+            "path": "$.checks.navigation_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-NAVIGATION-20261206:fixed-navigation",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B11",
+      "title": "足球篮球切换、选中态和本轮同球类比赛入口",
+      "platform": "web",
+      "source_ref": "USER-20261206:首页导航继续开发；20261205实际Test5 DOM导航来源；本批新增范围待人工核对",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "sport_switch"
+        },
+        "assertions": [
+          {
+            "assertion_key": "navigation",
+            "type": "jsonpath",
+            "path": "$.checks.navigation_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-NAVIGATION-20261206:fixed-navigation",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B12",
+      "title": "390与1440像素下导航触达、覆盖关系及横向布局",
+      "platform": "web",
+      "source_ref": "USER-20261206:首页导航继续开发；20261205实际Test5 DOM导航来源；本批新增范围待人工核对",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "responsive_navigation"
+        },
+        "assertions": [
+          {
+            "assertion_key": "navigation",
+            "type": "jsonpath",
+            "path": "$.checks.navigation_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-NAVIGATION-20261206:fixed-navigation",
+            "severity": "P0"
+          }
+        ]
+      }
+    }
+  ]
+}

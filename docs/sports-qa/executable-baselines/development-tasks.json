@@ -67,7 +67,7 @@
       "module_id": "M01",
       "title": "入口、TLS与首页主体",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -103,6 +103,17 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B10",
+          "parent_templates": [
+            "REG-M01-01",
+            "REG-M01-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "入口主体与必要标识资源；核对6类导航目标并从页脚进入反馈返回，未覆盖所有目标页面/资源"
+        }
       ]
     },
     {
@@ -110,7 +121,7 @@
       "module_id": "M01",
       "title": "全局导航与页脚入口",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -147,6 +158,17 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B10",
+          "parent_templates": [
+            "REG-M01-01",
+            "REG-M01-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "入口主体与必要标识资源；核对6类导航目标并从页脚进入反馈返回，未覆盖所有目标页面/资源"
+        }
       ]
     },
     {
@@ -154,7 +176,7 @@
       "module_id": "M01",
       "title": "足球与篮球首页切换",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -191,6 +213,16 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B11",
+          "parent_templates": [
+            "REG-M01-03"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "用户端标题/选中态/本轮比赛链接抽样及切回足球；API球类数据逐项对照仍待补"
+        }
       ]
     },
     {
@@ -198,7 +230,7 @@
       "module_id": "M01",
       "title": "移动与桌面基础布局",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -235,6 +267,16 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B12",
+          "parent_templates": [
+            "REG-M01-04"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "固定两档视口的关键导航中心触达和主体；未覆盖所有尺寸、系统字体或滚动场景"
+        }
       ]
     },
     {
@@ -6153,7 +6195,7 @@
     "schema_version": "1.0",
     "kind": "PARTIAL_IMPLEMENTATION_SLICES",
     "suite_file": "docs/sports-qa/suite.test5-public-reads.json",
-    "status": "PARTIAL_SLICES_LIVE_VERIFIED_TEST5",
+    "status": "MIXED_LIVE_VERIFIED_AND_PENDING_SLICES",
     "production_enabled": false,
     "slices": [
       {
@@ -6440,10 +6482,36 @@
             }
           ]
         }
+      },
+      {
+        "case_id": "B10",
+        "parent_templates": [
+          "REG-M01-01",
+          "REG-M01-02"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "入口主体与必要标识资源；核对6类导航目标并从页脚进入反馈返回，未覆盖所有目标页面/资源"
+      },
+      {
+        "case_id": "B11",
+        "parent_templates": [
+          "REG-M01-03"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "用户端标题/选中态/本轮比赛链接抽样及切回足球；API球类数据逐项对照仍待补"
+      },
+      {
+        "case_id": "B12",
+        "parent_templates": [
+          "REG-M01-04"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "固定两档视口的关键导航中心触达和主体；未覆盖所有尺寸、系统字体或滚动场景"
       }
     ],
     "full_templates_completed": false,
-    "context_suite_file": "docs/sports-qa/suite.test5-context.json"
+    "context_suite_file": "docs/sports-qa/suite.test5-context.json",
+    "navigation_suite_file": "docs/sports-qa/suite.test5-navigation.json"
   },
   "existing_runnable_suites": [
     {

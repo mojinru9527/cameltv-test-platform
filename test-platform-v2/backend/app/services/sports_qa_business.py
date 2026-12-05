@@ -20,8 +20,9 @@ from app.aiqe.services.node_executor import NodeExecution
 from app.services.sports_qa_auth import ADMIN_HEADERS, ADMIN_ORIGIN, SportsAuthError
 from app.services.sports_qa_evidence import sanitize_trace
 from app.services.sports_qa_match_selection import API, WEB, Links
-from app.services.sports_qa_public import PUBLIC_CASES, PUBLIC_MODES
+from app.services.sports_qa_public import PUBLIC_CASES, PUBLIC_MODES, PublicCheckStop
 from app.services.sports_qa_context import CONTEXT_CASES, CONTEXT_SPECS
+from app.services.sports_qa_navigation import NAVIGATION_CASES, NAVIGATION_SPECS
 
 API_HEADERS = {"node": "camel", "AppVersion": "20.0.0.0", "Device": "WEB", "region": "XM", "Accept-Language": "en"}
 FIXTURE_POSTS = {
@@ -32,6 +33,7 @@ FIXTURE_POSTS = {
 BUSINESS_CASES = {
     **PUBLIC_CASES,
     **CONTEXT_CASES,
+    **NAVIGATION_CASES,
     "S04": "news_api",
     "S05": "user_auth",
     "S08": "news_web",
@@ -191,10 +193,14 @@ class BusinessCheck:
                         "stack": traceback.format_exc(limit=12),
                     },
                 )
-                self.require("browser_journey", False)
-                self.execution.error_class = (
-                    "BROWSER_HTTP_ERROR" if isinstance(exc, BrowserDocumentError) else "BROWSER_BUSINESS_CHECK_FAILED"
-                )
+                if isinstance(exc, PublicCheckStop):
+                    self.checks["browser_journey"] = False
+                    self.execution.status, self.execution.error_class = exc.status, exc.code
+                else:
+                    self.require("browser_journey", False)
+                    self.execution.error_class = (
+                        "BROWSER_HTTP_ERROR" if isinstance(exc, BrowserDocumentError) else "BROWSER_BUSINESS_CHECK_FAILED"
+                    )
                 message = str(redact(str(exc), known_secrets=self.secrets))[:300]
                 self.execution.detail["error_message"] = f"{self.browser_step}：{type(exc).__name__}: {message}"
             finally:
@@ -634,6 +640,10 @@ def execute_business_check(inputs, policy, admin_client=None):
             from app.services.sports_qa_context import execute_context_check
 
             execute_context_check(check, mode, API_HEADERS)
+        elif mode in NAVIGATION_SPECS:
+            from app.services.sports_qa_navigation import execute_navigation_check
+
+            execute_navigation_check(check, mode)
         else:
             _news_check(check, mode, admin_client, inputs)
     except SportsAuthError as exc:

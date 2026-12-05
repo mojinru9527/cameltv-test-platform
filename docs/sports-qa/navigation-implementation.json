@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "kind": "PARTIAL_IMPLEMENTATION_SLICES",
+  "suite_file": "docs/sports-qa/suite.test5-navigation.json",
+  "combined_suite_file": "docs/sports-qa/suite.test5-expanded-27.json",
+  "status": "IMPLEMENTED_PENDING_HUMAN_APPROVAL_AND_LIVE_VERIFICATION",
+  "production_enabled": false,
+  "full_templates_completed": false,
+  "slices": [
+    {
+      "case_id": "B10",
+      "parent_templates": [
+        "REG-M01-01",
+        "REG-M01-02"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "入口主体与必要标识资源；核对6类导航目标并从页脚进入反馈返回，未覆盖所有目标页面/资源"
+    },
+    {
+      "case_id": "B11",
+      "parent_templates": [
+        "REG-M01-03"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "用户端标题/选中态/本轮比赛链接抽样及切回足球；API球类数据逐项对照仍待补"
+    },
+    {
+      "case_id": "B12",
+      "parent_templates": [
+        "REG-M01-04"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "固定两档视口的关键导航中心触达和主体；未覆盖所有尺寸、系统字体或滚动场景"
+    }
+  ]
+}

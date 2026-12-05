@@ -761,6 +761,24 @@ class PlaywrightDriver:
                 )
             )
 
+        def finish_trace() -> None:
+            if not self._trace_started or self._context is None:
+                return
+            try:
+                trace_path = directory / "trace.zip"
+                self._context.tracing.stop(path=str(trace_path))
+                add("trace.zip", "trace", trace_path.read_bytes(), "application/zip")
+            except Exception as exc:
+                if self._readonly_mode:
+                    self._evidence_errors.append(f"TRACE_CAPTURE_FAILED: {type(exc).__name__}")
+            finally:
+                self._trace_started = False
+
+        if self._readonly_mode:
+            # Business actions have finished. Do not record our own large
+            # page.content()/snapshot reads as duplicate Trace return values.
+            # Their complete DOM and screenshot remain separate evidence files.
+            finish_trace()
         try:
             html = self._page.content()
             add("dom.html", "dom", str(html).encode("utf-8"), "text/html")
@@ -806,13 +824,8 @@ class PlaywrightDriver:
             add("screenshot.png", "screenshot", screenshot.read_bytes(), "image/png")
         except Exception as exc:
             self._evidence_errors.append(f"SCREENSHOT: {type(exc).__name__}: {exc}"[:700])
-        if self._trace_started and self._context is not None:
-            try:
-                trace_path = directory / "trace.zip"
-                self._context.tracing.stop(path=str(trace_path))
-                add("trace.zip", "trace", trace_path.read_bytes(), "application/zip")
-            except Exception:
-                pass
+        if not self._readonly_mode:
+            finish_trace()
         return files
 
     def _prevalidate_targets(self, spec_input: dict[str, Any]) -> DriverResult | None:

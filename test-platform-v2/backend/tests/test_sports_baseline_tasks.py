@@ -60,12 +60,12 @@ def test_all_planned_templates_have_tickets_with_independent_admin_leaf_acceptan
             assert [s["scope"] for s in ticket["subchecks"]] == module["coverage_units"]
     subchecks = [s for t in tickets["tasks"] for s in t.get("subchecks", [])]
     assert len({s["check_id"] for s in subchecks}) == 254
-    assert sum(t["state"] == "IN_PROGRESS" for t in tickets["tasks"]) == 5
+    assert sum(t["state"] == "IN_PROGRESS" for t in tickets["tasks"]) == 9
     slices = tickets["new_implementation_slices"]["slices"]
     assert sum(s["state"] == "LIVE_VERIFIED_TEST5" for s in slices) == 9
-    assert sum(s["state"] == "IMPLEMENTED_NOT_LIVE_VERIFIED" for s in slices) == 0
-    assert all(s["verification"]["outcome"] == "PASS" for s in slices)
-    assert len({s["case_id"] for s in slices}) == 9
+    assert sum(s["state"] == "IMPLEMENTED_NOT_LIVE_VERIFIED" for s in slices) == 3
+    assert all(s["verification"]["outcome"] == "PASS" for s in slices if s["state"] == "LIVE_VERIFIED_TEST5")
+    assert len({s["case_id"] for s in slices}) == 12
 
 
 def test_dependency_graph_cannot_accept_missing_or_cyclic_tasks():

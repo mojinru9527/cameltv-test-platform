@@ -133,9 +133,12 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
                 reject("INVALID_BUSINESS_CHECK", "业务检查类型与固定用例不匹配", 422)
             from app.services.sports_qa_public import PREFIX, PUBLIC_SPECS
             from app.services.sports_qa_context import CONTEXT_SPECS, validate_context_case
+            from app.services.sports_qa_navigation import NAVIGATION_SPECS, validate_navigation_case
 
             if business in CONTEXT_SPECS:
                 validate_context_case(case, inputs, data.read_query_urls)
+            if business in NAVIGATION_SPECS:
+                validate_navigation_case(case, inputs, driver)
 
             if business in PUBLIC_SPECS:
                 public_spec = PUBLIC_SPECS[business]
