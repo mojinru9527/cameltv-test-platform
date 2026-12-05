@@ -1,5 +1,11 @@
 # 体育 QA Agent 设计与偏差说明
 
+## 2026-12-05：上下文业务检查
+
+新增sports_qa_context固定5个case/mode/platform/entry，禁止输入自定义ID、headers、JSON或步骤。API请求共用原SafeHttpExecutor，新增player/stat只读POST必须代码登记、套件列明、服务端精确路径和人工批准交集；不允许同步/初始化GET。原4项GET默认行为保持，Worker新增context/queries指纹，持续授权资产自动纳入新文件。
+
+最多3候选、最多两季、最多3阵容成员、14次API读取；错误响应和不一致不换样冲绿，缺数据/身份不可观察保持阻塞。FAQ从实际同站链接导航、展开与API一致内容，反馈仅查看再返回，不提交。复用已有public_selection/public_comparison诊断和体育回传白名单。模块级完整性与局部片段区分；新实现待真实验证，未借用原4项实测状态。
+
 ## 2026-12-05：真实FAQ与结果持久化契约
 
 实际FAQ list仅返回ID/标题，与共享FAQ DTO中正文属性可选一致；列表不应强制具备详情字段。必比字段保留en_title，en_content若在列表返回则仍比对，且同ID详情始终要求正文有实质文本。空串/仅空HTML明确失败，不是放宽HTTP或业务断言。操作URL、方法、目标和模式未改变。

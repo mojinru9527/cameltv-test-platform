@@ -8,6 +8,7 @@ READ_POST_URLS = frozenset(
         "https://camel-test5.elelive.cn:443/camel-service/ee/search/query",
         "https://camel-test5.elelive.cn:443/camel-service/ee/search/hot",
         "https://camel-test5.elelive.cn:443/camel-service/ee/search/recommend",
+        "https://camel-test5.elelive.cn:443/camel-service/ee/sports_live/player/stat",
     }
 )
 

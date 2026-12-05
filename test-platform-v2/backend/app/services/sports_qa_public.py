@@ -107,8 +107,15 @@ def _executor():
     )
 
 
-def _request(check, executor, path, params, headers, name):
-    check.browser_step = "读取列表并选择本轮数据" if name == "public-list" else "核对本轮同ID详情"
+def _request(check, executor, path, params, headers, name, *, method="GET", json_body=None, stage=None):
+    check.browser_step = stage or ("读取列表并选择本轮数据" if name == "public-list" else "核对本轮同ID详情")
+    if method not in {"GET", "POST"} or (method == "POST" and path != "/ee/sports_live/player/stat"):
+        _stop("PUBLIC_OPERATION_NOT_REVIEWED", "未登记的公开读取操作", blocked=True)
+    if method == "POST":
+        from app.services.sports_qa_queries import query_target
+
+        if query_target(PREFIX + path) not in check.policy.read_post_urls:
+            _stop("PUBLIC_QUERY_NOT_AUTHORIZED", "球员统计查询未获得服务端逐地址授权", blocked=True)
     expiry = check.policy.expires_at
     if expiry is not None and expiry.replace(tzinfo=expiry.tzinfo or UTC) <= datetime.now(UTC):
         check.execution.detail["transport_error"] = "TARGET_POLICY_EXPIRED"
@@ -117,10 +124,11 @@ def _request(check, executor, path, params, headers, name):
     policy = replace(check.policy, max_redirects=0)
     result = executor.request(
         SafeRequest(
-            method="GET",
+            method=method,
             url=PREFIX + path,
             params=params,
             headers=headers,
+            json_body=json_body,
             timeout_ms=min(policy.read_timeout_ms, 15000),
         ),
         policy,

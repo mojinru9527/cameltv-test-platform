@@ -50,6 +50,8 @@ def _runtime_fingerprints():
         "comparison": REPO_BACKEND / "app/services/sports_qa_comparison.py",
         "completion": REPO_BACKEND / "app/services/sports_qa_completion.py",
         "public_read": REPO_BACKEND / "app/services/sports_qa_public.py",
+        "context_read": REPO_BACKEND / "app/services/sports_qa_context.py",
+        "read_queries": REPO_BACKEND / "app/services/sports_qa_queries.py",
         "evidence": REPO_BACKEND / "app/services/sports_qa_evidence.py",
         "recovery": REPO_BACKEND / "app/services/sports_qa_recovery.py",
         "service": REPO_BACKEND / "app/services/sports_qa_service.py",

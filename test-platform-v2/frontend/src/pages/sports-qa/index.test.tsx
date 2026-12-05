@@ -31,6 +31,22 @@ beforeEach(() => {
 })
 
 describe('体育专项入口', () => {
+  it('按业务名称展示赛季上下文的预期与实际', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-context', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'FAIL', run_id: 'run-context',
+      passed: 0, first_passed: 0, total: 1, preflight: {}, consistency: [], defect_drafts: [],
+      cases: [{ case_id: 'B05', title: '赛季上下文', outcome: 'FAIL', reasons: [], artifact_ids: [], diagnostic: {
+        code: 'CONTEXT_ENTITY_MISMATCH', message: '赛季身份不符', target_url: 'https://test.example/season',
+        public_selection: { mode: 'season_context', status: 'SELECTED', candidate_rows: 12, entity: { id: 'league-1' } },
+        public_comparison: { identity: { expected: 'league-1', actual: 'league-1' }, fields: {
+          season_ids: { expected: ['season-current', 'season-previous'], actual: ['season-current', 'wrong-season'] },
+        } },
+      } }] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    expect(await screen.findByText(/本轮自动选数：联赛赛季/)).toBeTruthy()
+    expect(screen.getByText(/本轮赛季：预期.*season-previous.*实际.*wrong-season/)).toBeTruthy()
+  })
   it('展示本轮自动选数和同ID内容差异，长正文仅展示预览', async () => {
     mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-public', status: 'COMPLETED' }])
     mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'FAIL', run_id: 'run-public',

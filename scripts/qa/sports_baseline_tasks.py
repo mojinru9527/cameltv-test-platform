@@ -19,6 +19,7 @@ from scripts.qa.sports_baseline_inventory import CATALOG, load_catalog
 
 BASELINE = ROOT / "docs/sports-qa/suite.test5-completion.json"
 IMPLEMENTATION = ROOT / "docs/sports-qa/public-read-implementation.json"
+CONTEXT_IMPLEMENTATION = ROOT / "docs/sports-qa/context-read-implementation.json"
 DEFAULT_OUTPUT = ROOT / "docs/sports-qa/executable-baselines"
 PRIORITY_MODULES = {"M01", "M02", "M03", "M04", "M06", "M09", "A06", "A07", "A08"}
 RESTRICTED = {
@@ -137,6 +138,22 @@ def build_bundle(catalog):
         raise ValueError(
             "Partial implementation manifest does not match its draft suite"
         )
+    context = json.loads(CONTEXT_IMPLEMENTATION.read_text(encoding="utf8"))
+    if (
+        context["suite_file"] != "docs/sports-qa/suite.test5-context.json"
+        or context["production_enabled"]
+    ):
+        raise ValueError("Unexpected context implementation scope")
+    context_suite = json.loads(
+        (ROOT / context["suite_file"]).read_text(encoding="utf8")
+    )
+    if {c["case_id"] for c in context_suite["cases"]} != {
+        s["case_id"] for s in context["slices"]
+    }:
+        raise ValueError("Context slices do not match the draft suite")
+    implementation["slices"] += context["slices"]
+    implementation["context_suite_file"] = context["suite_file"]
+    implementation["status"] = "MIXED_LIVE_VERIFIED_AND_PENDING_SLICES"
     suites = {"daily-test5.json": deepcopy(baseline)}
     tickets = []
     foundation = [
@@ -324,7 +341,7 @@ def task_markdown(tasks):
         "3. 每模块完成执行器、断言、数据选择、受控测试和套件草稿；人批准后真实执行，保留失败。",
         "4. ACCEPT-DAILY统一验收后，推进隔离写入/提测以及独立生产通道；生产定时仍未启用。",
         "",
-        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。首批4个API片段已在Test5真实验证，关联5项开发任务仍进行中；完整模板缺口不算通过。",
+        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。原4个API片段已真实验证，新增5项上下文/FAQ入口待人工批准及真实运行；5项父任务仍进行中，完整模板缺口不算通过。",
         "",
         "## 可直接导入的现有套件",
         "",
@@ -338,6 +355,7 @@ def task_markdown(tasks):
     lines += [
         "",
         "新增套件：[4项公开只读检查](../suite.test5-public-reads.json)，已单独真实验证；不代表完整模块通过或19项合并回归，重新导入仍不继承批准。",
+        "下一批：[5项上下文与FAQ](../suite.test5-context.json)及[合并24项](../suite.test5-expanded-24.json)，均待新的冻结范围人工批准；合并24项包含原15项和先前4项，不重复计覆盖。",
         "",
         "## 新基线开发任务",
         "",
@@ -346,7 +364,7 @@ def task_markdown(tasks):
         lines += [
             f"### {task['task_id']} — {task['title']}",
             "",
-            f"状态：{'进行中（部分API片段已真实验证，完整范围待补）' if task['state'] == 'IN_PROGRESS' else '未开始'}；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
+            f"状态：{'进行中（部分已真实验证，新增片段待审批；完整范围待补）' if task['state'] == 'IN_PROGRESS' else '未开始'}；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
             "",
         ]
         for partial in task.get("implementation_slices", []):
@@ -384,6 +402,13 @@ def bundle_files():
         "catalog_sha256": digest(CATALOG),
         "baseline_sha256": digest(BASELINE),
         "partial_implementation_sha256": digest(IMPLEMENTATION),
+        "context_implementation_sha256": digest(CONTEXT_IMPLEMENTATION),
+        "context_suite_sha256": digest(
+            ROOT / "docs/sports-qa/suite.test5-context.json"
+        ),
+        "combined_suite_sha256": digest(
+            ROOT / "docs/sports-qa/suite.test5-expanded-24.json"
+        ),
         "partial_suite_sha256": digest(
             ROOT / tasks["new_implementation_slices"]["suite_file"]
         ),
@@ -395,6 +420,10 @@ def bundle_files():
         "runnable_unique_cases": len(suites["daily-test5.json"]["cases"]),
         "new_live_verified_slices": sum(
             s["state"] == "LIVE_VERIFIED_TEST5"
+            for s in tasks["new_implementation_slices"]["slices"]
+        ),
+        "pending_live_verification_slices": sum(
+            s["state"] != "LIVE_VERIFIED_TEST5"
             for s in tasks["new_implementation_slices"]["slices"]
         ),
         "new_implementation_templates": tasks["implementation_templates"],

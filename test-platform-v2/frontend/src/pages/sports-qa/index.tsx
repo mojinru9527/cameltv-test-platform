@@ -16,8 +16,8 @@ const labels: Record<string, string> = {
   CONSISTENT: '一致', INCONSISTENT: '不一致', UNVERIFIABLE: '无法验证',
 }
 const text = (value: string) => labels[value] ?? value
-const publicModules: Record<string, string> = { public_competition: '联赛', public_team: '球队', public_player: '球员', public_faq: 'FAQ' }
-const publicFields: Record<string, string> = { name: '名称', en_title: '英文标题', en_content: '英文内容' }
+const publicModules: Record<string, string> = { public_competition: '联赛', public_team: '球队', public_player: '球员', public_faq: 'FAQ', season_context: '联赛赛季', team_roster: '球队阵容', player_season_stats: '球员赛季统计', faq_entry: 'FAQ页面入口', faq_pagination: 'FAQ翻页' }
+const publicFields: Record<string, string> = { name: '名称', en_title: '英文标题', en_content: '英文内容', competition_id: '联赛ID', season_id: '赛季ID', season_ids: '本轮赛季', player_id: '球员ID', team_id: '球队ID', sample_player_ids: '抽样球员ID', returned_to_faq: '已返回FAQ', page: '页码', faq_id: 'FAQ标识' }
 const previewValue = (value: unknown) => String(typeof value === 'string' ? value : JSON.stringify(value) ?? '缺失').slice(0, 160)
 
 export function SportsQaEntry({ versionTaskId }: { versionTaskId: number }) {

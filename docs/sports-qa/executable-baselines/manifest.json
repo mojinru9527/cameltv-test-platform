@@ -5,8 +5,11 @@
   "catalog_sha256": "3000a8777aca27185087ebe1cffc53ba23ff6d52549de7f6222c399344184a04",
   "baseline_sha256": "12ea6a64e16aee431bc5f416a8925b9e1b3704646f1221cca618add174e70f5e",
   "partial_implementation_sha256": "19ed415c655ac5bd1027a4f2a50f23ab0a373ac6d4834152097d64d5af4b2d36",
+  "context_implementation_sha256": "d5911a6d62989f8669a478c4b9e8125e771198a260d9749178b731939eb5df91",
+  "context_suite_sha256": "489abf126055dffc54d0f28c54863dd340733821de47be85c201c1cea6b8c029",
+  "combined_suite_sha256": "5f978f8184aa9299e7f017276432fee6b9308fc4c9a9ebdbca6c9d7d00d765f5",
   "partial_suite_sha256": "65c789519890b1be3709c9b90a4b715b17d8f204e5a7db94174c7b638aff4baf",
-  "generator_sha256": "4f15f6f34ab808aeea77f0fd9006a0438d3da3b6885c46d7ee58dcbb3ca774e4",
+  "generator_sha256": "a200adc6595903ee2dd58cc9bbf216bd3a90e1450030558ddeec50eac5ebb718",
   "files": {
     "daily-test5.json": "12ea6a64e16aee431bc5f416a8925b9e1b3704646f1221cca618add174e70f5e",
     "module-m01-test5.json": "f066583cbce9d63f18f7e0d4cf4be472964c716d1ba8ee1cd3a71223d09f7729",
@@ -16,11 +19,12 @@
     "module-m06-test5.json": "40903d64f4a8e617eb7e61a9d80f05a4bf6cdbd7057dc7a1bdb359be06fd4c0a",
     "module-a06-test5.json": "6241c52d98df02f218423ad096ed068a6f69de91df33f060a2fdf9088b346e4e",
     "module-a16-test5.json": "ca32df9c3478642d2237fd7b03a273858c22b797d884d3ff99add495a4781856",
-    "development-tasks.json": "ffca282002acbd95d6d3fae470fc407c85f46590f78037b4819572bf93c940cb",
-    "开发任务单.md": "5f88662b34bba822f13fff71f4b1af4d1731cf5b6223b333795c378b9df3c9d5"
+    "development-tasks.json": "acda794516e4d1666070140ec4608b8555ac741fc2f9e001eeabeb5ed0dc7f1a",
+    "开发任务单.md": "2e5379f7b2f813e635b212acc988120de86770ac43841bb9243fdbca756c2840"
   },
   "runnable_unique_cases": 15,
   "new_live_verified_slices": 4,
+  "pending_live_verification_slices": 5,
   "new_implementation_templates": 104,
   "expanded_new_subchecks": 254,
   "production_suite_created": false,

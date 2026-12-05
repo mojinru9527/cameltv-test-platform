@@ -478,6 +478,14 @@
             "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
             "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
           }
+        },
+        {
+          "case_id": "B05",
+          "parent_templates": [
+            "REG-M03-01"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "两赛季积分表上下文和结构；联赛前端切换/赛程/榜单仍待补"
         }
       ]
     },
@@ -542,6 +550,14 @@
             "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
             "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
           }
+        },
+        {
+          "case_id": "B06",
+          "parent_templates": [
+            "REG-M03-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "当前阵容四位置组及最多3位成员归属；历史赛季/战绩和完整成员独立真值仍待补"
         }
       ]
     },
@@ -606,6 +622,14 @@
             "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
             "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
           }
+        },
+        {
+          "case_id": "B07",
+          "parent_templates": [
+            "REG-M03-03"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "两赛季球员统计身份、数值类型和基础约束；独立统计真值及前端仍待补"
         }
       ]
     },
@@ -1610,6 +1634,15 @@
             "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
             "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
           }
+        },
+        {
+          "case_id": "B09",
+          "parent_templates": [
+            "REG-M09-01",
+            "REG-M09-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "FAQ前两页去重和第二页详情身份；全部分页、分类和语言矩阵仍待补"
         }
       ]
     },
@@ -1674,6 +1707,23 @@
             "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
             "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
           }
+        },
+        {
+          "case_id": "B08",
+          "parent_templates": [
+            "REG-M09-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "个人中心进入FAQ、展开API对应标题正文、进入反馈并返回；不提交表单"
+        },
+        {
+          "case_id": "B09",
+          "parent_templates": [
+            "REG-M09-01",
+            "REG-M09-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "FAQ前两页去重和第二页详情身份；全部分页、分类和语言矩阵仍待补"
         }
       ]
     },
@@ -5893,7 +5943,7 @@
     "schema_version": "1.0",
     "kind": "PARTIAL_IMPLEMENTATION_SLICES",
     "suite_file": "docs/sports-qa/suite.test5-public-reads.json",
-    "status": "API_SLICES_LIVE_VERIFIED_TEST5",
+    "status": "MIXED_LIVE_VERIFIED_AND_PENDING_SLICES",
     "production_enabled": false,
     "slices": [
       {
@@ -5964,9 +6014,51 @@
           "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
           "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
         }
+      },
+      {
+        "case_id": "B05",
+        "parent_templates": [
+          "REG-M03-01"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "两赛季积分表上下文和结构；联赛前端切换/赛程/榜单仍待补"
+      },
+      {
+        "case_id": "B06",
+        "parent_templates": [
+          "REG-M03-02"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "当前阵容四位置组及最多3位成员归属；历史赛季/战绩和完整成员独立真值仍待补"
+      },
+      {
+        "case_id": "B07",
+        "parent_templates": [
+          "REG-M03-03"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "两赛季球员统计身份、数值类型和基础约束；独立统计真值及前端仍待补"
+      },
+      {
+        "case_id": "B08",
+        "parent_templates": [
+          "REG-M09-02"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "个人中心进入FAQ、展开API对应标题正文、进入反馈并返回；不提交表单"
+      },
+      {
+        "case_id": "B09",
+        "parent_templates": [
+          "REG-M09-01",
+          "REG-M09-02"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "FAQ前两页去重和第二页详情身份；全部分页、分类和语言矩阵仍待补"
       }
     ],
-    "full_templates_completed": false
+    "full_templates_completed": false,
+    "context_suite_file": "docs/sports-qa/suite.test5-context.json"
   },
   "existing_runnable_suites": [
     {

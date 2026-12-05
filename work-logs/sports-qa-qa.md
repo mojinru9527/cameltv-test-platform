@@ -1,5 +1,13 @@
 # 体育测试 Agent QA 记录
 
+## 2026-12-05：赛季、阵容、统计及FAQ批次待实测
+
+整组212项相关后端通过：context/context_pipeline/public/public_pipeline/qa/recurring/baseline/match_selection/business/completion/baseline_tasks/baseline_inventory。其后补充空联赛/赛季返回null的候选处理，新上下文26项复核通过，不与整组重叠累加。前端18项、typecheck、ESLint、构建13.72秒通过；Ruff395/768、mypy89/193质量门禁无新增问题，全app F821及新增文件Ruff通过。浏览器用本地HTTP夹具走真实My→FAQ展开→Feedback→返回并保存截图Trace；统计经实际Runner/服务端授权/上传DB/最终报告验证，不仅测试执行器函数。
+
+覆盖错误赛季/联赛/球队身份、无效统计/首发超总出场、分页重复/页码、无足够数据、未登记服务端读取路径、caller自定义ID/headers/JSON/危险入口等。原15项节点在24项中逐条保持，旧4项真实记录不改；新增5项只标实现未实测，9个实现片段中仍仅4个有历史真实验证。
+
+新独立5项74c8a514（e8260b2e）与整合24项f324fa4f（5df94cff）均已导入未批准，预检只待APPROVAL_REQUIRED。体育项目1/环境1目标策略v4→v5只read_post_urls加player/stat，主机/CIDR/TLS/方法/预算均未改。仅本机控制面操作，未向新目标发起测试，未自动批准或创建周期。核对文件在artifacts/sports-qa/20261205/context-baseline。原有loop-scope/收集警告与构建vendor提示不改，未称全仓CI或全104模板完成。
+
 ## 2026-12-05：人工批准4项真实测试与修正复核
 
 页面核实用户批准4项至2026-12-06 15:16:07北京时间后，由实际页面启动首轮Session75b63a91（Run0650632c）。结果3通过/1阻塞，21份证据；未冒称全通过。B04列表HTTP200/status200/total12/records10，只有id/weight/en_title，首版误要求列表en_content导致PUBLIC_FIXTURE_EMPTY，不是测试环境缺FAQ。另发现执行器有选择/对比信息，但摄取体育结果白名单未保存新键，导致页面丢失解释。
