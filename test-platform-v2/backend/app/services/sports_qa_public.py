@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, datetime
+from html import unescape
 from typing import NotRequired, TypedDict
 
 import httpx
@@ -29,6 +31,8 @@ class PublicReadSpec(TypedDict):
     query: str
     identity: str
     fields: tuple[str, ...]
+    optional_list_fields: NotRequired[tuple[str, ...]]
+    required_detail_fields: NotRequired[tuple[str, ...]]
     detail_list: bool
 
 
@@ -71,7 +75,9 @@ PUBLIC_SPECS: dict[str, PublicReadSpec] = {
         "detail": "/ee/faq/one",
         "query": "id",
         "identity": "id",
-        "fields": ("en_title", "en_content"),
+        "fields": ("en_title",),
+        "optional_list_fields": ("en_content",),
+        "required_detail_fields": ("en_content",),
         "detail_list": False,
     },
 }
@@ -198,13 +204,15 @@ def _select(check, rows, spec, mode):
     for row in rows:
         identity = row.get(spec["identity"])
         if any(
-            row.get(key) is not None and not isinstance(row[key], str) for key in (spec["identity"], *spec["fields"])
+            row.get(key) is not None and not isinstance(row[key], str)
+            for key in (spec["identity"], *spec["fields"], *spec.get("optional_list_fields", ()))
         ):
             _stop("PUBLIC_RECORD_INVALID", "候选实体身份或观察字段类型不符合契约")
         # Optional properties may be absent; only fully observable entities are eligible.
         if not _identity(identity) or not all(isinstance(row.get(k), str) and row[k].strip() for k in spec["fields"]):
             continue
         selected = {"id": identity, **{key: row[key] for key in spec["fields"]}}
+        selected.update({key: row[key] for key in spec.get("optional_list_fields", ()) if row.get(key) is not None})
         if identity in candidates and candidates[identity] != selected:
             _stop("PUBLIC_AMBIGUOUS_ENTITY", "同一候选ID存在不同字段值，不能任意挑选一条")
         candidates[identity] = selected
@@ -263,14 +271,24 @@ def execute_public_check(check, mode, headers, *, executor=None):
             detail = detail[0]
         if not isinstance(detail, dict):
             _stop("PUBLIC_DETAIL_INVALID", "详情不是契约对象")
+        compared_fields = (*spec["fields"], *(key for key in spec.get("optional_list_fields", ()) if key in selected))
         observations = {
             "identity": {"expected": selected["id"], "actual": detail.get("id")},
-            "fields": {key: {"expected": selected[key], "actual": detail.get(key)} for key in spec["fields"]},
+            "fields": {key: {"expected": selected[key], "actual": detail.get(key)} for key in compared_fields},
         }
+        for key in spec.get("required_detail_fields", ()):
+            observations["fields"].setdefault(
+                key, {"expected": "非空英文正文（列表未提供正文）", "actual": detail.get(key)}
+            )
         check.execution.detail["public_comparison"] = observations
         check.evidence("public-comparison.json", "response", observations)
-        if detail.get("id") != selected["id"] or any(detail.get(key) != selected[key] for key in spec["fields"]):
+        if detail.get("id") != selected["id"] or any(detail.get(key) != selected[key] for key in compared_fields):
             _stop("PUBLIC_ENTITY_MISMATCH", "详情ID或字段与本轮选定列表记录不一致，详见对比证据")
+        if any(
+            not isinstance(detail.get(key), str) or not unescape(re.sub(r"<[^>]+>", "", detail[key])).strip()
+            for key in spec.get("required_detail_fields", ())
+        ):
+            _stop("PUBLIC_DETAIL_CONTENT_MISSING", "详情没有可核对的英文正文，未把只有标题或空HTML当完整FAQ通过")
         check.checks["public_read_consistent"] = True
     except PublicCheckStop as exc:
         check.execution.status, check.execution.error_class = exc.status, exc.code

@@ -30,6 +30,8 @@ def payload(mode, identity="fresh-id"):
     if mode == "public_faq":
         listing.update(total=1, current=1)
     detail = {**row, "id": identity}
+    if mode == "public_faq":
+        detail["en_content"] = "Observable FAQ content"
     return listing, [detail] if spec["detail_list"] else detail
 
 
@@ -145,10 +147,22 @@ def test_http200_alone_cannot_pass_and_business_errors_are_visible(monkeypatch, 
 
 def test_faq_content_mismatch_and_invalid_pagination_fail(monkeypatch):
     listing, detail = payload("public_faq")
-    result, _ = run_check(monkeypatch, "public_faq", detail={**detail, "en_content": "different"})
+    listing["records"][0]["en_content"] = "Original listed body"
+    result, _ = run_check(monkeypatch, "public_faq", listing=listing, detail={**detail, "en_content": "different"})
     assert result.error_class == "PUBLIC_ENTITY_MISMATCH"
     result, calls = run_check(monkeypatch, "public_faq", listing={**listing, "total": 0})
     assert result.error_class == "PUBLIC_PAGE_INVALID" and len(calls) == 1
+
+
+@pytest.mark.parametrize("content", [None, "", "<p>&nbsp;</p>", "Substantive FAQ answer"])
+def test_faq_list_can_omit_body_but_detail_must_have_real_content(monkeypatch, content):
+    listing, detail = payload("public_faq")
+    assert "en_content" not in listing["records"][0]
+    result, calls = run_check(monkeypatch, "public_faq", listing=listing, detail={**detail, "en_content": content})
+    assert len(calls) == 2
+    assert result.status == ("PASSED" if content == "Substantive FAQ answer" else "FAILED")
+    if result.status == "FAILED":
+        assert result.error_class == "PUBLIC_DETAIL_CONTENT_MISSING"
 
 
 @pytest.mark.parametrize(

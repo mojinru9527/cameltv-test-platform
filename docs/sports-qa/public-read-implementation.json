@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "kind": "PARTIAL_IMPLEMENTATION_SLICES",
   "suite_file": "docs/sports-qa/suite.test5-public-reads.json",
-  "status": "IMPLEMENTED_PENDING_HUMAN_APPROVAL_AND_LIVE_VERIFICATION",
+  "status": "API_SLICES_LIVE_VERIFIED_TEST5",
   "production_enabled": false,
   "slices": [
     {
@@ -10,24 +10,51 @@
       "parent_templates": [
         "REG-M03-01"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "联赛列表与同ID名称；未覆盖赛季/积分/赛程/前端切换"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "联赛列表与同ID名称；未覆盖赛季/积分/赛程/前端切换",
+      "verification": {
+        "session_id": "bd8fe265-3b18-40bc-bc64-15da0afbe2d1",
+        "run_id": "277e9943-a678-4a49-b59a-097021347234",
+        "outcome": "PASS",
+        "evidence_count": 6,
+        "suite_checksum": "0de63ef963ad1a8ec2b1e43ba89a333fe6e8296ca01874625d2da7cecae8072b",
+        "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
+        "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
+      }
     },
     {
       "case_id": "B02",
       "parent_templates": [
         "REG-M03-02"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "热门球队与同ID名称；未覆盖阵容/战绩/赛季/前端页面"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "热门球队与同ID名称；未覆盖阵容/战绩/赛季/前端页面",
+      "verification": {
+        "session_id": "bd8fe265-3b18-40bc-bc64-15da0afbe2d1",
+        "run_id": "277e9943-a678-4a49-b59a-097021347234",
+        "outcome": "PASS",
+        "evidence_count": 6,
+        "suite_checksum": "0de63ef963ad1a8ec2b1e43ba89a333fe6e8296ca01874625d2da7cecae8072b",
+        "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
+        "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
+      }
     },
     {
       "case_id": "B03",
       "parent_templates": [
         "REG-M03-03"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "热门球员与同ID名称；未覆盖所属关系/赛季统计/前端页面"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "热门球员与同ID名称；未覆盖所属关系/赛季统计/前端页面",
+      "verification": {
+        "session_id": "bd8fe265-3b18-40bc-bc64-15da0afbe2d1",
+        "run_id": "277e9943-a678-4a49-b59a-097021347234",
+        "outcome": "PASS",
+        "evidence_count": 6,
+        "suite_checksum": "0de63ef963ad1a8ec2b1e43ba89a333fe6e8296ca01874625d2da7cecae8072b",
+        "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
+        "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
+      }
     },
     {
       "case_id": "B04",
@@ -35,8 +62,18 @@
         "REG-M09-01",
         "REG-M09-02"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "FAQ第一页及同ID英文标题/正文；未覆盖分类/加载更多/多语言/页面入口返回"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "FAQ第一页及同ID英文标题/正文；未覆盖分类/加载更多/多语言/页面入口返回",
+      "verification": {
+        "session_id": "bd8fe265-3b18-40bc-bc64-15da0afbe2d1",
+        "run_id": "277e9943-a678-4a49-b59a-097021347234",
+        "outcome": "PASS",
+        "evidence_count": 6,
+        "suite_checksum": "0de63ef963ad1a8ec2b1e43ba89a333fe6e8296ca01874625d2da7cecae8072b",
+        "first_session_id": "75b63a91-7af3-4575-832c-72dece183be5",
+        "report": "artifacts/sports-qa/20261205/public-baseline/real-round-2/report.json"
+      }
     }
-  ]
+  ],
+  "full_templates_completed": false
 }

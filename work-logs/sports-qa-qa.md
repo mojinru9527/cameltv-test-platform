@@ -1,5 +1,17 @@
 # 体育测试 Agent QA 记录
 
+## 2026-12-05：人工批准4项真实测试与修正复核
+
+页面核实用户批准4项至2026-12-06 15:16:07北京时间后，由实际页面启动首轮Session75b63a91（Run0650632c）。结果3通过/1阻塞，21份证据；未冒称全通过。B04列表HTTP200/status200/total12/records10，只有id/weight/en_title，首版误要求列表en_content导致PUBLIC_FIXTURE_EMPTY，不是测试环境缺FAQ。另发现执行器有选择/对比信息，但摄取体育结果白名单未保存新键，导致页面丢失解释。
+
+修正列表与详情字段前提，保留同ID同标题及详情实质正文要求，列表提供正文仍比对；体育白名单补public_selection/public_comparison/transport_error并保留原脱敏，非体育分支不变。新增真实Runner上传→DB→report正反例，避免只测两端而漏中间。首轮Job及报告未回填。
+
+同一批准及套件指纹0de63ef9复核Sessionbd8fe265（Run277e9943），4/4通过、首轮尝试各1、每项6份共24份证据。两轮45文件SHA256逐份验证；复核4项全部匹配15份当前执行源码指纹。自动发现联赛396条、球队90条、球员41条、FAQ第一页10条后固定ID；无固定赛事依赖。没有业务账号登录、数据写入、生产访问、周期创建或授权续期。
+
+本轮分组127项相关后端检查通过：public/pipeline/qa/recurring共101，通用外部回报/执行链8，任务与账本18；各组不重叠。Ruff395/768、mypy89/193门禁通过，新增文件Ruff及生成资产一致性通过。前端未修改，沿用此前17项与构建结果；实际页面重新核对复核轮4/4、四组选数ID/字段对比、FAQ正文预览和6份证据入口均可见。原有收集/loop-scope提示保留，未称全仓CI。
+
+报告：artifacts/sports-qa/20261205/public-baseline/新增4项基线-真实测试报告.md；包含两轮原始JSON、21/24证据索引、evidence-audit.json及最终指纹。4个实现片段改为LIVE_VERIFIED_TEST5，5个父任务继续进行中；完整104模板、19项合并回归与生产巡检未因此完成。
+
 ## 2026-12-05续：首批4项公开读开发验证
 
 9个相关文件最终整组181项通过：public、baseline_inventory、baseline_tasks、baseline、match_selection、completion、business、recurring、qa。其后增加错误业务状态对象的安全诊断用例，新模块最终39项通过；重叠范围不累计成220项。前端体育页面/周期面板17项、typecheck、ESLint和构建通过（24.21秒）；最终新模块Ruff及全app F821通过，质量门禁Ruff395/768、mypy89/193，无新增问题。

@@ -324,7 +324,7 @@ def task_markdown(tasks):
         "3. 每模块完成执行器、断言、数据选择、受控测试和套件草稿；人批准后真实执行，保留失败。",
         "4. ACCEPT-DAILY统一验收后，推进隔离写入/提测以及独立生产通道；生产定时仍未启用。",
         "",
-        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。首批4个API片段已实现待人工批准及真实验证，关联5项开发任务进行中；其余未开始，缺口不算通过。",
+        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。首批4个API片段已在Test5真实验证，关联5项开发任务仍进行中；完整模板缺口不算通过。",
         "",
         "## 可直接导入的现有套件",
         "",
@@ -337,7 +337,7 @@ def task_markdown(tasks):
         )
     lines += [
         "",
-        "新增草稿：[4项公开只读检查](../suite.test5-public-reads.json)，仅基础资料/FAQ同ID字段核对，不代表完整模块通过；不继承旧批准。",
+        "新增套件：[4项公开只读检查](../suite.test5-public-reads.json)，已单独真实验证；不代表完整模块通过或19项合并回归，重新导入仍不继承批准。",
         "",
         "## 新基线开发任务",
         "",
@@ -346,12 +346,12 @@ def task_markdown(tasks):
         lines += [
             f"### {task['task_id']} — {task['title']}",
             "",
-            f"状态：{'进行中（部分API片段已实现，未真实验收）' if task['state'] == 'IN_PROGRESS' else '未开始'}；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
+            f"状态：{'进行中（部分API片段已真实验证，完整范围待补）' if task['state'] == 'IN_PROGRESS' else '未开始'}；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
             "",
         ]
         for partial in task.get("implementation_slices", []):
             lines += [
-                f"已实现待验收片段 {partial['case_id']}：{partial['scope']}。",
+                f"片段 {partial['case_id']}（{partial['state']}）：{partial['scope']}。",
                 "",
             ]
         if task.get("data_strategy"):
@@ -393,6 +393,10 @@ def bundle_files():
             for name, content in files.items()
         },
         "runnable_unique_cases": len(suites["daily-test5.json"]["cases"]),
+        "new_live_verified_slices": sum(
+            s["state"] == "LIVE_VERIFIED_TEST5"
+            for s in tasks["new_implementation_slices"]["slices"]
+        ),
         "new_implementation_templates": tasks["implementation_templates"],
         "expanded_new_subchecks": tasks["expanded_new_subchecks"],
         "production_suite_created": False,
@@ -460,6 +464,7 @@ def main():
                 key: result[key]
                 for key in (
                     "runnable_unique_cases",
+                    "new_live_verified_slices",
                     "new_implementation_templates",
                     "expanded_new_subchecks",
                     "production_suite_created",
