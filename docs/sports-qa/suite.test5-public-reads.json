@@ -1,0 +1,106 @@
+{
+  "name": "体育Test5新增4项公开只读基线：联赛/球队/球员/FAQ",
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn"
+  ],
+  "cases": [
+    {
+      "case_id": "B01",
+      "title": "联赛列表自动选取与同ID基础资料",
+      "platform": "api",
+      "source_ref": "Test5 camel-service OpenAPI；首批公开只读检查设计20261205（新范围待人工核对及真实验证）",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/list_competition",
+          "sports_business_check": "public_competition"
+        },
+        "assertions": [
+          {
+            "assertion_key": "same_entity_content",
+            "type": "jsonpath",
+            "path": "$.checks.public_read_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-PUBLIC-READS-20261205:B01:same-ID-and-list-detail-fields",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B02",
+      "title": "热门球队自动选取与同ID基础资料",
+      "platform": "api",
+      "source_ref": "Test5 camel-service OpenAPI；首批公开只读检查设计20261205（新范围待人工核对及真实验证）",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/hot_team",
+          "sports_business_check": "public_team"
+        },
+        "assertions": [
+          {
+            "assertion_key": "same_entity_content",
+            "type": "jsonpath",
+            "path": "$.checks.public_read_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-PUBLIC-READS-20261205:B02:same-ID-and-list-detail-fields",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B03",
+      "title": "热门球员自动选取与同ID基础资料",
+      "platform": "api",
+      "source_ref": "Test5 camel-service OpenAPI；首批公开只读检查设计20261205（新范围待人工核对及真实验证）",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/player/hot-players",
+          "sports_business_check": "public_player"
+        },
+        "assertions": [
+          {
+            "assertion_key": "same_entity_content",
+            "type": "jsonpath",
+            "path": "$.checks.public_read_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-PUBLIC-READS-20261205:B03:same-ID-and-list-detail-fields",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B04",
+      "title": "FAQ分页选取与同ID英文标题内容",
+      "platform": "api",
+      "source_ref": "Test5 camel-service OpenAPI；首批公开只读检查设计20261205（新范围待人工核对及真实验证）",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/faq/list",
+          "sports_business_check": "public_faq"
+        },
+        "assertions": [
+          {
+            "assertion_key": "same_entity_content",
+            "type": "jsonpath",
+            "path": "$.checks.public_read_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-PUBLIC-READS-20261205:B04:same-ID-and-list-detail-fields",
+            "severity": "P0"
+          }
+        ]
+      }
+    }
+  ]
+}

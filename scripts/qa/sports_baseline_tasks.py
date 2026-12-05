@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.qa.sports_baseline_inventory import CATALOG, load_catalog
 
 BASELINE = ROOT / "docs/sports-qa/suite.test5-completion.json"
+IMPLEMENTATION = ROOT / "docs/sports-qa/public-read-implementation.json"
 DEFAULT_OUTPUT = ROOT / "docs/sports-qa/executable-baselines"
 PRIORITY_MODULES = {"M01", "M02", "M03", "M04", "M06", "M09", "A06", "A07", "A08"}
 RESTRICTED = {
@@ -124,6 +125,18 @@ def build_bundle(catalog):
     baseline = json.loads(BASELINE.read_text(encoding="utf8"))
     existing = {c["case_id"]: c for c in baseline["cases"]}
     modules = {m["module_id"]: m for m in catalog["modules"]}
+    implementation = json.loads(IMPLEMENTATION.read_text(encoding="utf8"))
+    if implementation["suite_file"] != "docs/sports-qa/suite.test5-public-reads.json":
+        raise ValueError("Unexpected partial implementation suite")
+    partial_suite = json.loads(
+        (ROOT / implementation["suite_file"]).read_text(encoding="utf8")
+    )
+    if implementation["production_enabled"] or {
+        c["case_id"] for c in partial_suite["cases"]
+    } != {s["case_id"] for s in implementation["slices"]}:
+        raise ValueError(
+            "Partial implementation manifest does not match its draft suite"
+        )
     suites = {"daily-test5.json": deepcopy(baseline)}
     tickets = []
     foundation = [
@@ -171,7 +184,15 @@ def build_bundle(catalog):
         )
     for case in catalog["checks"]:
         if case["implementation_status"] == "PLANNED":
-            tickets.append(implementation_ticket(case, modules[case["module_id"]]))
+            ticket = implementation_ticket(case, modules[case["module_id"]])
+            slices = [
+                s
+                for s in implementation["slices"]
+                if case["case_id"] in s["parent_templates"]
+            ]
+            if slices:
+                ticket.update(state="IN_PROGRESS", implementation_slices=slices)
+            tickets.append(ticket)
     # Isolated module suites retain original node definitions, oracles and IDs.
     for mid in modules:
         ids = {
@@ -253,6 +274,7 @@ def build_bundle(catalog):
         "implementation_templates": len(reads) + len(restricted),
         "expanded_new_subchecks": sum(len(t.get("subchecks", [])) for t in tickets),
         "tasks": tickets,
+        "new_implementation_slices": implementation,
         "existing_runnable_suites": [
             {
                 "file": name,
@@ -302,7 +324,7 @@ def task_markdown(tasks):
         "3. 每模块完成执行器、断言、数据选择、受控测试和套件草稿；人批准后真实执行，保留失败。",
         "4. ACCEPT-DAILY统一验收后，推进隔离写入/提测以及独立生产通道；生产定时仍未启用。",
         "",
-        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待实现检查点；同一模板的每个后台菜单单独验收。所有开发任务仍为未开始，缺口不算通过。",
+        f"新增{tasks['implementation_templates']}项模板展开为{tasks['expanded_new_subchecks']}个待完整验收检查点；同一模板的每个后台菜单单独验收。首批4个API片段已实现待人工批准及真实验证，关联5项开发任务进行中；其余未开始，缺口不算通过。",
         "",
         "## 可直接导入的现有套件",
         "",
@@ -313,14 +335,25 @@ def task_markdown(tasks):
         lines.append(
             f"- [{suite['file']}]({suite['file']})：{', '.join(suite['case_ids'])}"
         )
-    lines += ["", "## 新基线开发任务", ""]
+    lines += [
+        "",
+        "新增草稿：[4项公开只读检查](../suite.test5-public-reads.json)，仅基础资料/FAQ同ID字段核对，不代表完整模块通过；不继承旧批准。",
+        "",
+        "## 新基线开发任务",
+        "",
+    ]
     for task in tasks["tasks"]:
         lines += [
             f"### {task['task_id']} — {task['title']}",
             "",
-            f"状态：未开始；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
+            f"状态：{'进行中（部分API片段已实现，未真实验收）' if task['state'] == 'IN_PROGRESS' else '未开始'}；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
             "",
         ]
+        for partial in task.get("implementation_slices", []):
+            lines += [
+                f"已实现待验收片段 {partial['case_id']}：{partial['scope']}。",
+                "",
+            ]
         if task.get("data_strategy"):
             lines += [
                 "数据：" + task["data_strategy"],
@@ -350,6 +383,10 @@ def bundle_files():
         "source_hash_normalization": "UTF8_TEXT_LF",
         "catalog_sha256": digest(CATALOG),
         "baseline_sha256": digest(BASELINE),
+        "partial_implementation_sha256": digest(IMPLEMENTATION),
+        "partial_suite_sha256": digest(
+            ROOT / tasks["new_implementation_slices"]["suite_file"]
+        ),
         "generator_sha256": digest(__file__),
         "files": {
             name: hashlib.sha256(content.encode("utf8")).hexdigest()

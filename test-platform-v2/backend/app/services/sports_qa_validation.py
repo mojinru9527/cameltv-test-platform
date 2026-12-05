@@ -131,6 +131,17 @@ def _validate_suite(data: SportsSuiteIn) -> dict:
                 case.case_id, set()
             ):
                 reject("INVALID_BUSINESS_CHECK", "业务检查类型与固定用例不匹配", 422)
+            from app.services.sports_qa_public import PREFIX, PUBLIC_SPECS
+
+            if business in PUBLIC_SPECS:
+                public_spec = PUBLIC_SPECS[business]
+                if (
+                    driver != "http"
+                    or inputs.get("url") != PREFIX + public_spec["list"]
+                    or inputs.get("method", "GET") != "GET"
+                    or set(inputs) - {"url", "method", "sports_business_check"}
+                ):
+                    reject("INVALID_PUBLIC_READ", "公开只读检查限固定Test5接口和GET，禁止附加目标、凭据或选择规则", 422)
         if "news_sports" in inputs:
             if (
                 business not in {"news_api", "news_web", "admin_news", "news_mapping"}

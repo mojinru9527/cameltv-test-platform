@@ -78,6 +78,9 @@ def _diagnostic(db, item, case, outcome=None):
         "resource_observations": detail.get("resource_observations", []),
         "search_results": detail.get("search_results", []),
         "account_scope": detail.get("account_scope"),
+        "public_selection": detail.get("public_selection"),
+        "public_comparison": detail.get("public_comparison"),
+        "transport_error": detail.get("transport_error"),
         "artifact_rejections": rejected,
     }
 

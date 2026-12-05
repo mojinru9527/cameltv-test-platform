@@ -423,7 +423,7 @@
       "module_id": "M03",
       "title": "联赛列表到赛季详情",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -460,6 +460,16 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B01",
+          "parent_templates": [
+            "REG-M03-01"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "联赛列表与同ID名称；未覆盖赛季/积分/赛程/前端切换"
+        }
       ]
     },
     {
@@ -467,7 +477,7 @@
       "module_id": "M03",
       "title": "球队详情基础资料与阵容",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -505,6 +515,16 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B02",
+          "parent_templates": [
+            "REG-M03-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "热门球队与同ID名称；未覆盖阵容/战绩/赛季/前端页面"
+        }
       ]
     },
     {
@@ -512,7 +532,7 @@
       "module_id": "M03",
       "title": "球员详情与赛季统计",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -550,6 +570,16 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B03",
+          "parent_templates": [
+            "REG-M03-03"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "热门球员与同ID名称；未覆盖所属关系/赛季统计/前端页面"
+        }
       ]
     },
     {
@@ -1498,7 +1528,7 @@
       "module_id": "M09",
       "title": "FAQ列表、分类与加载更多",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -1534,6 +1564,17 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B04",
+          "parent_templates": [
+            "REG-M09-01",
+            "REG-M09-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "FAQ第一页及同ID英文标题/正文；未覆盖分类/加载更多/多语言/页面入口返回"
+        }
       ]
     },
     {
@@ -1541,7 +1582,7 @@
       "module_id": "M09",
       "title": "FAQ详情与入口关联",
       "priority": "P0",
-      "state": "NOT_STARTED",
+      "state": "IN_PROGRESS",
       "kind": "IMPLEMENTATION_TASK_NOT_A_TEST",
       "execution_ready": false,
       "effect": "READ_ONLY",
@@ -1578,6 +1619,17 @@
         "执行器与断言及受控测试",
         "模块套件JSON",
         "真实结果及失败证据索引"
+      ],
+      "implementation_slices": [
+        {
+          "case_id": "B04",
+          "parent_templates": [
+            "REG-M09-01",
+            "REG-M09-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "FAQ第一页及同ID英文标题/正文；未覆盖分类/加载更多/多语言/页面入口返回"
+        }
       ]
     },
     {
@@ -5792,6 +5844,48 @@
       ]
     }
   ],
+  "new_implementation_slices": {
+    "schema_version": "1.0",
+    "kind": "PARTIAL_IMPLEMENTATION_SLICES",
+    "suite_file": "docs/sports-qa/suite.test5-public-reads.json",
+    "status": "IMPLEMENTED_PENDING_HUMAN_APPROVAL_AND_LIVE_VERIFICATION",
+    "production_enabled": false,
+    "slices": [
+      {
+        "case_id": "B01",
+        "parent_templates": [
+          "REG-M03-01"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "联赛列表与同ID名称；未覆盖赛季/积分/赛程/前端切换"
+      },
+      {
+        "case_id": "B02",
+        "parent_templates": [
+          "REG-M03-02"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "热门球队与同ID名称；未覆盖阵容/战绩/赛季/前端页面"
+      },
+      {
+        "case_id": "B03",
+        "parent_templates": [
+          "REG-M03-03"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "热门球员与同ID名称；未覆盖所属关系/赛季统计/前端页面"
+      },
+      {
+        "case_id": "B04",
+        "parent_templates": [
+          "REG-M09-01",
+          "REG-M09-02"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "FAQ第一页及同ID英文标题/正文；未覆盖分类/加载更多/多语言/页面入口返回"
+      }
+    ]
+  },
   "existing_runnable_suites": [
     {
       "file": "daily-test5.json",

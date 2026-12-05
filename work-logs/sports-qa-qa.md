@@ -1,5 +1,15 @@
 # 体育测试 Agent QA 记录
 
+## 2026-12-05续：首批4项公开读开发验证
+
+9个相关文件最终整组181项通过：public、baseline_inventory、baseline_tasks、baseline、match_selection、completion、business、recurring、qa。其后增加错误业务状态对象的安全诊断用例，新模块最终39项通过；重叠范围不累计成220项。前端体育页面/周期面板17项、typecheck、ESLint和构建通过（24.21秒）；最终新模块Ruff及全app F821通过，质量门禁Ruff395/768、mypy89/193，无新增问题。
+
+新检查验证每轮选数及固定同ID，无固定场次依赖；空数据、候选字段不合格、错误集合/JSON/状态/详情、重复冲突、同ID字段变化、网络失败、禁止重定向、证据截断、候选上限、错误主机、策略拒绝、到期及列表到详情之间到期均有测试。新套件固定case/mode/URL/GET，不能附加凭据/headers/选择器；8个接口操作及查询参数与仓库OpenAPI核对。报告保留选择/对比/传输诊断，页面验证ID差异和160字正文预览。
+
+开发失败记录：初次新模块31过1失败，暴露安全HTTP调用本身未执行期限校验，新模块逐请求补到期守卫后通过。首次扩大回归153过后pytest错误格式化器发生SystemError，未算整组通过；短堆栈复现为SPORTS_PROJECT_BUSY，由本机启用周期功能污染普通测试假设。普通sports fixture显式恢复默认关闭，周期fixture仍单独开启；运行配置未改，修复后56项及整组181项通过。类型门禁新增2条问题经TypedDict及避免同函数变量名冲突修复。历史业务FAIL与现场产品状态不据此改写。
+
+体育专用服务及Worker已更新重启，活动Job为0；新增4项草稿5ac2f2f9-3f8a-453b-8d70-7318024786f6、指纹0de63ef9，approved_by为空，预检仅APPROVAL_REQUIRED。未访问真实Test5、未批准/续期/派发、未生成生产任务。复核证据在artifacts/sports-qa/20261205/public-baseline。未运行全仓/无关前端a11y或依赖审计，不宣称完整产品验收；原pytest_asyncio配置提示和TestSchedule收集警告保留。
+
 ## 2026-12-05：基线任务与生成资产验证
 
 最终61项相关测试通过：test_sports_baseline_inventory.py、test_sports_baseline_tasks.py、test_sports_baseline.py、test_sports_match_selection.py。新增任务测试直接调用SportsSuiteIn和validate_suite，8份套件均通过平台校验；日常JSON语义等同原15项，各模块节点和断言保持原样，合集恰为15项。独立模块移除自动选赛前置，采用平台TOKEN规则独立验证。另验证源指纹统一LF换行，跨系统检出不误报漂移，内容变化仍拒绝。

@@ -62,6 +62,9 @@ def definition(url="https://sports.test/matches"):
 @pytest.fixture()
 def sports(db_session, monkeypatch):
     monkeypatch.setattr(settings, "sports_qa_project_ids", "1")
+    # Generic suite tests use the default non-recurring path, independent of a
+    # developer's local sports .env; recurring fixtures explicitly opt in.
+    monkeypatch.setattr(settings, "sports_schedule_enabled", False)
     db_session.add_all(
         [
             User(id=1, username="sports-owner", password="unused", status=1),

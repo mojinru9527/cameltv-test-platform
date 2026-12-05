@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "kind": "PARTIAL_IMPLEMENTATION_SLICES",
+  "suite_file": "docs/sports-qa/suite.test5-public-reads.json",
+  "status": "IMPLEMENTED_PENDING_HUMAN_APPROVAL_AND_LIVE_VERIFICATION",
+  "production_enabled": false,
+  "slices": [
+    {
+      "case_id": "B01",
+      "parent_templates": [
+        "REG-M03-01"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "联赛列表与同ID名称；未覆盖赛季/积分/赛程/前端切换"
+    },
+    {
+      "case_id": "B02",
+      "parent_templates": [
+        "REG-M03-02"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "热门球队与同ID名称；未覆盖阵容/战绩/赛季/前端页面"
+    },
+    {
+      "case_id": "B03",
+      "parent_templates": [
+        "REG-M03-03"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "热门球员与同ID名称；未覆盖所属关系/赛季统计/前端页面"
+    },
+    {
+      "case_id": "B04",
+      "parent_templates": [
+        "REG-M09-01",
+        "REG-M09-02"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "FAQ第一页及同ID英文标题/正文；未覆盖分类/加载更多/多语言/页面入口返回"
+    }
+  ]
+}

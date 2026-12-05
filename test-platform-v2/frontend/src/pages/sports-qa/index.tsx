@@ -16,6 +16,9 @@ const labels: Record<string, string> = {
   CONSISTENT: '一致', INCONSISTENT: '不一致', UNVERIFIABLE: '无法验证',
 }
 const text = (value: string) => labels[value] ?? value
+const publicModules: Record<string, string> = { public_competition: '联赛', public_team: '球队', public_player: '球员', public_faq: 'FAQ' }
+const publicFields: Record<string, string> = { name: '名称', en_title: '英文标题', en_content: '英文内容' }
+const previewValue = (value: unknown) => String(typeof value === 'string' ? value : JSON.stringify(value) ?? '缺失').slice(0, 160)
 
 export function SportsQaEntry({ versionTaskId }: { versionTaskId: number }) {
   const projectId = useAuthStore((state) => state.currentProjectId)
@@ -141,6 +144,8 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {item.diagnostic?.resource_observations?.map((resource, index) => <p key={index}>资源观察：{resource.stage} · Trace {(resource.trace_bytes / 1024 / 1024).toFixed(2)} MiB</p>)}
         {item.diagnostic?.account_scope && <p className="text-sm">{item.diagnostic.account_scope}</p>}
         {item.diagnostic?.search_results?.map((result) => <p key={`${result.category}-${result.entity_id}`}>搜索结果：{result.category} · {result.title}（仅核对结果）</p>)}
+        {item.diagnostic?.public_selection && <p>本轮自动选数：{publicModules[item.diagnostic.public_selection.mode] ?? '公开数据'} · 候选 {item.diagnostic.public_selection.candidate_rows} 条 · {item.diagnostic.public_selection.entity ? `选定 ID ${item.diagnostic.public_selection.entity.id}` : '没有可核对实体，详见阻塞原因'}</p>}
+        {item.diagnostic?.public_comparison && <div className="space-y-1 break-words text-sm"><p>同一实体核对：预期 ID {previewValue(item.diagnostic.public_comparison.identity.expected)}；实际 ID {previewValue(item.diagnostic.public_comparison.identity.actual)}</p>{Object.entries(item.diagnostic.public_comparison.fields).map(([key, value]) => <p key={key}>{publicFields[key] ?? key}：预期 {previewValue(value.expected)}；实际 {previewValue(value.actual)}</p>)}<p>长内容在此显示前160字，完整对照见步骤证据。</p></div>}
         {item.diagnostic?.sync_observations?.map((observation, index) => <div key={index} className="text-sm"><p>同步观察：{text(observation.status)} · {observation.samples.length} 次采样 · 首次一致耗时 {observation.first_match_seconds === null ? '未观察到' : `${observation.first_match_seconds.toFixed(2)} 秒`}</p><p>{observation.propagation_note}</p></div>)}
         <p className="text-sm text-muted-foreground">{item.failure_category ? `待核查分类：${item.failure_category} · ` : ''}证据 {item.artifact_ids.length} 份</p>
         {item.evidence?.length ? <p className="text-sm">已保存：{[...new Set(item.evidence.map((value) => value.type))].join('、')} · <Link className="text-primary underline" to={`/runs/${report.data!.run_id}`}>查看步骤与证据</Link></p> : null}

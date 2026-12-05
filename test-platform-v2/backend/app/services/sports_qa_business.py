@@ -20,6 +20,7 @@ from app.aiqe.services.node_executor import NodeExecution
 from app.services.sports_qa_auth import ADMIN_HEADERS, ADMIN_ORIGIN, SportsAuthError
 from app.services.sports_qa_evidence import sanitize_trace
 from app.services.sports_qa_match_selection import API, WEB, Links
+from app.services.sports_qa_public import PUBLIC_CASES, PUBLIC_MODES
 
 API_HEADERS = {"node": "camel", "AppVersion": "20.0.0.0", "Device": "WEB", "region": "XM", "Accept-Language": "en"}
 FIXTURE_POSTS = {
@@ -28,6 +29,7 @@ FIXTURE_POSTS = {
     ADMIN_ORIGIN + "/ee/sports_live/News/query",
 }
 BUSINESS_CASES = {
+    **PUBLIC_CASES,
     "S04": "news_api",
     "S05": "user_auth",
     "S08": "news_web",
@@ -622,6 +624,10 @@ def execute_business_check(inputs, policy, admin_client=None):
         elif mode in {"user_auth", "user_login_logout"}:
             _user_check(check, mode)
             check.checks["user_flow"] = all(check.checks.values())
+        elif mode in PUBLIC_MODES:
+            from app.services.sports_qa_public import execute_public_check
+
+            execute_public_check(check, mode, API_HEADERS)
         else:
             _news_check(check, mode, admin_client, inputs)
     except SportsAuthError as exc:

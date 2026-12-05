@@ -51,7 +51,7 @@ def test_all_planned_templates_have_tickets_with_independent_admin_leaf_acceptan
     assert tickets["expanded_new_subchecks"] == 254
     for case in planned:
         ticket = by_id["DEV-" + case["case_id"]]
-        assert not ticket["execution_ready"] and ticket["state"] == "NOT_STARTED"
+        assert not ticket["execution_ready"] and ticket["state"] in {"NOT_STARTED", "IN_PROGRESS"}
         assert case["expected"] in ticket["acceptance"]
         assert ticket["source_ref"] == case["source_ref"]
         assert "node" not in ticket and "cases" not in ticket
@@ -60,6 +60,8 @@ def test_all_planned_templates_have_tickets_with_independent_admin_leaf_acceptan
             assert [s["scope"] for s in ticket["subchecks"]] == module["coverage_units"]
     subchecks = [s for t in tickets["tasks"] for s in t.get("subchecks", [])]
     assert len({s["check_id"] for s in subchecks}) == 254
+    assert sum(t["state"] == "IN_PROGRESS" for t in tickets["tasks"]) == 5
+    assert all(s["state"] == "IMPLEMENTED_NOT_LIVE_VERIFIED" for s in tickets["new_implementation_slices"]["slices"])
 
 
 def test_dependency_graph_cannot_accept_missing_or_cyclic_tasks():

@@ -31,6 +31,26 @@ beforeEach(() => {
 })
 
 describe('体育专项入口', () => {
+  it('展示本轮自动选数和同ID内容差异，长正文仅展示预览', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-public', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'FAIL', run_id: 'run-public',
+      passed: 0, first_passed: 0, total: 1, preflight: {}, consistency: [], defect_drafts: [],
+      cases: [{ case_id: 'B04', title: 'FAQ核对', outcome: 'FAIL', reasons: [], artifact_ids: [], diagnostic: {
+        code: 'PUBLIC_ENTITY_MISMATCH', message: '本轮详情与列表不同', target_url: 'https://test.example/faq',
+        public_selection: { mode: 'public_faq', status: 'SELECTED', candidate_rows: 3, entity: { id: 'faq-today' } },
+        public_comparison: { identity: { expected: 'faq-today', actual: 'faq-other' }, fields: {
+          en_title: { expected: 'How to watch', actual: 'Changed article' },
+          en_content: { expected: 'A'.repeat(300), actual: 'B'.repeat(300) },
+        } },
+      } }] })
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    expect(await screen.findByText(/本轮自动选数：FAQ · 候选 3 条 · 选定 ID faq-today/)).toBeTruthy()
+    expect(screen.getByText(/预期 ID faq-today；实际 ID faq-other/)).toBeTruthy()
+    expect(screen.getByText(/英文标题：预期 How to watch；实际 Changed article/)).toBeTruthy()
+    expect(screen.getByText(/长内容在此显示前160字/)).toBeTruthy()
+    expect(screen.queryByText('A'.repeat(300), { exact: false })).toBeNull()
+  })
   it('区分搜索结果、运营账号访问和只读同步观察，不把采样耗时称为传播延迟', async () => {
     mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-1', status: 'COMPLETED' }])
     mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'PASS', run_id: 'run-1',
