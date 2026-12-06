@@ -72,7 +72,9 @@ def _click_path(page, path, *, scope=""):
     _target(href, path)
     locator = page.locator(scope + "a[href=" + json.dumps(href) + "]:visible").first
     locator.click(timeout=10000)
-    page.wait_for_url(lambda value: _path_value(value, path), timeout=15000)
+    # The journey verifies the destination's business content separately. A
+    # pending image must not turn a completed route change into a timeout.
+    page.wait_for_url(lambda value: _path_value(value, path), wait_until="commit", timeout=15000)
 
 
 def _path_value(value, path):
@@ -80,7 +82,7 @@ def _path_value(value, path):
     return f"{parsed.scheme}://{parsed.netloc}" == WEB and parsed.path == path
 
 
-def _proof(check, mode, observations):
+def _proof(check, mode, observations, *, persist=True):
     check.execution.detail["public_selection"] = {
         "mode": mode, "status": "OBSERVED", "candidate_rows": len(observations), "entity": {"id": mode},
     }
@@ -90,7 +92,8 @@ def _proof(check, mode, observations):
             "expected": "fixed same-origin controls and business content", "actual": observations,
         }},
     }
-    check.evidence(mode + "-observations.json", "response", observations)
+    if persist:
+        check.evidence(mode + "-observations.json", "response", observations)
 
 
 def _site_navigation(check):
@@ -151,6 +154,7 @@ def _sport_switch(check):
         if not matches:
             _stop("NAVIGATION_MATCH_FIXTURE_MISSING", "本轮页面没有可核对的" + sport + "比赛入口", blocked=True)
         observed.append({"sport": sport, "path": path, "selected": True, "match_paths": sorted(set(matches))[:3]})
+        _proof(check, "sport_switch", observed, persist=False)
 
     def journey(page, _context):
         _home(check, page)
@@ -183,19 +187,29 @@ def _responsive(check):
                 "reachable:!!hit&&(a===hit||a.contains(hit))}})})", selector,
             )
             targets = set()
+            failures = []
+            def require(key, passed):
+                if not check.require(key, passed):
+                    failures.append(key)
+
             for control in layout["controls"]:
                 url = urlsplit(urljoin(WEB, control["href"] or ""))
                 if control["visible"]:
                     _target(control["href"], url.path)
                     targets.add(url.path)
-                    check.require(f"control_reachable_{width}_{url.path}", control["inside"] and control["reachable"])
-            check.require(f"navigation_targets_{width}", expected <= targets)
-            check.require(f"no_horizontal_overflow_{width}", layout["scroll"] <= layout["width"] + 2)
-            observed.append({"viewport": {"width": width, "height": height}, **layout})
+                    require(f"control_reachable_{width}_{url.path}", control["inside"] and control["reachable"])
+            require(f"navigation_targets_{width}", expected <= targets)
+            require(f"no_horizontal_overflow_{width}", layout["scroll"] <= layout["width"] + 2)
+            observed.append({
+                "viewport": {"width": width, "height": height}, **layout,
+                "missing_targets": sorted(expected - targets), "failed_checks": failures,
+            })
+            if failures:
+                check.execution.detail["failure_stage"] = check.browser_step
+            _proof(check, "responsive_navigation", observed, persist=False)
 
         check.browser(WEB + "/", journey, viewport={"width": width, "height": height}, prefix=f"navigation-{width}")
-        if check.execution.status != "PASSED":
-            break
+        # Preserve failures while collecting the other approved viewport too.
     _proof(check, "responsive_navigation", observed)
 
 

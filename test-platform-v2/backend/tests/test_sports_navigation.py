@@ -1,6 +1,7 @@
 """Real controlled navigation journeys and frozen-scope rejection checks."""
 import threading
 import json
+import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,12 +19,16 @@ ROOT = Path(__file__).resolve().parents[3]
 
 @pytest.fixture()
 def site(monkeypatch):
-    options = {"foreign_footer": False, "no_matches": False, "wrong_active": False, "overlay": False}
+    options = {"foreign_footer": False, "no_matches": False, "wrong_active": False, "overlay": False,
+               "slow_image": False, "wrong_heading": False, "hidden_prediction": False}
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             requests.append(self.path)
+            if self.path == "/slow.svg":
+                time.sleep(2)
+                self.path = "/logo.svg"
             if self.path == "/logo.svg":
                 content = (
                     b'<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">'
@@ -50,16 +55,22 @@ def site(monkeypatch):
                     f'<a href="/{ball}/match-home-vs-away/live/id-{ball}">Home vs Away</a>'
                 )
                 overlay = '<div style="position:fixed;inset:0;z-index:9999"></div>' if options["overlay"] else ""
+                slow = '<img src="/slow.svg">' if options["slow_image"] else ""
+                hidden = (
+                    '@media(max-width:600px){.indexTab a[href="/tips"]{display:none}}'
+                    if options["hidden_prediction"] else ""
+                )
+                heading = "Wrong destination" if basketball and options["wrong_heading"] else ball.title() + " Today"
                 html = (
                     "<style>body{margin:0}.sportCategory a{display:inline-block;padding:8px}"
                     ".indexTab{display:flex;position:fixed;bottom:0;background:white;z-index:2}"
-                    ".indexTab a{display:inline-block;width:80px;height:40px}</style>"
+                    f".indexTab a{{display:inline-block;width:80px;height:40px}}{hidden}</style>"
                     '<header><a title="Home" href="/"><img alt="Camel Live" src="/logo.svg"></a></header>'
                     f'<nav class="sportCategory" aria-label="Sports categories">{category}</nav>'
-                    f'<nav class="indexTab">{tabs}</nav><main><h1>{ball.title()} Today</h1>'
+                    f'<nav class="indexTab">{tabs}</nav><main><h1>{heading}</h1>'
                     f"<h2>Live Matches</h2>{matches}<h2>All News</h2></main>"
                     f'<footer><a title="Terms and Policy" href="/terms">Terms</a>'
-                    f'<a title="Feedback" href="{footer}">Feedback</a></footer>{overlay}'
+                    f'<a title="Feedback" href="{footer}">Feedback</a></footer>{overlay}{slow}'
                 )
                 content, kind = html.encode(), "text/html"
             self.send_response(200)
@@ -146,3 +157,38 @@ def test_combined_scope_validates_and_preserves_original_24_cases():
     new = json.loads((ROOT / "docs/sports-qa/suite.test5-expanded-27.json").read_text(encoding="utf8"))
     assert new["cases"][:24] == old["cases"]
     assert len(validate_suite(SportsSuiteIn.model_validate(new))["nodes"]) == 27
+
+
+@pytest.mark.parametrize("wrong_heading", [False, True])
+def test_route_commit_ignores_pending_image_but_still_requires_business_content(site, wrong_heading):
+    from playwright.sync_api import sync_playwright
+
+    policy, options, _ = site
+    options.update(slow_image=True, wrong_heading=wrong_heading)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto(navigation.WEB + "/", wait_until="domcontentloaded")
+        navigation._click_path(page, "/basketball", scope='nav[aria-label="Sports categories"] ')
+        assert not page.evaluate("document.querySelector('img[src=\"/slow.svg\"]').complete")
+        assert navigation._path(page, "/basketball")
+        browser.close()
+    result = business.execute_business_check({"sports_business_check": "sport_switch"}, policy)
+    assert result.status == ("FAILED" if wrong_heading else "PASSED"), result.detail
+    if wrong_heading:
+        assert "basketball" in result.detail["failure_stage"]
+        assert result.detail["public_comparison"]["fields"]["observations"]["actual"][0]["sport"] == "football"
+
+
+def test_hidden_mobile_target_stays_failed_and_desktop_evidence_is_also_collected(site):
+    policy, options, _ = site
+    options["hidden_prediction"] = True
+    result = business.execute_business_check({"sports_business_check": "responsive_navigation"}, policy)
+    assert result.status == "FAILED"
+    rows = result.detail["public_comparison"]["fields"]["observations"]["actual"]
+    assert rows[0]["missing_targets"] == ["/tips"]
+    assert rows[0]["failed_checks"] == ["navigation_targets_390"]
+    assert rows[1]["missing_targets"] == rows[1]["failed_checks"] == []
+    assert "390" in result.detail["failure_stage"]
+    assert sum(e.artifact_type == "screenshot" for e in result.evidence) == 2
+    assert sum(e.artifact_type == "trace" for e in result.evidence) == 2
