@@ -6,6 +6,7 @@
 
 from app.models.ai_provider import AiProvider
 from app.models.sports_qa import SportsQaSession, SportsQaSuite  # noqa: F401
+from app.models.sports_qa_candidate import SportsQaCandidate  # noqa: F401
 
 # M1 / TA-005：AIQE Run 事实源模型（注册到 Base.metadata）
 from app.aiqe.models import run as aiqe_run_models  # noqa: F401

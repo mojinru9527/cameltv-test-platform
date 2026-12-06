@@ -20,11 +20,35 @@ from app.schemas.sports_qa import (
 from app.services import sports_qa_schedule as recurring
 from app.services import sports_qa_service as service
 from app.services.sports_qa_report import session_report
+from app.services import sports_qa_candidates as candidates
+from app.schemas.sports_qa_candidate import CandidateCreate, CandidateReview
 
 router = APIRouter(prefix="/sports-qa", tags=["体育测试 Agent"])
 _read = require_permission("mission:list")
 _execute = require_permission("mission:execute")
 _approve = require_permission("execution:manage")
+
+
+@router.get("/candidates", response_model=R[list[dict]])
+def candidate_list(current: CurrentUser = Depends(_read), db: Session = Depends(get_db)):
+    return R.ok(candidates.list_candidates(db, current.project_id or 0))
+
+
+@router.post("/candidates", response_model=R[dict], status_code=201)
+def candidate_create(body: CandidateCreate, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)):
+    row = candidates.create(db, current.project_id or 0, current.user.id, body)
+    db.commit()
+    return R.ok(candidates.detail(row))
+
+
+@router.post("/candidates/{candidate_id}/review", response_model=R[dict])
+def candidate_review(
+    candidate_id: str, body: CandidateReview,
+    current: CurrentUser = Depends(_approve), db: Session = Depends(get_db),
+):
+    row = candidates.review(db, current.project_id or 0, current.user.id, candidate_id, body)
+    db.commit()
+    return R.ok(candidates.detail(row))
 
 
 @router.get("/status", response_model=R[dict])

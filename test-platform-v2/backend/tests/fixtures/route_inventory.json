@@ -1,5 +1,5 @@
 {
-  "count": 426,
+  "count": 429,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -1171,6 +1171,18 @@
     },
     {
       "path": "/api/v1/schedules/{schedule_id}/trigger",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/candidates",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/candidates",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/candidates/{candidate_id}/review",
       "method": "POST"
     },
     {

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/api/sportsQa', () => mocks)
 vi.mock('./recurring', () => ({ default: () => null }))
+vi.mock('./candidates', () => ({ default: () => null }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 function mount() {

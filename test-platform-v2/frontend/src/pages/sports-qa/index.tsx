@@ -1,5 +1,6 @@
 import SportsRecurringPanel from './recurring'
 import SportsEnvironmentPanel from './environment-check'
+import SportsCandidatesPanel from './candidates'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -117,6 +118,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {actionMessage && <p role="status">{actionMessage}</p>}
       </>}
     </CardContent></Card>
+    <SportsCandidatesPanel key={`${projectId}-${versionTaskId}`} projectId={projectId} versionTaskId={versionTaskId} canExecute={can('mission:execute')} canManage={can('execution:manage')} />
     {suite && <SportsEnvironmentPanel key={`${projectId}-${suite.id}`} suiteId={suite.id} projectId={projectId} canExecute={can('mission:execute')} />}
     {suite && <SportsRecurringPanel key={suite.id} suite={suite} projectId={projectId} versionTaskId={versionTaskId} canManage={can('execution:manage')} canExecute={can('mission:execute')} />}
     <Card><CardHeader><CardTitle>运行记录</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">
