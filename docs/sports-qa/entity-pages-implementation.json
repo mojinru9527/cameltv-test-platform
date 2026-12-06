@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "kind": "PARTIAL_IMPLEMENTATION_SLICES",
+  "suite_file": "docs/sports-qa/suite.test5-entity-pages.json",
+  "combined_suite_file": "docs/sports-qa/suite.test5-expanded-30.json",
+  "status": "IMPLEMENTED_PENDING_LIVE_CONTRACT_AND_HUMAN_APPROVAL",
+  "production_enabled": false,
+  "full_templates_completed": false,
+  "contract_observation": "20261206: catalog code404 and home no data; do not claim new pages live verified",
+  "slices": [
+    {
+      "case_id": "B13",
+      "parent_templates": [
+        "REG-M03-01"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "API同ID详情+同名联赛已观察页面与h1；页面ID不可观察，赛季切换/赛程/榜单仍待补"
+    },
+    {
+      "case_id": "B14",
+      "parent_templates": [
+        "REG-M03-02"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "API同ID详情+当前观察球队URL身份及h1；阵容/历史赛季及战绩前端仍待补"
+    },
+    {
+      "case_id": "B15",
+      "parent_templates": [
+        "REG-M03-03"
+      ],
+      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+      "scope": "API同ID详情+当前观察球员URL身份及h1；前端赛季统计及所属关系仍待补"
+    }
+  ]
+}

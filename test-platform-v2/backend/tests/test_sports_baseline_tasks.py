@@ -63,9 +63,9 @@ def test_all_planned_templates_have_tickets_with_independent_admin_leaf_acceptan
     assert sum(t["state"] == "IN_PROGRESS" for t in tickets["tasks"]) == 9
     slices = tickets["new_implementation_slices"]["slices"]
     assert sum(s["state"] == "LIVE_VERIFIED_TEST5" for s in slices) == 12
-    assert sum(s["state"] == "IMPLEMENTED_NOT_LIVE_VERIFIED" for s in slices) == 0
+    assert sum(s["state"] == "IMPLEMENTED_NOT_LIVE_VERIFIED" for s in slices) == 3
     assert all(s["verification"]["outcome"] == "PASS" for s in slices if s["state"] == "LIVE_VERIFIED_TEST5")
-    assert len({s["case_id"] for s in slices}) == 12
+    assert len({s["case_id"] for s in slices}) == 15
 
 
 def test_dependency_graph_cannot_accept_missing_or_cyclic_tasks():

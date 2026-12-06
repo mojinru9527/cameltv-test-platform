@@ -21,6 +21,7 @@ BASELINE = ROOT / "docs/sports-qa/suite.test5-completion.json"
 IMPLEMENTATION = ROOT / "docs/sports-qa/public-read-implementation.json"
 CONTEXT_IMPLEMENTATION = ROOT / "docs/sports-qa/context-read-implementation.json"
 NAVIGATION_IMPLEMENTATION = ROOT / "docs/sports-qa/navigation-implementation.json"
+ENTITY_PAGES_IMPLEMENTATION = ROOT / "docs/sports-qa/entity-pages-implementation.json"
 DEFAULT_OUTPUT = ROOT / "docs/sports-qa/executable-baselines"
 PRIORITY_MODULES = {"M01", "M02", "M03", "M04", "M06", "M09", "A06", "A07", "A08"}
 RESTRICTED = {
@@ -165,6 +166,14 @@ def build_bundle(catalog):
     implementation["slices"] += navigation["slices"]
     implementation["navigation_suite_file"] = navigation["suite_file"]
     implementation["navigation_combined_suite_file"] = navigation["combined_suite_file"]
+    entity_pages = json.loads(ENTITY_PAGES_IMPLEMENTATION.read_text(encoding="utf8"))
+    if entity_pages["suite_file"] != "docs/sports-qa/suite.test5-entity-pages.json" or entity_pages["production_enabled"]:
+        raise ValueError("Unexpected entity page implementation scope")
+    entity_suite = json.loads((ROOT / entity_pages["suite_file"]).read_text(encoding="utf8"))
+    if {case["case_id"] for case in entity_suite["cases"]} != {s["case_id"] for s in entity_pages["slices"]}:
+        raise ValueError("Entity page slices do not match their draft suite")
+    implementation["slices"] += entity_pages["slices"]
+    implementation["entity_pages_suite_file"] = entity_pages["suite_file"]
     implementation["status"] = (
         "PARTIAL_SLICES_LIVE_VERIFIED_TEST5"
         if all(s["state"] == "LIVE_VERIFIED_TEST5" for s in implementation["slices"])
@@ -374,6 +383,7 @@ def task_markdown(tasks):
         "本批：[5项上下文与FAQ](../suite.test5-context.json)及[合并24项](../suite.test5-expanded-24.json)，真实执行及失败说明见[本批说明](../赛季阵容统计与FAQ执行说明.md)。合并24项包含原15项和先前4项，不重复计覆盖；审批状态以本机对应冻结记录为准。",
         "本批：[首页导航3项](../suite.test5-navigation.json)及[整合27项](../suite.test5-expanded-27.json)，原24项逐条保留；批准与真实执行结果见[导航说明](../Trace采集与首页导航执行说明.md)。B11只验证用户端球类状态及链接，API对照与全部目标页面仍待补。",
         "用户确认后的[B11/B12两项](../suite.test5-navigation-fixes-v2.json)已批准并真实2/2通过；[导航3项v2](../suite.test5-navigation-v2.json)与[整合27项v2](../suite.test5-expanded-27-v2.json)是组合草稿，未继承批准或宣称整套已跑。旧失败记录保留，详情见[修订说明](../篮球与运营导航修订说明.md)。",
+        "下一批[实体页面3项](../suite.test5-entity-pages.json)及[组合30项](../suite.test5-expanded-30.json)为候选草稿。每轮目录与可见入口取交集再固定实体；联赛只观察同名页面，不假称页面ID或完整赛季上下文。当前Test5目录404、首页无数据，未真实验收或继承批准。",
         "",
         "## 新基线开发任务",
         "",
@@ -426,6 +436,9 @@ def bundle_files():
         "navigation_combined_suite_sha256": digest(ROOT / tasks["new_implementation_slices"]["navigation_combined_suite_file"]),
         "navigation_fixes_v2_sha256": digest(ROOT / "docs/sports-qa/suite.test5-navigation-fixes-v2.json"),
         "navigation_combined_v2_sha256": digest(ROOT / "docs/sports-qa/suite.test5-expanded-27-v2.json"),
+        "entity_pages_implementation_sha256": digest(ENTITY_PAGES_IMPLEMENTATION),
+        "entity_pages_suite_sha256": digest(ROOT / "docs/sports-qa/suite.test5-entity-pages.json"),
+        "entity_pages_combined_sha256": digest(ROOT / "docs/sports-qa/suite.test5-expanded-30.json"),
         "context_suite_sha256": digest(
             ROOT / "docs/sports-qa/suite.test5-context.json"
         ),

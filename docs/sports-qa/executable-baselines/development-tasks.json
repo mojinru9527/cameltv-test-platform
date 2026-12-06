@@ -655,6 +655,14 @@
               }
             ]
           }
+        },
+        {
+          "case_id": "B13",
+          "parent_templates": [
+            "REG-M03-01"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "API同ID详情+同名联赛已观察页面与h1；页面ID不可观察，赛季切换/赛程/榜单仍待补"
         }
       ]
     },
@@ -762,6 +770,14 @@
               }
             ]
           }
+        },
+        {
+          "case_id": "B14",
+          "parent_templates": [
+            "REG-M03-02"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "API同ID详情+当前观察球队URL身份及h1；阵容/历史赛季及战绩前端仍待补"
         }
       ]
     },
@@ -869,6 +885,14 @@
               }
             ]
           }
+        },
+        {
+          "case_id": "B15",
+          "parent_templates": [
+            "REG-M03-03"
+          ],
+          "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+          "scope": "API同ID详情+当前观察球员URL身份及h1；前端赛季统计及所属关系仍待补"
         }
       ]
     },
@@ -6287,7 +6311,7 @@
     "schema_version": "1.0",
     "kind": "PARTIAL_IMPLEMENTATION_SLICES",
     "suite_file": "docs/sports-qa/suite.test5-public-reads.json",
-    "status": "PARTIAL_SLICES_LIVE_VERIFIED_TEST5",
+    "status": "MIXED_LIVE_VERIFIED_AND_PENDING_SLICES",
     "production_enabled": false,
     "slices": [
       {
@@ -6672,12 +6696,37 @@
         },
         "review_note": "按用户确认的运营配置，新ops_v2正式复核通过；旧错误预期FAIL原样保留。",
         "verified_mode": "responsive_navigation_ops_v2"
+      },
+      {
+        "case_id": "B13",
+        "parent_templates": [
+          "REG-M03-01"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "API同ID详情+同名联赛已观察页面与h1；页面ID不可观察，赛季切换/赛程/榜单仍待补"
+      },
+      {
+        "case_id": "B14",
+        "parent_templates": [
+          "REG-M03-02"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "API同ID详情+当前观察球队URL身份及h1；阵容/历史赛季及战绩前端仍待补"
+      },
+      {
+        "case_id": "B15",
+        "parent_templates": [
+          "REG-M03-03"
+        ],
+        "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
+        "scope": "API同ID详情+当前观察球员URL身份及h1；前端赛季统计及所属关系仍待补"
       }
     ],
     "full_templates_completed": false,
     "context_suite_file": "docs/sports-qa/suite.test5-context.json",
     "navigation_suite_file": "docs/sports-qa/suite.test5-navigation-v2.json",
-    "navigation_combined_suite_file": "docs/sports-qa/suite.test5-expanded-27-v2.json"
+    "navigation_combined_suite_file": "docs/sports-qa/suite.test5-expanded-27-v2.json",
+    "entity_pages_suite_file": "docs/sports-qa/suite.test5-entity-pages.json"
   },
   "existing_runnable_suites": [
     {

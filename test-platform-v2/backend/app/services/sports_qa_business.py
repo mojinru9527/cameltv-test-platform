@@ -23,6 +23,7 @@ from app.services.sports_qa_match_selection import API, WEB, Links
 from app.services.sports_qa_public import PUBLIC_CASES, PUBLIC_MODES, PublicCheckStop
 from app.services.sports_qa_context import CONTEXT_CASES, CONTEXT_SPECS
 from app.services.sports_qa_navigation import NAVIGATION_CASES, NAVIGATION_SPECS, NAVIGATION_VARIANTS
+from app.services.sports_qa_entity_pages import ENTITY_PAGE_CASES, ENTITY_PAGE_SPECS
 
 API_HEADERS = {"node": "camel", "AppVersion": "20.0.0.0", "Device": "WEB", "region": "XM", "Accept-Language": "en"}
 FIXTURE_POSTS = {
@@ -34,6 +35,7 @@ BUSINESS_CASES = {
     **PUBLIC_CASES,
     **CONTEXT_CASES,
     **NAVIGATION_CASES,
+    **ENTITY_PAGE_CASES,
     "S04": "news_api",
     "S05": "user_auth",
     "S08": "news_web",
@@ -648,6 +650,10 @@ def execute_business_check(inputs, policy, admin_client=None):
             from app.services.sports_qa_navigation import execute_navigation_check
 
             execute_navigation_check(check, mode)
+        elif mode in ENTITY_PAGE_SPECS:
+            from app.services.sports_qa_entity_pages import execute_entity_page_check
+
+            execute_entity_page_check(check, mode, API_HEADERS)
         else:
             _news_check(check, mode, admin_client, inputs)
     except SportsAuthError as exc:
