@@ -112,6 +112,17 @@ def get(db, project_id, template_id):
     return row
 
 
+def list_templates(db, project_id):
+    sports.require_enabled(project_id)
+    rows = db.scalars(
+        select(SportsRecurring)
+        .where(SportsRecurring.project_id == project_id)
+        .order_by(SportsRecurring.next_at.desc())
+        .limit(100)
+    )
+    return [detail(db, row) for row in rows]
+
+
 def detail(db, row):
     return {
         "id": row.id,

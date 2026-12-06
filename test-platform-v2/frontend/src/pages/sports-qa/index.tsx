@@ -1,4 +1,5 @@
 import SportsRecurringPanel from './recurring'
+import SportsEnvironmentPanel from './environment-check'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -116,6 +117,7 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {actionMessage && <p role="status">{actionMessage}</p>}
       </>}
     </CardContent></Card>
+    {suite && <SportsEnvironmentPanel key={`${projectId}-${suite.id}`} suiteId={suite.id} projectId={projectId} canExecute={can('mission:execute')} />}
     {suite && <SportsRecurringPanel key={suite.id} suite={suite} projectId={projectId} versionTaskId={versionTaskId} canManage={can('execution:manage')} canExecute={can('mission:execute')} />}
     <Card><CardHeader><CardTitle>运行记录</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">
       {sessions.data?.map((item) => <Button key={item.session_id} aria-pressed={sessionId === item.session_id} variant={sessionId === item.session_id ? 'default' : 'outline'} onClick={() => setSessionId(item.session_id)}>{item.session_id.slice(0, 8)} · {text(item.status)}</Button>)}

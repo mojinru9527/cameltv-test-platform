@@ -74,6 +74,15 @@ def preflight(suite_id: str, current: CurrentUser = Depends(_read), db: Session 
     return R.ok(service.preflight(db, current.project_id or 0, suite_id))
 
 
+@router.post("/suites/{suite_id}/environment-check", response_model=R[dict])
+def environment_check(suite_id: str, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)):
+    from app.services.sports_qa_environment_check import diagnose_environment
+
+    result = diagnose_environment(db, current.project_id or 0, current.user.id, suite_id)
+    db.commit()
+    return R.ok(result)
+
+
 @router.post("/sessions", response_model=R[dict], status_code=202)
 def launch(body: SportsSessionIn, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)):
     row = service.launch_session(db, current.project_id or 0, current.user.id, body)
@@ -102,22 +111,7 @@ def cancel(session_id: str, current: CurrentUser = Depends(_execute), db: Sessio
 
 @router.get("/recurring", response_model=R[list[dict]])
 def recurring_list(current: CurrentUser = Depends(_read), db: Session = Depends(get_db)):
-    from sqlalchemy import select
-
-    from app.models.sports_qa_schedule import SportsRecurring
-
-    service.require_enabled(current.project_id or 0)
-    return R.ok(
-        [
-            recurring.detail(db, r)
-            for r in db.scalars(
-                select(SportsRecurring)
-                .where(SportsRecurring.project_id == current.project_id)
-                .order_by(SportsRecurring.next_at.desc())
-                .limit(100)
-            )
-        ]
-    )
+    return R.ok(recurring.list_templates(db, current.project_id or 0))
 
 
 @router.post("/recurring", response_model=R[dict], status_code=201)

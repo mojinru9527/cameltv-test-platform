@@ -1,5 +1,24 @@
 import client from './client'
 
+export interface SportsEnvironmentCheck {
+  project_id: number
+  suite_id: string
+  environment_id: number
+  checked_at: string
+  status: 'READY' | 'BLOCKED'
+  headline: string
+  issues: { code: string; message: string }[]
+  checks: { key: string; label: string; url: string; status: string; http_status: number | null;
+    business_status: number | null; record_count: number | null; message: string }[]
+  gateway: { status: string; route_count: number | null; catalog_routes_absent: boolean; message: string }
+  scope_note: string
+  redis_note: string
+}
+
+export async function checkSportsEnvironment(suiteId: string): Promise<SportsEnvironmentCheck> {
+  return client.post(`/sports-qa/suites/${suiteId}/environment-check`) as unknown as Promise<SportsEnvironmentCheck>
+}
+
 export interface PublicReadDiagnostic {
   public_selection?: { mode: string; status: string; candidate_rows: number; entity?: { id: string }; selected_at?: string } | null
   public_comparison?: { identity: { expected: unknown; actual: unknown }; fields: Record<string, { expected: unknown; actual: unknown }> } | null

@@ -1,5 +1,5 @@
 {
-  "count": 418,
+  "count": 426,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -1182,6 +1182,30 @@
       "method": "POST"
     },
     {
+      "path": "/api/v1/sports-qa/recurring",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/recurring",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/recurring/{template_id}/approve",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/recurring/{template_id}/control/{action}",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/recurring/{template_id}/review",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/recurring/{template_id}/trigger",
+      "method": "POST"
+    },
+    {
       "path": "/api/v1/sports-qa/sessions",
       "method": "GET"
     },
@@ -1198,6 +1222,10 @@
       "method": "POST"
     },
     {
+      "path": "/api/v1/sports-qa/sessions/{session_id}/resource-release",
+      "method": "POST"
+    },
+    {
       "path": "/api/v1/sports-qa/status",
       "method": "GET"
     },
@@ -1211,6 +1239,10 @@
     },
     {
       "path": "/api/v1/sports-qa/suites/{suite_id}/approve",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/suites/{suite_id}/environment-check",
       "method": "POST"
     },
     {

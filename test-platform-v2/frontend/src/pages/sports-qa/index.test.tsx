@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   sportsStatus: vi.fn(), sportsSuites: vi.fn(), sportsSessions: vi.fn(), sportsReport: vi.fn(),
   approveSportsSuite: vi.fn(), cancelSportsSession: vi.fn(), importSportsSuite: vi.fn(),
   launchSportsSuite: vi.fn(), sportsPreflight: vi.fn(), releaseSportsResources: vi.fn(),
+  checkSportsEnvironment: vi.fn(),
 }))
 vi.mock('@/api/sportsQa', () => mocks)
 vi.mock('./recurring', () => ({ default: () => null }))
