@@ -22,11 +22,42 @@ from app.services import sports_qa_service as service
 from app.services.sports_qa_report import session_report
 from app.services import sports_qa_candidates as candidates
 from app.schemas.sports_qa_candidate import CandidateCreate, CandidateReview
+from app.schemas.sports_qa_candidate import CandidateBindingCreate, CandidateBindingLaunch
+from app.services import sports_qa_bindings as bindings
 
 router = APIRouter(prefix="/sports-qa", tags=["体育测试 Agent"])
 _read = require_permission("mission:list")
 _execute = require_permission("mission:execute")
 _approve = require_permission("execution:manage")
+
+
+@router.get("/candidate-bindings", response_model=R[list[dict]])
+def candidate_bindings(current: CurrentUser = Depends(_read), db: Session = Depends(get_db)):
+    return R.ok(bindings.list_bindings(db, current.project_id or 0))
+
+
+@router.get("/candidate-bindings/{binding_id}", response_model=R[dict])
+def candidate_binding_detail(binding_id: str, current: CurrentUser = Depends(_read), db: Session = Depends(get_db)):
+    return R.ok(bindings.binding_detail(db, current.project_id or 0, binding_id))
+
+
+@router.post("/candidate-bindings", response_model=R[dict], status_code=201)
+def candidate_bind(
+    body: CandidateBindingCreate, current: CurrentUser = Depends(_approve), db: Session = Depends(get_db),
+):
+    row = bindings.create(db, current.project_id or 0, current.user.id, body)
+    db.commit()
+    return R.ok(bindings.detail(row))
+
+
+@router.post("/candidate-bindings/{binding_id}/launch", response_model=R[dict], status_code=202)
+def candidate_binding_launch(
+    binding_id: str, body: CandidateBindingLaunch,
+    current: CurrentUser = Depends(_execute), db: Session = Depends(get_db),
+):
+    row = bindings.launch(db, current.project_id or 0, current.user.id, binding_id, body)
+    db.commit()
+    return R.ok(session_report(db, current.project_id or 0, row.id))
 
 
 @router.get("/candidates", response_model=R[list[dict]])

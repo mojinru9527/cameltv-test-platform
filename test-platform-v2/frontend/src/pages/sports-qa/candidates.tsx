@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { candidateContracts, createSportsCandidate, reviewSportsCandidate, sportsCandidates, type SportsCandidate } from '@/api/sportsCandidates'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@/ui'
+import SportsCandidateBindings from './candidate-bindings'
+import type { SportsSuite } from '@/api/sportsQa'
 
 function CandidateCard({ item, canManage, onReviewed }: {
   item: SportsCandidate; canManage: boolean; onReviewed: () => void
@@ -50,8 +52,9 @@ function CandidateCard({ item, canManage, onReviewed }: {
   </div>
 }
 
-export default function SportsCandidatesPanel({ projectId, versionTaskId, canExecute, canManage }: {
+export default function SportsCandidatesPanel({ projectId, versionTaskId, canExecute, canManage, suites = [], onSession }: {
   projectId: number; versionTaskId?: number; canExecute: boolean; canManage: boolean
+  suites?: SportsSuite[]; onSession?: (id: string) => void
 }) {
   const cache = useQueryClient()
   const [goal, setGoal] = useState('')
@@ -85,5 +88,7 @@ export default function SportsCandidatesPanel({ projectId, versionTaskId, canExe
       <CandidateCard key={`${item.id}-${item.status}`} item={item} canManage={canManage} onReviewed={refresh} />)}
     {candidates.data?.length === 0 && <p>尚无已保存候选。</p>}
     <p className="text-sm text-muted-foreground">显示最近20份候选；原建议与审核记录保留。请勿填写密码或Token。</p>
+    <SportsCandidateBindings projectId={projectId} versionTaskId={versionTaskId} candidates={candidates.data ?? []}
+      suites={suites} canManage={canManage} canExecute={canExecute} onSession={onSession} />
   </CardContent></Card>
 }

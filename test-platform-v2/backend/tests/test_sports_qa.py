@@ -440,7 +440,8 @@ def test_runtime_policy_cannot_expand_frozen_sports_scope(sports):
     assert resolve_execution_policy(sports, run).decision is PolicyDecision.DENY
 
 
-def test_real_http_browser_admin_runner_roundtrip(sports, monkeypatch, tmp_path):
+@pytest.mark.parametrize("with_candidate", [False, True])
+def test_real_http_browser_admin_runner_roundtrip(sports, monkeypatch, tmp_path, with_candidate):
     """Real loopback HTTP + Chromium; actual claim/upload/report APIs, no fake executor."""
     import importlib.util
     import json
@@ -555,7 +556,39 @@ def test_real_http_browser_admin_runner_roundtrip(sports, monkeypatch, tmp_path)
     data["cases"][-1]["node"]["input"]["sports_storage_state"] = "${SECRET:SPORTS_ADMIN_STATE}"
     suite = service.create_suite(sports, 1, 1, SportsSuiteIn.model_validate(data))
     service.approve_suite(sports, 1, 1, suite.id, suite.checksum, 1)
-    row = service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="real-demo"))
+    if with_candidate:
+        from app.models.version_task import VersionTask
+        from app.schemas.sports_qa_candidate import (
+            CandidateCreate, CandidateReview, CandidateBindingCreate, CandidateBindingLaunch,
+        )
+        from app.services import sports_qa_candidates as candidates, sports_qa_bindings as bindings
+
+        sports.add(VersionTask(id=99, project_id=1, environment_id=1, version="controlled-candidate-loopback"))
+        sports.add(ApiEndpoint(id=999, project_id=1, service_id=1, method="GET", path="/api/matches"))
+        sports.flush()
+        proposal = {"cases": [{"endpoint_id": 999, "title": "Controlled API candidate", "expected": "HTTP 200",
+                               "source_ref": "api_endpoint:999:batch:0", "questions": []}]}
+        monkeypatch.setattr("app.services.ai_client.chat_completions_full", lambda *args, **kwargs: {
+            "content": json.dumps(proposal), "model_name": "controlled-fixture", "model_provider": "fixture",
+        })
+        candidate = candidates.create(sports, 1, 1, CandidateCreate(
+            goal="CONTROLLED FIXTURE: link actual API/Web/Admin runner evidence", endpoint_ids=[999],
+            version_task_id=99, idempotency_key="controlled-candidate",
+        ))
+        candidates.review(sports, 1, 1, candidate.id, CandidateReview(
+            expected_checksum=candidate.checksum, confirmed=True, decision="REVIEWED",
+            note="Controlled fixture review, never a real-project approval",
+        ))
+        binding = bindings.create(sports, 1, 1, CandidateBindingCreate(
+            candidate_id=candidate.id, suite_id=suite.id, version_task_id=99,
+            expected_candidate_checksum=candidate.checksum, expected_review_checksum=service.digest(candidate.review),
+            expected_suite_checksum=suite.checksum, mappings=[{"candidate_index": 1, "suite_case_id": "S01"}],
+            note="Controlled fixture maps an HTTP expectation to actual HTTP assertion",
+            confirmed=True, idempotency_key="controlled-binding",
+        ))
+        row = bindings.launch(sports, 1, 1, binding.id, CandidateBindingLaunch(idempotency_key="real-demo-bound"))
+    else:
+        row = service.launch_session(sports, 1, 1, SportsSessionIn(suite_id=suite.id, idempotency_key="real-demo"))
     _, token = ai_agent_service.register_agent(sports, "sports-node", 1, ["api", "aiqe:http", "aiqe:playwright"])
     sports.commit()
     runner_path = Path(__file__).resolve().parents[3] / "scripts/qa/aiqe_local_runner.py"
@@ -593,13 +626,19 @@ def test_real_http_browser_admin_runner_roundtrip(sports, monkeypatch, tmp_path)
         )
         assert report["passed"] == 3 and report["first_passed"] == 3
         assert report["consistency"][0]["status"] == "CONSISTENT"
+        if with_candidate:
+            assert report["candidate_trace"]["status"] == "PASS"
+            assert report["candidate_trace"]["candidate_id"] == candidate.id
+            assert report["candidate_trace"]["version_task_id"] == 99
+            assert report["candidate_trace"]["cases"][0]["artifact_ids"]
+            assert bindings.binding_detail(sports, 1, binding.id)["runs"][0]["session_id"] == row.id
         import os
 
         export_dir = os.environ.get("SPORTS_QA_EXPORT_DIR")
         if export_dir:
             from app.aiqe.models.artifact import RunArtifact
 
-            root = Path(export_dir)
+            root = Path(export_dir) / "candidate-linked" if with_candidate else Path(export_dir)
             root.mkdir(parents=True, exist_ok=True)
             (root / "controlled-demo-report.json").write_text(
                 json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
@@ -616,8 +655,10 @@ def test_real_http_browser_admin_runner_roundtrip(sports, monkeypatch, tmp_path)
         Path(artifact.storage_uri.removeprefix("file://")).write_bytes(b"tampered")
         tampered = session_report(sports, 1, row.id)
         assert tampered["outcome"] == "BLOCKED"
+        if with_candidate:
+            assert tampered["candidate_trace"]["status"] == "NOT_PROVEN"
         if export_dir:
-            (Path(export_dir) / "controlled-demo-tampered.json").write_text(
+            (root / "controlled-demo-tampered.json").write_text(
                 json.dumps(tampered, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
             )
     finally:

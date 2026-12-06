@@ -173,6 +173,7 @@ def consistency_result(rule: dict, left: dict | None, right: dict | None) -> dic
 
 
 def session_report(db: Session, project_id: int, session_id: str) -> dict:
+    from app.services.sports_qa_bindings import result_trace
     session = get_session(db, project_id, session_id)
     definition = session.manifest_json.get("runtime_definition") or session.manifest_json.get("suite_definition") or {}
     run = db.get(TestRun, session.execution_run_id) if session.execution_run_id else None
@@ -322,5 +323,6 @@ def session_report(db: Session, project_id: int, session_id: str) -> dict:
         "cases": results,
         "consistency": consistency,
         "defect_drafts": drafts,
+        "candidate_trace": result_trace(db, project_id, session, results),
         "release_recommendation": "可由负责人复核冻结范围" if outcome == "PASS" else "不建议放行冻结范围",
     }

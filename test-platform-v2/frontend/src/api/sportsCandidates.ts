@@ -11,6 +11,7 @@ export interface SportsCandidate {
   status: 'DRAFT' | 'REVIEWED' | 'REJECTED'
   payload: { goal: string; sources: CandidateSource[]; source_checksum: string; cases: CandidateCase[] }
   review: CandidateReview | null; reviewed_by: number | null; reviewed_at: string | null; execution_note: string
+  review_checksum?: string | null
 }
 export interface CandidateReview {
   expected_checksum: string; decision: 'REVIEWED' | 'REJECTED'; confirmed: true; note: string

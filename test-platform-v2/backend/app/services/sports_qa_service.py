@@ -226,9 +226,14 @@ def preflight(db: Session, project_id: int, suite_id: str) -> dict:
     return result
 
 
-def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessionIn) -> SportsQaSession:
+def launch_session(
+    db: Session, project_id: int, user_id: int, data: SportsSessionIn, *, candidate_binding_id: str | None = None,
+) -> SportsQaSession:
     require_enabled(project_id)
-    request_hash = digest(data.model_dump(mode="json"))
+    request_data = data.model_dump(mode="json")
+    if candidate_binding_id is not None:
+        request_data["candidate_binding_id"] = candidate_binding_id
+    request_hash = digest(request_data)
     existing = db.scalar(
         select(SportsQaSession).where(
             SportsQaSession.project_id == project_id, SportsQaSession.idempotency_key == data.idempotency_key
@@ -238,6 +243,11 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
         if existing.request_checksum != request_hash:
             reject("IDEMPOTENCY_CONFLICT", "同一幂等键不能用于不同任务")
         return existing
+    binding = None
+    if candidate_binding_id is not None:
+        from app.services.sports_qa_bindings import validate_launch
+
+        binding = validate_launch(db, project_id, candidate_binding_id, data.suite_id, data.version_task_id)
     suite = get_suite(db, project_id, data.suite_id)
     _check_definition(db, suite)
     if not (
@@ -355,6 +365,11 @@ def launch_session(db: Session, project_id: int, user_id: int, data: SportsSessi
         if existing and existing.request_checksum == request_hash:
             return existing
         raise
+    if binding is not None:
+        from app.services.sports_qa_bindings import marker, record_run
+
+        row.manifest_json = {**row.manifest_json, "candidate_binding": marker(binding)}
+        record_run(db, binding, row)
     _audit(db, project_id, user_id, "sports_qa.launch", row.id)
     return row
 

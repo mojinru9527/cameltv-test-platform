@@ -1,5 +1,5 @@
 {
-  "count": 429,
+  "count": 433,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -1171,6 +1171,22 @@
     },
     {
       "path": "/api/v1/schedules/{schedule_id}/trigger",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/candidate-bindings",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/candidate-bindings",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/sports-qa/candidate-bindings/{binding_id}",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/sports-qa/candidate-bindings/{binding_id}/launch",
       "method": "POST"
     },
     {

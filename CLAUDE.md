@@ -45,6 +45,7 @@ related: ["test-platform-v2/CLAUDE.md", "docs/adr/README.md", "COMMANDS.md"]
 
 - 体育专项 Agent：`docs/sports-qa/README.md`；`SPORTS_QA_PROJECT_IDS` 默认空值。新功能以 `/sports-qa` 和 `source_type=sports_qa` 隔离；禁止将只读本地演示宣传为体育真实环境或App验收。
 - 体育设计候选：`docs/sports-qa/候选落库与内容审核说明.md`；候选及内容审核独立持久化，不能替代套件批准或派发。模型必须使用当前项目配置，原建议、资料指纹和审核历史保留。
+- 体育候选执行关联：`docs/sports-qa/候选执行关联与结果追溯说明.md`；人工映射现有套件与版本任务，启动复核冻结指纹和独立批准；历史运行不回填，候选覆盖与整套结论分列。
 
 - **版本号**：引用蓝湖「更新日志」页产品手写版本号（用户端 14.1.0 / 运营后台 8.2.0），非系统版本号
 - **用例规范**：所有功能用例和接口用例必须遵循 [tests/test-case-standards/](tests/test-case-standards/) 下的标准

@@ -6,6 +6,7 @@ import Panel from './candidates'
 
 const api = vi.hoisted(() => ({ candidateContracts: vi.fn(), sportsCandidates: vi.fn(), createSportsCandidate: vi.fn(), reviewSportsCandidate: vi.fn() }))
 vi.mock('@/api/sportsCandidates', () => api)
+vi.mock('./candidate-bindings', () => ({ default: () => null }))
 const candidate: SportsCandidate = {
   id: 'candidate-1', project_id: 1, version_task_id: 1, checksum: 'a'.repeat(64), status: 'DRAFT',
   payload: { goal: '主流程候选', source_checksum: 'b'.repeat(64), sources: [], cases: [

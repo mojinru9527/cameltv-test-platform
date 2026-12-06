@@ -33,6 +33,19 @@ beforeEach(() => {
 })
 
 describe('体育专项入口', () => {
+  it('候选映射结果和完整套件结论分别展示，保留首轮失败和证据数', async () => {
+    mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-bound', status: 'COMPLETED' }])
+    mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'FAIL', run_id: 'run-bound',
+      passed: 1, first_passed: 0, total: 2, preflight: {}, consistency: [], defect_drafts: [], cases: [],
+      candidate_trace: { status: 'PASS', candidate_id: 'candidate', binding_id: 'binding', version_task_id: 1,
+        reason: '仅汇总人工映射用例的实际结果', cases: [{ candidate_index: 1, title: '赛事候选', expected: '已确认预期',
+          suite_case_id: 'S01', outcome: 'PASS', first_outcome: 'FAIL', artifact_ids: ['request', 'response'] }] },
+    })
+    mount(); fireEvent.click(await screen.findByRole('button', { name: /session-.*执行结束/ }))
+    expect(await screen.findByText('候选关联结果：通过')).toBeTruthy()
+    expect(screen.getByText(/候选1 赛事候选 → S01：通过 · 首轮失败 · 证据2份/)).toBeTruthy()
+    expect(screen.getByText('失败', { selector: 'strong' })).toBeTruthy()
+  })
   it('按业务名称展示赛季上下文的预期与实际', async () => {
     mocks.sportsSessions.mockResolvedValue([{ session_id: 'session-context', status: 'COMPLETED' }])
     mocks.sportsReport.mockResolvedValue({ terminal: true, status: 'COMPLETED', outcome: 'FAIL', run_id: 'run-context',

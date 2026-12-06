@@ -118,7 +118,9 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
         {actionMessage && <p role="status">{actionMessage}</p>}
       </>}
     </CardContent></Card>
-    <SportsCandidatesPanel key={`${projectId}-${versionTaskId}`} projectId={projectId} versionTaskId={versionTaskId} canExecute={can('mission:execute')} canManage={can('execution:manage')} />
+    <SportsCandidatesPanel key={`${projectId}-${versionTaskId}`} projectId={projectId} versionTaskId={versionTaskId}
+      suites={suites.data ?? []} canExecute={can('mission:execute')} canManage={can('execution:manage')}
+      onSession={(id) => { setSessionId(id); void cache.invalidateQueries({ queryKey: ['sports-sessions', projectId] }) }} />
     {suite && <SportsEnvironmentPanel key={`${projectId}-${suite.id}`} suiteId={suite.id} projectId={projectId} canExecute={can('mission:execute')} />}
     {suite && <SportsRecurringPanel key={suite.id} suite={suite} projectId={projectId} versionTaskId={versionTaskId} canManage={can('execution:manage')} canExecute={can('mission:execute')} />}
     <Card><CardHeader><CardTitle>运行记录</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">
@@ -131,6 +133,12 @@ function SportsWorkspace({ projectId }: { projectId: number }) {
       <div className="flex flex-wrap items-center gap-3"><Badge>{text(report.data.status)}</Badge><strong>{text(report.data.outcome)}</strong><span>通过 {report.data.passed}/{report.data.total} · 首轮通过 {report.data.first_passed}/{report.data.total}</span></div>
       <p>失败 {report.data.failed} · 阻塞 {report.data.blocked} · 未执行 {report.data.not_run} · 证据不足 {report.data.not_proven}</p>
       <p>{report.data.release_recommendation}</p>
+      {report.data.candidate_trace && <div className="space-y-2 rounded border p-3">
+        <strong>候选关联结果：{text(report.data.candidate_trace.status)}</strong>
+        <p>候选 {report.data.candidate_trace.candidate_id ?? '来源待核对'} · 关联 {report.data.candidate_trace.binding_id ?? '待核对'} · 版本任务 #{report.data.candidate_trace.version_task_id ?? '待核对'}</p>
+        <p>{report.data.candidate_trace.reason}</p>
+        {report.data.candidate_trace.cases.map((c) => <p key={c.candidate_index}>候选{c.candidate_index} {c.title} → {c.suite_case_id}：{text(c.outcome)} · 首轮{text(c.first_outcome)} · 证据{c.artifact_ids.length}份</p>)}
+      </div>}
       {!!report.data.excluded_cases?.length && <div className="rounded border p-3"><p>基线 {report.data.scope_total} 项，实际执行 {report.data.total} 项，按用户决定排除 {report.data.excluded_cases.length} 项：</p>{report.data.excluded_cases.map((item) => <p key={item.case_id}>{item.case_id}：{item.reason}</p>)}</div>}
 
       {report.data.match_selection && <div className="rounded border p-3"><p>本轮自动选赛：{report.data.match_selection.message}</p>{report.data.match_selection.calendar_note && <p>{report.data.match_selection.calendar_note}</p>}{report.data.match_selection.match && <p>{report.data.match_selection.match.home} vs {report.data.match_selection.match.away} · 赛事ID {report.data.match_selection.match.id} · 采样状态 {report.data.match_selection.match.status_id}</p>}<p>选赛时间 {new Date(report.data.match_selection.selected_at).toLocaleString()} · 本轮数据有效至 {new Date(report.data.match_selection.expires_at).toLocaleString()}</p></div>}

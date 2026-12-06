@@ -47,6 +47,7 @@ def detail(row):
         "id": row.id, "project_id": row.project_id, "version_task_id": row.version_task_id,
         "checksum": row.checksum, "status": row.status, "payload": row.payload,
         "review": row.review, "requested_by": row.requested_by,
+        "review_checksum": sports.digest(row.review) if row.review else None,
         "reviewed_by": row.reviewed_by, "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "execution_note": "内容审核不批准套件、不创建运行；后续需确定性执行资产及独立套件批准。",

@@ -1,5 +1,11 @@
 # 体育 QA Agent 设计与偏差说明
 
+## 2026-12-06：候选与套件、任务、运行结果关联
+
+候选关联表按项目/请求键唯一，payload包含人工映射、原审核及资料/套件Hash、VersionTask与环境；引用表以Session主键防重复。创建要execution:manage，启动要mission:execute，列表要mission:list，均检查体育与项目。新启动校验来源/审核/套件/任务，复用既有预检/审批/互斥/Run启动；原请求hash不加空字段，保持兼容。历史投影核对冻结绑定与Session匹配，映射结果缺失/无证据/篡改不PASS，与整套结论分列。
+
+说明：[候选执行关联与结果追溯](../docs/sports-qa/候选执行关联与结果追溯说明.md)。
+
 ## 2026-12-06：候选落库与人工内容审核
 
 SportsQaCandidate按项目/幂等键唯一，冻结来源快照和payload Hash、模型及模板版本、版本任务；原建议不可被审核覆盖，review单独保存。mission:list/execute及execution:manage分别管读取/生成/内容审核；体育opt-in、跨项目校验、来源严格匹配、资料变化阻断。DRAFT条件更新和行数检查防陈旧审核覆盖。模型仅文字，无Workflow批准/派发权限；并发可重复模型调用但只保存一份候选。

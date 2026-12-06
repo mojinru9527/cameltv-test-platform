@@ -41,3 +41,28 @@ class CandidateReview(BaseModel):
     confirmed: Literal[True]
     note: str = Field(min_length=10, max_length=1000)
     cases: list[CandidateCase] | None = Field(default=None, min_length=1, max_length=30)
+
+
+class CandidateCaseMapping(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    candidate_index: int = Field(ge=1, le=30)
+    suite_case_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
+
+
+class CandidateBindingCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    candidate_id: str = Field(min_length=1, max_length=36)
+    suite_id: str = Field(min_length=1, max_length=36)
+    version_task_id: int = Field(gt=0)
+    expected_candidate_checksum: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expected_review_checksum: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expected_suite_checksum: str = Field(pattern=r"^[0-9a-f]{64}$")
+    mappings: list[CandidateCaseMapping] = Field(min_length=1, max_length=30)
+    confirmed: Literal[True]
+    note: str = Field(min_length=10, max_length=1000)
+    idempotency_key: str = Field(pattern=r"^[A-Za-z0-9._-]{1,100}$")
+
+
+class CandidateBindingLaunch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    idempotency_key: str = Field(pattern=r"^[A-Za-z0-9._-]{1,100}$")

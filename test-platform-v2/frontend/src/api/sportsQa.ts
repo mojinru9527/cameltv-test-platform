@@ -44,6 +44,8 @@ export interface SportsSessionSummary {
 }
 
 export interface SportsReport extends SportsSessionSummary {
+  candidate_trace?: { status: string; binding_id?: string; candidate_id?: string; version_task_id?: number; reason: string;
+    cases: { candidate_index: number; title: string; expected: string; suite_case_id: string; outcome: string; first_outcome: string; artifact_ids: string[] }[] } | null
   terminal: boolean
   outcome: string
   total: number
