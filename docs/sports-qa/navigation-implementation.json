@@ -3,7 +3,7 @@
   "kind": "PARTIAL_IMPLEMENTATION_SLICES",
   "suite_file": "docs/sports-qa/suite.test5-navigation.json",
   "combined_suite_file": "docs/sports-qa/suite.test5-expanded-27.json",
-  "status": "IMPLEMENTED_PENDING_HUMAN_APPROVAL_AND_LIVE_VERIFICATION",
+  "status": "PARTIAL_LIVE_VERIFIED_WITH_OPEN_FAILURES",
   "production_enabled": false,
   "full_templates_completed": false,
   "slices": [
@@ -13,8 +13,27 @@
         "REG-M01-01",
         "REG-M01-02"
       ],
-      "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "入口主体与必要标识资源；核对6类导航目标并从页脚进入反馈返回，未覆盖所有目标页面/资源"
+      "state": "LIVE_VERIFIED_TEST5",
+      "scope": "入口主体与必要标识资源；核对6类导航目标并从页脚进入反馈返回，未覆盖所有目标页面/资源",
+      "verification": {
+        "session_id": "0d580042-4754-495d-bf20-3e70d1aa116e",
+        "run_id": "71fd7235-5c03-42d5-8a25-6ba4008de3dd",
+        "outcome": "PASS",
+        "evidence_count": 3,
+        "suite_checksum": "a83df55b0fefdf44f9038d29ccf2bcdb918a4d9203652b281bacdb21f019bb38",
+        "report": "artifacts/sports-qa/20261206/navigation-live/real-round-2/report.json",
+        "first_session_id": "db843990-4555-45f7-b619-544d9203761f",
+        "history": [
+          {
+            "session_id": "db843990-4555-45f7-b619-544d9203761f",
+            "outcome": "PASS"
+          },
+          {
+            "session_id": "0d580042-4754-495d-bf20-3e70d1aa116e",
+            "outcome": "PASS"
+          }
+        ]
+      }
     },
     {
       "case_id": "B11",
@@ -22,7 +41,26 @@
         "REG-M01-03"
       ],
       "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "用户端标题/选中态/本轮比赛链接抽样及切回足球；API球类数据逐项对照仍待补"
+      "scope": "用户端标题/选中态/本轮比赛链接抽样及切回足球；API球类数据逐项对照仍待补",
+      "verification": {
+        "session_id": "0d580042-4754-495d-bf20-3e70d1aa116e",
+        "run_id": "71fd7235-5c03-42d5-8a25-6ba4008de3dd",
+        "outcome": "FAIL",
+        "evidence_count": 3,
+        "suite_checksum": "a83df55b0fefdf44f9038d29ccf2bcdb918a4d9203652b281bacdb21f019bb38",
+        "report": "artifacts/sports-qa/20261206/navigation-live/real-round-2/report.json",
+        "first_session_id": "db843990-4555-45f7-b619-544d9203761f",
+        "history": [
+          {
+            "session_id": "db843990-4555-45f7-b619-544d9203761f",
+            "outcome": "FAIL"
+          },
+          {
+            "session_id": "0d580042-4754-495d-bf20-3e70d1aa116e",
+            "outcome": "FAIL"
+          }
+        ]
+      }
     },
     {
       "case_id": "B12",
@@ -30,7 +68,26 @@
         "REG-M01-04"
       ],
       "state": "IMPLEMENTED_NOT_LIVE_VERIFIED",
-      "scope": "固定两档视口的关键导航中心触达和主体；未覆盖所有尺寸、系统字体或滚动场景"
+      "scope": "固定两档视口的关键导航中心触达和主体；未覆盖所有尺寸、系统字体或滚动场景",
+      "verification": {
+        "session_id": "0d580042-4754-495d-bf20-3e70d1aa116e",
+        "run_id": "71fd7235-5c03-42d5-8a25-6ba4008de3dd",
+        "outcome": "FAIL",
+        "evidence_count": 5,
+        "suite_checksum": "a83df55b0fefdf44f9038d29ccf2bcdb918a4d9203652b281bacdb21f019bb38",
+        "report": "artifacts/sports-qa/20261206/navigation-live/real-round-2/report.json",
+        "first_session_id": "db843990-4555-45f7-b619-544d9203761f",
+        "history": [
+          {
+            "session_id": "db843990-4555-45f7-b619-544d9203761f",
+            "outcome": "FAIL"
+          },
+          {
+            "session_id": "0d580042-4754-495d-bf20-3e70d1aa116e",
+            "outcome": "FAIL"
+          }
+        ]
+      }
     }
   ]
 }

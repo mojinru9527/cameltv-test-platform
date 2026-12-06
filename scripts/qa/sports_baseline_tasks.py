@@ -369,7 +369,7 @@ def task_markdown(tasks):
         "",
         "新增套件：[4项公开只读检查](../suite.test5-public-reads.json)，已单独真实验证；不代表完整模块通过，重新导入仍不继承批准。",
         "本批：[5项上下文与FAQ](../suite.test5-context.json)及[合并24项](../suite.test5-expanded-24.json)，真实执行及失败说明见[本批说明](../赛季阵容统计与FAQ执行说明.md)。合并24项包含原15项和先前4项，不重复计覆盖；审批状态以本机对应冻结记录为准。",
-        "下一批：[首页导航3项](../suite.test5-navigation.json)及[整合27项](../suite.test5-expanded-27.json)，新增范围待人核对批准；原24项逐条保留。B11只验证用户端球类状态及链接，API对照与全部目标页面仍待补。",
+        "本批：[首页导航3项](../suite.test5-navigation.json)及[整合27项](../suite.test5-expanded-27.json)，原24项逐条保留；批准与真实执行结果见[导航说明](../Trace采集与首页导航执行说明.md)。B11只验证用户端球类状态及链接，API对照与全部目标页面仍待补。",
         "",
         "## 新基线开发任务",
         "",
@@ -378,7 +378,7 @@ def task_markdown(tasks):
         lines += [
             f"### {task['task_id']} — {task['title']}",
             "",
-            f"状态：{'进行中（部分已真实验证，新增片段待审批；完整范围待补）' if task['state'] == 'IN_PROGRESS' else '未开始'}；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
+            f"状态：{'进行中（局部片段状态见下；完整范围待补）' if task['state'] == 'IN_PROGRESS' else '未开始'}；优先级：{task.get('priority', '门槛任务')}；前置：{', '.join(task['depends_on']) or '无'}。",
             "",
         ]
         for partial in task.get("implementation_slices", []):

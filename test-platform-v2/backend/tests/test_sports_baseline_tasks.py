@@ -62,8 +62,8 @@ def test_all_planned_templates_have_tickets_with_independent_admin_leaf_acceptan
     assert len({s["check_id"] for s in subchecks}) == 254
     assert sum(t["state"] == "IN_PROGRESS" for t in tickets["tasks"]) == 9
     slices = tickets["new_implementation_slices"]["slices"]
-    assert sum(s["state"] == "LIVE_VERIFIED_TEST5" for s in slices) == 9
-    assert sum(s["state"] == "IMPLEMENTED_NOT_LIVE_VERIFIED" for s in slices) == 3
+    assert sum(s["state"] == "LIVE_VERIFIED_TEST5" for s in slices) == 10
+    assert sum(s["state"] == "IMPLEMENTED_NOT_LIVE_VERIFIED" for s in slices) == 2
     assert all(s["verification"]["outcome"] == "PASS" for s in slices if s["state"] == "LIVE_VERIFIED_TEST5")
     assert len({s["case_id"] for s in slices}) == 12
 
