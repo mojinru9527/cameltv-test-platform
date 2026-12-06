@@ -178,6 +178,9 @@ def test_v2_scope_preserves_old_25_cases_and_freezes_confirmed_operations_rule()
     fixes = json.loads((docs / "suite.test5-navigation-fixes-v2.json").read_text(encoding="utf8"))
     assert revised["cases"][:25] == old["cases"][:25]
     assert revised["cases"][-2:] == fixes["cases"]
+    navigation_v2 = json.loads((docs / "suite.test5-navigation-v2.json").read_text(encoding="utf8"))
+    assert navigation_v2["cases"] == old["cases"][24:25] + fixes["cases"]
+    assert len(validate_suite(SportsSuiteIn.model_validate(navigation_v2))["nodes"]) == 3
     assert len(validate_suite(SportsSuiteIn.model_validate(revised))["nodes"]) == 27
     assert len(validate_suite(SportsSuiteIn.model_validate(fixes))["nodes"]) == 2
     assert fixes["cases"][1]["node"]["input"]["sports_business_check"] == "responsive_navigation_ops_v2"

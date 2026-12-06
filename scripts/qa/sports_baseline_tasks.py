@@ -155,13 +155,16 @@ def build_bundle(catalog):
     implementation["slices"] += context["slices"]
     implementation["context_suite_file"] = context["suite_file"]
     navigation = json.loads(NAVIGATION_IMPLEMENTATION.read_text(encoding="utf8"))
-    if navigation["suite_file"] != "docs/sports-qa/suite.test5-navigation.json" or navigation["production_enabled"]:
+    if navigation["suite_file"] not in {
+        "docs/sports-qa/suite.test5-navigation.json", "docs/sports-qa/suite.test5-navigation-v2.json",
+    } or navigation["production_enabled"]:
         raise ValueError("Unexpected navigation implementation scope")
     navigation_suite = json.loads((ROOT / navigation["suite_file"]).read_text(encoding="utf8"))
     if {c["case_id"] for c in navigation_suite["cases"]} != {s["case_id"] for s in navigation["slices"]}:
         raise ValueError("Navigation slices do not match their draft suite")
     implementation["slices"] += navigation["slices"]
     implementation["navigation_suite_file"] = navigation["suite_file"]
+    implementation["navigation_combined_suite_file"] = navigation["combined_suite_file"]
     implementation["status"] = (
         "PARTIAL_SLICES_LIVE_VERIFIED_TEST5"
         if all(s["state"] == "LIVE_VERIFIED_TEST5" for s in implementation["slices"])
@@ -370,7 +373,7 @@ def task_markdown(tasks):
         "新增套件：[4项公开只读检查](../suite.test5-public-reads.json)，已单独真实验证；不代表完整模块通过，重新导入仍不继承批准。",
         "本批：[5项上下文与FAQ](../suite.test5-context.json)及[合并24项](../suite.test5-expanded-24.json)，真实执行及失败说明见[本批说明](../赛季阵容统计与FAQ执行说明.md)。合并24项包含原15项和先前4项，不重复计覆盖；审批状态以本机对应冻结记录为准。",
         "本批：[首页导航3项](../suite.test5-navigation.json)及[整合27项](../suite.test5-expanded-27.json)，原24项逐条保留；批准与真实执行结果见[导航说明](../Trace采集与首页导航执行说明.md)。B11只验证用户端球类状态及链接，API对照与全部目标页面仍待补。",
-        "用户确认后的修订候选：[B11/B12两项](../suite.test5-navigation-fixes-v2.json)及[整合27项v2](../suite.test5-expanded-27-v2.json)。按真实篮球路由、共有模块及运营隐藏Prediction核对；新预期使用独立模式，未覆盖旧批准与失败记录，待人工批准后真实验收。",
+        "用户确认后的[B11/B12两项](../suite.test5-navigation-fixes-v2.json)已批准并真实2/2通过；[导航3项v2](../suite.test5-navigation-v2.json)与[整合27项v2](../suite.test5-expanded-27-v2.json)是组合草稿，未继承批准或宣称整套已跑。旧失败记录保留，详情见[修订说明](../篮球与运营导航修订说明.md)。",
         "",
         "## 新基线开发任务",
         "",
@@ -419,8 +422,8 @@ def bundle_files():
         "partial_implementation_sha256": digest(IMPLEMENTATION),
         "context_implementation_sha256": digest(CONTEXT_IMPLEMENTATION),
         "navigation_implementation_sha256": digest(NAVIGATION_IMPLEMENTATION),
-        "navigation_suite_sha256": digest(ROOT / "docs/sports-qa/suite.test5-navigation.json"),
-        "navigation_combined_suite_sha256": digest(ROOT / "docs/sports-qa/suite.test5-expanded-27.json"),
+        "navigation_suite_sha256": digest(ROOT / tasks["new_implementation_slices"]["navigation_suite_file"]),
+        "navigation_combined_suite_sha256": digest(ROOT / tasks["new_implementation_slices"]["navigation_combined_suite_file"]),
         "navigation_fixes_v2_sha256": digest(ROOT / "docs/sports-qa/suite.test5-navigation-fixes-v2.json"),
         "navigation_combined_v2_sha256": digest(ROOT / "docs/sports-qa/suite.test5-expanded-27-v2.json"),
         "context_suite_sha256": digest(
