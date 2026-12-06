@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[3]
 @pytest.fixture()
 def site(monkeypatch):
     options = {"foreign_footer": False, "no_matches": False, "wrong_active": False, "overlay": False,
-               "slow_image": False, "wrong_heading": False, "hidden_prediction": False}
+               "slow_image": False, "wrong_heading": False, "hidden_prediction": False,
+               "missing_news": False, "mixed_sport": False, "missing_my": False,
+               "missing_prediction_button": False}
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -51,14 +53,24 @@ def site(monkeypatch):
                     f'<a title="{title}" href="{path}">{title}</a>'
                     for title, path in [("Home", "/"), ("Prediction", "/tips"), ("News", "/q/news"), ("My", "/my")]
                 )
+                prefix = "/basketball/game/match-" if basketball else "/football/match-"
                 matches = "" if options["no_matches"] else (
-                    f'<a href="/{ball}/match-home-vs-away/live/id-{ball}">Home vs Away</a>'
+                    f'<a href="{prefix}home-vs-away/live/id-{ball}">Home vs Away</a>'
                 )
+                if basketball and options["mixed_sport"]:
+                    matches += '<a href="/football/match-stale/id-stale">Wrong sport</a>'
                 overlay = '<div style="position:fixed;inset:0;z-index:9999"></div>' if options["overlay"] else ""
                 slow = '<img src="/slow.svg">' if options["slow_image"] else ""
                 hidden = (
                     '@media(max-width:600px){.indexTab a[href="/tips"]{display:none}}'
                     if options["hidden_prediction"] else ""
+                )
+                if options["missing_my"]:
+                    hidden += '.indexTab a[href="/my"]{display:none}'
+                news = "" if basketball and options["missing_news"] else "<h2>All News</h2>"
+                prediction = (
+                    '<article>Prediction</article>' if basketball and options["missing_prediction_button"]
+                    else '<button>Prediction</button>'
                 )
                 heading = "Wrong destination" if basketball and options["wrong_heading"] else ball.title() + " Today"
                 html = (
@@ -68,7 +80,7 @@ def site(monkeypatch):
                     '<header><a title="Home" href="/"><img alt="Camel Live" src="/logo.svg"></a></header>'
                     f'<nav class="sportCategory" aria-label="Sports categories">{category}</nav>'
                     f'<nav class="indexTab">{tabs}</nav><main><h1>{heading}</h1>'
-                    f"<h2>Live Matches</h2>{matches}<h2>All News</h2></main>"
+                    f"<h2>Live Matches</h2>{prediction}<button>Competitions</button>{matches}{news}</main>"
                     f'<footer><a title="Terms and Policy" href="/terms">Terms</a>'
                     f'<a title="Feedback" href="{footer}">Feedback</a></footer>{overlay}{slow}'
                 )
@@ -100,7 +112,7 @@ def site(monkeypatch):
         server.server_close()
 
 
-@pytest.mark.parametrize("mode", list(navigation.NAVIGATION_SPECS))
+@pytest.mark.parametrize("mode", ["site_navigation", "sport_switch", "responsive_navigation"])
 def test_real_anonymous_navigation_journeys_keep_proof_and_never_submit(site, mode):
     policy, _, requests = site
     result = business.execute_business_check({"sports_business_check": mode}, policy)
@@ -159,6 +171,23 @@ def test_combined_scope_validates_and_preserves_original_24_cases():
     assert len(validate_suite(SportsSuiteIn.model_validate(new))["nodes"]) == 27
 
 
+def test_v2_scope_preserves_old_25_cases_and_freezes_confirmed_operations_rule():
+    docs = ROOT / "docs/sports-qa"
+    old = json.loads((docs / "suite.test5-expanded-27.json").read_text(encoding="utf8"))
+    revised = json.loads((docs / "suite.test5-expanded-27-v2.json").read_text(encoding="utf8"))
+    fixes = json.loads((docs / "suite.test5-navigation-fixes-v2.json").read_text(encoding="utf8"))
+    assert revised["cases"][:25] == old["cases"][:25]
+    assert revised["cases"][-2:] == fixes["cases"]
+    assert len(validate_suite(SportsSuiteIn.model_validate(revised))["nodes"]) == 27
+    assert len(validate_suite(SportsSuiteIn.model_validate(fixes))["nodes"]) == 2
+    assert fixes["cases"][1]["node"]["input"]["sports_business_check"] == "responsive_navigation_ops_v2"
+    for case in fixes["cases"]:
+        assert case["node"]["assertions"][0]["oracle_layer"] == "REQ"
+    fixes["cases"][1]["node"]["input"]["expected_targets"] = ["/"]
+    with pytest.raises(Exception):
+        validate_suite(SportsSuiteIn.model_validate(fixes))
+
+
 @pytest.mark.parametrize("wrong_heading", [False, True])
 def test_route_commit_ignores_pending_image_but_still_requires_business_content(site, wrong_heading):
     from playwright.sync_api import sync_playwright
@@ -192,3 +221,42 @@ def test_hidden_mobile_target_stays_failed_and_desktop_evidence_is_also_collecte
     assert "390" in result.detail["failure_stage"]
     assert sum(e.artifact_type == "screenshot" for e in result.evidence) == 2
     assert sum(e.artifact_type == "trace" for e in result.evidence) == 2
+
+
+@pytest.mark.parametrize("option,status,code", [
+    (None, "PASSED", None),
+    ("missing_news", "FAILED", "BROWSER_BUSINESS_CHECK_FAILED"),
+    ("missing_prediction_button", "FAILED", "BROWSER_BUSINESS_CHECK_FAILED"),
+    ("mixed_sport", "FAILED", "NAVIGATION_STALE_SPORT_DATA"),
+])
+def test_v2_switch_requires_shared_modules_and_current_sport_routes(site, option, status, code):
+    policy, options, _ = site
+    if option:
+        options[option] = True
+    result = business.execute_business_check({"sports_business_check": "sport_switch_modules_v2"}, policy)
+    assert result.status == status, result.detail
+    if code:
+        assert result.error_class == code
+    else:
+        rows = result.detail["public_comparison"]["fields"]["observations"]["actual"]
+        assert [row["sport"] for row in rows] == ["football", "basketball", "football"]
+        assert all(row["shared_modules"] == list(navigation.SHARED_MODULES) for row in rows)
+        assert rows[1]["match_paths"][0].startswith("/basketball/game/match-")
+
+
+@pytest.mark.parametrize("hide_prediction,missing_my,status", [
+    (True, False, "PASSED"), (False, False, "FAILED"), (True, True, "FAILED"),
+])
+def test_v2_operations_hidden_prediction_does_not_hide_required_navigation(site, hide_prediction, missing_my, status):
+    policy, options, _ = site
+    options.update(hidden_prediction=hide_prediction, missing_my=missing_my)
+    result = business.execute_business_check({"sports_business_check": "responsive_navigation_ops_v2"}, policy)
+    assert result.status == status, result.detail
+    rows = result.detail["public_comparison"]["fields"]["observations"]["actual"]
+    assert len(rows) == 2
+    assert rows[0]["expected_targets"] == ["/", "/my", "/q/news"]
+    assert rows[0]["prediction_policy"] == "USER-20261206:hidden"
+    if not hide_prediction:
+        assert "prediction_hidden_by_operations" in rows[0]["failed_checks"]
+    if missing_my:
+        assert rows[0]["missing_targets"] == ["/my"]

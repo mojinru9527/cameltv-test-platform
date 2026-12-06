@@ -22,7 +22,7 @@ from app.services.sports_qa_evidence import sanitize_trace
 from app.services.sports_qa_match_selection import API, WEB, Links
 from app.services.sports_qa_public import PUBLIC_CASES, PUBLIC_MODES, PublicCheckStop
 from app.services.sports_qa_context import CONTEXT_CASES, CONTEXT_SPECS
-from app.services.sports_qa_navigation import NAVIGATION_CASES, NAVIGATION_SPECS
+from app.services.sports_qa_navigation import NAVIGATION_CASES, NAVIGATION_SPECS, NAVIGATION_VARIANTS
 
 API_HEADERS = {"node": "camel", "AppVersion": "20.0.0.0", "Device": "WEB", "region": "XM", "Accept-Language": "en"}
 FIXTURE_POSTS = {
@@ -42,7 +42,10 @@ BUSINESS_CASES = {
     "S13": "readonly_role",
     "S14": "news_mapping",
 }
-BUSINESS_VARIANTS = {"S09": {"search_results"}, "S10": {"user_login_modal"}, "S13": {"admin_session_access"}}
+BUSINESS_VARIANTS = {
+    "S09": {"search_results"}, "S10": {"user_login_modal"}, "S13": {"admin_session_access"},
+    **NAVIGATION_VARIANTS,
+}
 
 
 class BrowserDocumentError(RuntimeError):
@@ -199,7 +202,8 @@ class BusinessCheck:
                 else:
                     self.require("browser_journey", False)
                     self.execution.error_class = (
-                        "BROWSER_HTTP_ERROR" if isinstance(exc, BrowserDocumentError) else "BROWSER_BUSINESS_CHECK_FAILED"
+                        "BROWSER_HTTP_ERROR" if isinstance(exc, BrowserDocumentError)
+                        else "BROWSER_BUSINESS_CHECK_FAILED"
                     )
                 message = str(redact(str(exc), known_secrets=self.secrets))[:300]
                 self.execution.detail["error_message"] = f"{self.browser_step}：{type(exc).__name__}: {message}"

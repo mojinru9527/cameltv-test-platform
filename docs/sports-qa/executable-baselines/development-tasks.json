@@ -278,7 +278,8 @@
                 "outcome": "FAIL"
               }
             ]
-          }
+          },
+          "review_note": "诊断实际点击到达篮球页，发现比赛路由多/game层；已修正候选，原两轮导航超时仍保留，不能认定所有超时根因相同。"
         }
       ]
     },
@@ -351,7 +352,8 @@
                 "outcome": "FAIL"
               }
             ]
-          }
+          },
+          "review_note": "用户确认底部Prediction按运营要求隐藏，历史FAIL属于错误预期；修订使用独立ops_v2模式，尚未真实验收，不倒填历史通过。"
         }
       ]
     },
@@ -6612,7 +6614,8 @@
               "outcome": "FAIL"
             }
           ]
-        }
+        },
+        "review_note": "诊断实际点击到达篮球页，发现比赛路由多/game层；已修正候选，原两轮导航超时仍保留，不能认定所有超时根因相同。"
       },
       {
         "case_id": "B12",
@@ -6639,7 +6642,8 @@
               "outcome": "FAIL"
             }
           ]
-        }
+        },
+        "review_note": "用户确认底部Prediction按运营要求隐藏，历史FAIL属于错误预期；修订使用独立ops_v2模式，尚未真实验收，不倒填历史通过。"
       }
     ],
     "full_templates_completed": false,

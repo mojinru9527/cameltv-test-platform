@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.aiqe.security import upsert_target_policy
@@ -21,8 +22,11 @@ from tests.test_sports_qa import sports as sports_db  # noqa: F401
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_navigation_worker_upload_and_final_report(request, monkeypatch, tmp_path):
-    request.getfixturevalue("navigation_site")
+@pytest.mark.parametrize("case_id,outcome", [("B10", "PASS"), ("B11", "PASS"), ("B12", "PASS"), ("B12", "FAIL")])
+def test_navigation_worker_upload_and_final_report(request, monkeypatch, tmp_path, case_id, outcome):
+    _, options, _ = request.getfixturevalue("navigation_site")
+    options["hidden_prediction"] = case_id == "B12"
+    options["missing_my"] = outcome == "FAIL"
     db = request.getfixturevalue("sports_db")
     monkeypatch.setattr(artifact_service, "get_storage_backend", lambda: LocalArtifactStorage(tmp_path / "artifacts"))
     monkeypatch.setattr(settings, "execution_evidence_storage_dir", str(tmp_path / "bundles"))
@@ -34,9 +38,10 @@ def test_navigation_worker_upload_and_final_report(request, monkeypatch, tmp_pat
         "allowed_hosts": [url.hostname], "allowed_ports": [url.port], "allowed_methods": ["GET"],
         "allow_private_cidrs": ["127.0.0.1/32"],
     })
-    raw = json.loads((ROOT / "docs/sports-qa/suite.test5-navigation.json").read_text(encoding="utf8"))
+    file = "suite.test5-navigation.json" if case_id == "B10" else "suite.test5-navigation-fixes-v2.json"
+    raw = json.loads((ROOT / "docs/sports-qa" / file).read_text(encoding="utf8"))
     raw.update(runner_node_id="sports-node", origins=[sports_qa_navigation.WEB])
-    raw["cases"] = [raw["cases"][0]]
+    raw["cases"] = [next(case for case in raw["cases"] if case["case_id"] == case_id)]
     raw["cases"][0]["node"]["input"]["url"] = sports_qa_navigation.WEB + "/"
     suite = sports_qa_service.create_suite(db, 1, 1, SportsSuiteIn.model_validate(raw))
     sports_qa_service.approve_suite(db, 1, 1, suite.id, suite.checksum, 1)
@@ -53,10 +58,23 @@ def test_navigation_worker_upload_and_final_report(request, monkeypatch, tmp_pat
         with TestClient(app) as client:
             assert runner.run_once(client, {"X-AI-Agent-Token": token}, "sports-node")["claimed"]
         report = session_report(db, 1, session.id)
-        assert report["outcome"] == "PASS", report
+        assert report["outcome"] == outcome, report
         diagnostic = report["cases"][0]["diagnostic"]
-        assert diagnostic["public_selection"]["mode"] == "site_navigation"
-        assert diagnostic["public_comparison"]["fields"]["observations"]["actual"][-1]["returned_home"]
+        rows = diagnostic["public_comparison"]["fields"]["observations"]["actual"]
+        if case_id == "B10":
+            assert rows[-1]["returned_home"]
+        elif case_id == "B11":
+            assert [row["sport"] for row in rows] == ["football", "basketball", "football"]
+            assert rows[1]["shared_modules"] == list(sports_qa_navigation.SHARED_MODULES)
+        else:
+            assert len(rows) == 2
+            assert rows[0]["prediction_policy"] == "USER-20261206:hidden"
+            if outcome == "PASS":
+                assert not rows[0]["failed_checks"]
+            else:
+                assert rows[0]["missing_targets"] == ["/my"]
+                assert rows[0]["failed_checks"] == ["navigation_targets_390"]
+                assert not report["not_proven"]
         assert "navigation_sha256" in diagnostic["runtime_provenance"]
     finally:
         app.dependency_overrides.clear()

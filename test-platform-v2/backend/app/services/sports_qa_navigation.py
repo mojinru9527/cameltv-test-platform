@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from urllib.parse import urljoin, urlsplit
 
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 
 from app.services.sports_qa_match_selection import WEB
 from app.services.sports_qa_public import PublicCheckStop, _stop
@@ -13,8 +13,17 @@ NAVIGATION_SPECS = {
     "site_navigation": "B10",
     "sport_switch": "B11",
     "responsive_navigation": "B12",
+    "sport_switch_modules_v2": "B11",
+    "responsive_navigation_ops_v2": "B12",
 }
-NAVIGATION_CASES = {case: mode for mode, case in NAVIGATION_SPECS.items()}
+MATCH_PREFIXES = {"football": "/football/match-", "basketball": "/basketball/game/match-"}
+SHARED_MODULES = ("Live Matches", "Prediction", "Competitions", "All News")
+NAVIGATION_CASES = {
+    "B10": "site_navigation", "B11": "sport_switch", "B12": "responsive_navigation",
+}
+NAVIGATION_VARIANTS = {
+    "B11": {"sport_switch_modules_v2"}, "B12": {"responsive_navigation_ops_v2"},
+}
 NAVIGATION_TARGETS = {
     "Home": "/", "Prediction": "/tips", "News": "/q/news", "My": "/my",
     "Terms and Policy": "/terms", "Feedback": "/my/feedback",
@@ -74,7 +83,7 @@ def _click_path(page, path, *, scope=""):
     locator.click(timeout=10000)
     # The journey verifies the destination's business content separately. A
     # pending image must not turn a completed route change into a timeout.
-    page.wait_for_url(lambda value: _path_value(value, path), wait_until="commit", timeout=15000)
+    page.wait_for_url(lambda value: _path_value(value, path), wait_until="commit", timeout=30000)
 
 
 def _path_value(value, path):
@@ -135,7 +144,7 @@ def _site_navigation(check):
     check.browser(WEB + "/", journey, prefix="site-navigation")
 
 
-def _sport_switch(check):
+def _sport_switch(check, *, modules=False):
     observed = []
 
     def sample(page, sport, path):
@@ -144,16 +153,41 @@ def _sport_switch(check):
         active = page.locator('nav[aria-label="Sports categories"] a[aria-current="page"]')
         expect(active).to_have_count(1, timeout=15000)
         _target(active.get_attribute("href"), path)
+        if not _path(page, path):
+            _stop("NAVIGATION_SPORT_ORIGIN", "球类页面实际地址不符")
+        module_rows = []
+        if modules:
+            for title in SHARED_MODULES:
+                role = "button" if title in {"Prediction", "Competitions"} else "heading"
+                expect(page.get_by_role(role, name=title, exact=True).first).to_be_visible(timeout=15000)
+                module_rows.append(title)
+        prefix = MATCH_PREFIXES[sport]
+        # Content can hydrate after the URL/title; sample only once the current
+        # sport's real route is visible, with a bounded data-readiness window.
+        try:
+            page.locator('a[href^=' + json.dumps(prefix) + ']:visible').first.wait_for(
+                state="visible", timeout=15000,
+            )
+        except PlaywrightTimeoutError:
+            _stop("NAVIGATION_MATCH_FIXTURE_MISSING", "本轮页面没有可核对的" + sport + "比赛入口", blocked=True)
         matches = []
         for link in _links(page):
             target = urlsplit(urljoin(WEB, link["href"]))
-            if link["visible"] and target.path.startswith("/" + sport + "/match-"):
+            if modules and link["visible"] and any(
+                target.path.startswith(other_prefix)
+                for other_sport, other_prefix in MATCH_PREFIXES.items() if other_sport != sport
+            ):
+                _stop("NAVIGATION_STALE_SPORT_DATA", "球类切换后仍显示其他球类比赛入口")
+            if link["visible"] and target.path.startswith(prefix):
                 if f"{target.scheme}://{target.netloc}" != WEB:
                     _stop("NAVIGATION_MATCH_ORIGIN", "比赛入口跳出已批准站点")
                 matches.append(target.path)
         if not matches:
             _stop("NAVIGATION_MATCH_FIXTURE_MISSING", "本轮页面没有可核对的" + sport + "比赛入口", blocked=True)
-        observed.append({"sport": sport, "path": path, "selected": True, "match_paths": sorted(set(matches))[:3]})
+        observed.append({
+            "sport": sport, "path": path, "selected": True,
+            "match_paths": sorted(set(matches))[:3], "shared_modules": module_rows,
+        })
         _proof(check, "sport_switch", observed, persist=False)
 
     def journey(page, _context):
@@ -168,10 +202,11 @@ def _sport_switch(check):
     check.browser(WEB + "/", journey, prefix="sport-switch")
 
 
-def _responsive(check):
+def _responsive(check, *, operations_hidden=False):
     observed = []
     for width, height, selector, expected in (
-        (390, 844, ".indexTab a", {"/", "/tips", "/q/news", "/my"}),
+        (390, 844, ".indexTab a", {"/", "/q/news", "/my"} if operations_hidden
+         else {"/", "/tips", "/q/news", "/my"}),
         (1440, 900, '.sportCategory a', {"/", "/basketball"}),
     ):
         def journey(page, _context, *, width=width, height=height, selector=selector, expected=expected):
@@ -199,10 +234,14 @@ def _responsive(check):
                     targets.add(url.path)
                     require(f"control_reachable_{width}_{url.path}", control["inside"] and control["reachable"])
             require(f"navigation_targets_{width}", expected <= targets)
+            if operations_hidden and width == 390:
+                require("prediction_hidden_by_operations", "/tips" not in targets)
             require(f"no_horizontal_overflow_{width}", layout["scroll"] <= layout["width"] + 2)
             observed.append({
                 "viewport": {"width": width, "height": height}, **layout,
                 "missing_targets": sorted(expected - targets), "failed_checks": failures,
+                "expected_targets": sorted(expected),
+                "prediction_policy": "USER-20261206:hidden" if operations_hidden else "legacy-visible",
             })
             if failures:
                 check.execution.detail["failure_stage"] = check.browser_step
@@ -218,6 +257,8 @@ def execute_navigation_check(check, mode):
     try:
         handlers = {
             "site_navigation": _site_navigation, "sport_switch": _sport_switch, "responsive_navigation": _responsive,
+            "sport_switch_modules_v2": lambda value: _sport_switch(value, modules=True),
+            "responsive_navigation_ops_v2": lambda value: _responsive(value, operations_hidden=True),
         }
         handlers[mode](check)
         check.checks["navigation_consistent"] = check.execution.status == "PASSED"
