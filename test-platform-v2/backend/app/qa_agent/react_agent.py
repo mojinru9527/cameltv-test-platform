@@ -18,6 +18,7 @@ running a bounded, safety-enforced Tool-Use loop grounded in the active Project 
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import time
@@ -951,14 +952,15 @@ def run_react_qa_session(
                             vq = str(args.get("visual_question") or "").strip()
                             if vq:
                                 try:
-                                    vresp = ai_client.chat_completions_multimodal(
+                                    vresp = ai_client.chat_completions_full(
                                         db,
                                         project_id,
                                         system_prompt="你是资深视觉测试工程师，根据真实页面截图用简洁中文准确回答问题，不编造。",
                                         user_message=f"URL: {target_url}\n问题: {vq}",
-                                        images=[{"mime_type": "image/png", "data_bytes": bytes(png)}],
+                                        images=[{"mime_type": "image/png", "data_b64": base64.b64encode(bytes(png)).decode("ascii")}],
                                         max_tokens=1500,
                                         temperature=0.1,
+                                        json_mode=False,
                                     )
                                     visual_ans = str(vresp.get("content") or "")[:600]
                                 except Exception:
