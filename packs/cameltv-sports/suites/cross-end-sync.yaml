@@ -1,0 +1,71 @@
+suite_id: cross-end-sync
+name: 资讯与赛事三端一致性对账（Admin ↔ API ↔ Web）
+description: >
+  对比同一资讯实体在公开 API、用户端页面和运营后台之间的核心字段一致性，
+  并包含可切换的 L1 受控写后回滚模板说明（默认 L0 只读对账）。
+category: cross_end
+risk_level: L0
+environment: test
+tags:
+  - cross-end
+  - consistency
+  - news
+
+steps:
+  - id: CE01
+    title: 从公开 API 获取足球置顶可见资讯作为基线实体
+    kind: http
+    platform: api
+    risk_level: L0
+    url: "${env.api_url}/camel-service/ee/sports_live/news/list_visible"
+    method: POST
+    json_body:
+      pageNum: 1
+      pageSize: 5
+      sportType: 1
+    extract:
+      news_id: "data.records[0].id"
+      api_title: "data.records[0].title"
+    assertions:
+      - kind: status_in
+        expected: [200]
+        oracle_ref: "S14 API 资讯列表"
+      - kind: json_path_exists
+        path: data.records[0].id
+        oracle_ref: "必须存在可比对资讯 ID"
+
+  - id: CE02
+    title: 在运营后台按同 ID 查询对应资讯配置
+    kind: http
+    platform: admin
+    risk_level: L0
+    auth_profile: admin_test
+    url: "${env.admin_url}/ee/sports_live/News/query"
+    method: POST
+    json_body:
+      id: "${vars.news_id}"
+      pageNum: 1
+      pageSize: 5
+    extract:
+      admin_title: "data.records[0].title"
+    assertions:
+      - kind: status_in
+        expected: [200]
+        oracle_ref: "S12/S14 后台同 ID 资讯查询"
+      - kind: json_path_exists
+        path: data
+        oracle_ref: "后台返回有效记录"
+
+  - id: CE03
+    title: Admin 与 API 资讯标题跨端一致性比对
+    kind: cross_end_check
+    platform: cross_end
+    risk_level: L0
+    oracle_ref: "S14 同资讯实体 Admin/API 标题一致性规则"
+    patrol_config:
+      entity_type: sports_news
+      field_mappings:
+        - field: news_title
+          left: api_title
+          right: admin_title
+          normalize: strip_lower

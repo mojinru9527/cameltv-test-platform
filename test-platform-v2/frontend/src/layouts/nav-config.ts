@@ -218,3 +218,50 @@ export function readAssetsMoreOpen(storage: Pick<Storage, 'getItem'>): boolean {
 export function writeAssetsMoreOpen(storage: Pick<Storage, 'setItem'>, open: boolean): void {
   storage.setItem(EXPERT_AREA_STORAGE_KEY, open ? '1' : '0')
 }
+
+// ── 方案 A 渐进瘦身：资深测试 AI Agent 极简 5 页导航 ──
+
+export const AGENT_PRIMARY_ENTRIES: readonly MenuItem[] = [
+  { code: 'agent:tasks', name: '任务中心', path: '/tasks', icon: 'SparklesOutlined', sort: 1 },
+  { code: 'agent:reports', name: '报告与缺陷', path: '/reports', icon: 'BarChartOutlined', sort: 2 },
+  { code: 'agent:assets', name: '测试资产库', path: '/assets', icon: 'FolderOpenOutlined', sort: 3 },
+  { code: 'agent:setup', name: '项目配置包', path: '/project-setup', icon: 'SettingOutlined', sort: 4 },
+  { code: 'agent:knowledge', name: '业务知识库', path: '/knowledge', icon: 'DatabaseOutlined', sort: 5 },
+]
+
+/** 方案 A 隐藏的旧版冗余菜单（路由保留不 404，但不再污染侧边栏）。 */
+export const SCHEME_A_HIDDEN_MENU_CODES: ReadonlySet<string> = new Set([
+  'menu:workbench',
+  'menu:versionmission', // /release-bundles (3954 LOC 冗余版本容器)
+  'menu:lanhu_evidence', // /lanhu-evidence (并入数据源)
+  'menu:aiqe_runs',      // /runs + 9 个内部 /aiqe/* 工程表
+  'menu:knowledge',      // 已提升为顶层「业务知识库」
+  'menu:defect',         // 已并入顶层「报告与缺陷」
+  'menu:environment',    // 已并入顶层「项目配置包」
+  'menu:ai_config',      // 已并入顶层「项目配置包」
+  'menu:schedule',       // 已并入顶层「项目配置包」
+])
+
+/** 构建极简 5 页 AI Agent 侧边栏（其余旧版入口收拢进折叠抽屉或 ⌘K 搜索）。 */
+export function buildAgentNavigation(
+  menus: MenuItem[],
+  options: BuildNavigationOptions = {},
+): NavigationModel {
+  const mainRows: MainNavRow[] = AGENT_PRIMARY_ENTRIES.map((item) => ({ kind: 'link', item }))
+  const legacyItems = menus
+    .filter((m) => m.code && !SCHEME_A_HIDDEN_MENU_CODES.has(m.code))
+    .sort(bySort)
+
+  if (options.slimExpert) {
+    return {
+      mainRows,
+      expertSections: [],
+      searchOnly: legacyItems,
+    }
+  }
+  return {
+    mainRows,
+    expertSections: legacyItems.length > 0 ? [{ label: '旧版兼容入口', items: legacyItems }] : [],
+    searchOnly: [],
+  }
+}

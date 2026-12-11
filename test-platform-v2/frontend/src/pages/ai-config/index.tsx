@@ -27,6 +27,7 @@ import {
 
 const TYPE_LABELS: Record<string, string> = {
   openai_compatible: 'OpenAI 兼容',
+  gemini_native: 'Google Gemini 原生（多模态）',
   deepseek_official: 'DeepSeek 官方',
 }
 
@@ -42,10 +43,22 @@ interface OfficialTemplate {
 }
 const OFFICIAL_TEMPLATES: OfficialTemplate[] = [
   {
-    key: 'deepseek', name: 'DeepSeek 官方', provider_type: 'deepseek_official',
+    key: 'deepseek', name: 'DeepSeek 官方（V4 多模态推荐）', provider_type: 'deepseek_official',
     base_url: 'https://api.deepseek.com',
-    models: ['deepseek-v4-pro', 'deepseek-v4-flash', 'deepseek-v4-flash-preview', 'deepseek-chat', 'deepseek-reasoner'],
-    default_model: 'deepseek-v4-pro',
+    models: ['deepseek-v4-flash', 'deepseek-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
+    default_model: 'deepseek-v4-flash',
+  },
+  {
+    key: 'gemini_native', name: 'Google Gemini（原生多模态）', provider_type: 'gemini_native',
+    base_url: 'https://generativelanguage.googleapis.com/v1beta',
+    models: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'],
+    default_model: 'gemini-2.5-pro',
+  },
+  {
+    key: 'gemini_local_proxy', name: '本地 Gemini / OpenAI 兼容网关', provider_type: 'openai_compatible',
+    base_url: 'http://127.0.0.1:8045/v1',
+    models: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+    default_model: 'gemini-2.5-pro',
   },
   {
     key: 'glm', name: 'GLM（智谱）', provider_type: 'openai_compatible',
@@ -291,8 +304,8 @@ export default function AiConfigPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="AI 配置（AITDE 大模型）"
-        description="接入 AITDE / AI 用例生成等能力需在此配置「大模型 + API Key」。此处配置的提供方为项目生效模型，AITDE 按项目解析使用；Key 加密存储、列表仅显示掩码。"
+        title="AI 模型配置"
+        description="为当前项目的 AI 测试 Agent（用例编译、自主探索、多模态截图诊断）配置大模型与 API Key。支持 Google Gemini 原生/多模态、本地 OpenAI 兼容网关、DeepSeek 等；Key 加密存储、列表仅显示掩码。"
       >
         {canManage && (
           <Button onClick={openCreate}>
@@ -506,7 +519,8 @@ export default function AiConfigPage() {
                   <SelectValue placeholder="选择类型" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="openai_compatible">OpenAI 兼容</SelectItem>
+                  <SelectItem value="gemini_native">Google Gemini 原生（多模态）</SelectItem>
+                  <SelectItem value="openai_compatible">OpenAI 兼容（含本地 Gemini 代理）</SelectItem>
                   <SelectItem value="deepseek_official">DeepSeek 官方</SelectItem>
                 </SelectContent>
               </Select>

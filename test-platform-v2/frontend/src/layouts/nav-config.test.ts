@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { MenuItem } from '@/types'
 import {
+  AGENT_PRIMARY_ENTRIES,
   EXPERT_KEEP_CODES,
   EXPERT_AREA_STORAGE_KEY,
   PRIMARY_ENTRY_LIMIT,
+  SCHEME_A_HIDDEN_MENU_CODES,
+  buildAgentNavigation,
   buildNavigation,
   isPathInItems,
   readAssetsMoreOpen,
@@ -231,5 +234,27 @@ describe('batch-272 选项 B：按角色瘦身 + 搜索直达', () => {
   it('瘦身不改变一级入口数量（仍 ≤4）', () => {
     const model = buildNavigation(TESTER_MENUS, { slimExpert: true })
     expect(model.mainRows).toHaveLength(PRIMARY_ENTRY_LIMIT)
+  })
+})
+
+describe('方案 A：资深测试 AI Agent 极简 5 页导航', () => {
+  it('主导航固定为 5 个核心 Agent 入口，并隐藏冗余旧版模块', () => {
+    const model = buildAgentNavigation(TESTER_MENUS, { slimExpert: false })
+    expect(model.mainRows).toHaveLength(5)
+    expect(AGENT_PRIMARY_ENTRIES.map((e) => e.path)).toEqual([
+      '/tasks', '/reports', '/assets', '/project-setup', '/knowledge',
+    ])
+    const legacyCodes = model.expertSections.flatMap((s) => s.items.map((i) => i.code))
+    for (const hidden of SCHEME_A_HIDDEN_MENU_CODES) {
+      expect(legacyCodes).not.toContain(hidden)
+    }
+    expect(legacyCodes).toContain('menu:apitest')
+  })
+
+  it('非管理员默认收起旧版入口至 searchOnly，保持侧边栏极简', () => {
+    const model = buildAgentNavigation(TESTER_MENUS, { slimExpert: true })
+    expect(model.mainRows).toHaveLength(5)
+    expect(model.expertSections).toEqual([])
+    expect(model.searchOnly.length).toBeGreaterThan(0)
   })
 })

@@ -38,23 +38,61 @@ def read_project_context(db: Session, *, project_id: int, **_: Any) -> dict[str,
     }
 
 
-def read_openapi(db: Session, *, project_id: int, **_: Any) -> dict[str, Any]:
-    global _OPENAPI_PATHS
-    if _OPENAPI_PATHS is None:
-        from app.main import app
+def read_openapi(
+    db: Session, *, project_id: int, limit: int = 50, **_: Any
+) -> dict[str, Any]:
+    """Read the target project's real imported OpenAPI endpoints (project-isolated).
 
-        _OPENAPI_PATHS = len(app.openapi().get("paths") or {})
-    return {"project_id": int(project_id), "path_count": int(_OPENAPI_PATHS)}
+    Fixes the legacy gap where read_openapi counted the test platform's own FastAPI routes.
+    """
+    from app.models.api_asset import ApiEndpoint
+
+    bounded = max(1, min(int(limit), 100))
+    total = int(
+        db.scalar(
+            select(func.count())
+            .select_from(ApiEndpoint)
+            .where(ApiEndpoint.project_id == int(project_id))
+        )
+        or 0
+    )
+    rows = list(
+        db.scalars(
+            select(ApiEndpoint)
+            .where(ApiEndpoint.project_id == int(project_id))
+            .order_by(ApiEndpoint.id.asc())
+            .limit(bounded)
+        )
+    )
+    return {
+        "project_id": int(project_id),
+        "source": "project_api_endpoints",
+        "path_count": total,
+        "items": [
+            {
+                "id": row.id,
+                "method": str(getattr(row, "method", "GET") or "GET").upper(),
+                "path": str(getattr(row, "path", "") or ""),
+                "summary": str(getattr(row, "summary", "") or getattr(row, "name", "") or "")[:200],
+                "source_ref": f"api_endpoint:{row.id}",
+            }
+            for row in rows
+        ],
+    }
 
 
 def read_run_evidence(
     db: Session, *, project_id: int, run_id: str, **_: Any
 ) -> dict[str, Any]:
+    from app.aiqe.services.evidence_redactor import redact
+
     run = db.get(TestRun, str(run_id))
     if run is None or int(run.project_id or 0) != int(project_id):
         raise PermissionError("Run 不存在或无权限")
-    node_ids = [str(item) for item in db.scalars(select(NodeRun.id).where(NodeRun.run_id == run.id))]
+    nodes = list(db.scalars(select(NodeRun).where(NodeRun.run_id == run.id)))
+    node_ids = [str(item.id) for item in nodes]
     assertion_count = 0
+    failed_assertions: list[dict[str, Any]] = []
     if node_ids:
         assertion_count = int(
             db.scalar(
@@ -66,6 +104,37 @@ def read_run_evidence(
             )
             or 0
         )
+        failed_rows = list(
+            db.scalars(
+                select(RunAssertionResult)
+                .join(StepAttempt, StepAttempt.id == RunAssertionResult.step_attempt_id)
+                .join(NodeRun, NodeRun.id == StepAttempt.node_run_id)
+                .where(NodeRun.run_id == run.id, RunAssertionResult.status != "PASS")
+                .limit(20)
+            )
+        )
+        for row in failed_rows:
+            failed_assertions.append(
+                redact(
+                    {
+                        "assertion_id": row.id,
+                        "key": row.assertion_key,
+                        "status": row.status,
+                        "oracle_ref": row.oracle_ref,
+                        "expected": row.expected_json,
+                        "actual": row.actual_json,
+                        "error_message": row.error_message,
+                    }
+                )
+            )
+    artifact_rows = list(
+        db.scalars(
+            select(RunArtifact)
+            .where(RunArtifact.run_id == run.id, RunArtifact.deleted_at.is_(None))
+            .order_by(RunArtifact.created_at.desc())
+            .limit(30)
+        )
+    )
     artifact_count = int(
         db.scalar(
             select(func.count())
@@ -82,10 +151,30 @@ def read_run_evidence(
         "status": run.status,
         "outcome": run.outcome,
         "node_count": len(node_ids),
+        "failed_nodes": [
+            {"id": n.id, "node_key": n.node_key, "status": n.status}
+            for n in nodes
+            if str(n.status).upper() in {"FAILED", "FAIL", "ERROR", "BLOCKED"}
+        ],
         "assertion_count": assertion_count,
+        "failed_assertions": failed_assertions,
         "artifact_count": artifact_count,
+        "artifacts": [
+            {
+                "id": a.id,
+                "artifact_type": a.artifact_type,
+                "mime_type": a.mime_type,
+                "sha256": a.sha256,
+                "size_bytes": a.size_bytes,
+            }
+            for a in artifact_rows
+        ],
         "last_event_id": last_event,
-        "evidence_refs": ([f"run:{run.id}"] + ([f"event:{last_event}"] if last_event else [])),
+        "evidence_refs": (
+            [f"run:{run.id}"]
+            + ([f"event:{last_event}"] if last_event else [])
+            + [f"artifact:{a.id}" for a in artifact_rows[:10]]
+        ),
     }
 
 

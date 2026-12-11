@@ -1,0 +1,39 @@
+slug: futurewayu
+display_name: 未来娃屿 V4.0（多项目复用示范包）
+description: >
+  验证跨项目「零后端代码改动」复用的第二个项目配置包（管理后台 + C 端 + 有赞商城）。
+  仅需配置本目录 YAML 即可复用全部声明式执行、批量巡检、AI 编译与多模态故障诊断能力。
+platforms:
+  - api
+  - admin
+  - mini_program
+
+environments:
+  test:
+    is_production: false
+    web_url: https://test-admin.futurewayu.example.com
+    api_url: https://test-api.futurewayu.example.com
+    admin_url: https://test-admin.futurewayu.example.com
+
+target_boundary:
+  allowed_origins:
+    - https://test-admin.futurewayu.example.com
+    - https://test-api.futurewayu.example.com
+  prod_origins:
+    - https://api.futurewayu.example.com
+  denied_paths:
+    - /wechat/pay
+    - /alipay
+    - /refund
+    - /youzan/trade/pay
+    - /delete
+  allowed_read_post_paths:
+    - /client/search
+  max_response_bytes: 2097152
+
+risk_policy:
+  l0_auto_run: true
+  l1_require_template_approval: true
+  l1_require_teardown: true
+  l2_require_human_confirm: true
+  forbid_prod_writes: true

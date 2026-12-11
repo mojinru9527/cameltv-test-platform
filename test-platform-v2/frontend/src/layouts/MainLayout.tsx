@@ -62,8 +62,7 @@ import {
   CheckCircle2,
 } from '@/lib/icons'
 import { MainNavRows } from './MainNavRows'
-import { AssetsMoreGroup } from './AssetsMoreGroup'
-import { buildNavigation } from './nav-config'
+import { buildAgentNavigation } from './nav-config'
 
 // Theme lookup helper — delegates to themes.ts registry
 const getTheme = (id: ColorTheme) => getThemeDefinition(id)
@@ -167,12 +166,11 @@ export default function MainLayout() {
 
   const userInitials = (user?.nickname || user?.username || 'U')[0].toUpperCase()
 
-  // (batch-259 / B2-6 收敛) 角色友好导航模型：4 个一级入口 + 专家区（二级 + 权限门禁）
-  // (batch-272 / 选项 B) 非管理员再瘦身：专家区只留 EXPERT_KEEP_CODES，其余转"搜索直达"
-  // （事实源 docs/platform-refactor/01 §3.1 + 02 白名单；菜单数据仍按角色权限由后端过滤）。
+  // 方案 A 渐进瘦身：极简 5 页「资深测试 AI Agent」侧边栏
+  // （任务中心 / 报告与缺陷 / 测试资产库 / 项目配置包 / 业务知识库）；旧版冗余页从主导航隐藏，仍可通过 ⌘K 或兼容入口访问。
   const isSuperAdmin = hasPerm('*')
   const navigation = useMemo(
-    () => buildNavigation(menus, { slimExpert: !isSuperAdmin }),
+    () => buildAgentNavigation(menus, { slimExpert: !isSuperAdmin }),
     [menus, isSuperAdmin],
   )
 
@@ -194,7 +192,7 @@ export default function MainLayout() {
             {/* Text brand — hidden when collapsed */}
             <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
               <span className="text-sm font-bold sidebar-brand">CamelTv</span>
-              <span className="text-xs text-sidebar-foreground">测试平台</span>
+              <span className="text-xs text-sidebar-foreground">AI 测试 Agent</span>
             </div>
           </div>
         </SidebarHeader>
@@ -229,14 +227,7 @@ export default function MainLayout() {
             </SidebarMenu>
           </SidebarGroup>
 
-          {/* ── 专家区（二级容器，不占一级入口额度）──
-              batch-272 / 选项 B：非管理员只渲染高频项，其余模块数经 searchOnlyCount 提示"⌘K 搜索直达" */}
-          <AssetsMoreGroup
-            sections={navigation.expertSections}
-            pathname={location.pathname}
-            onNavigate={navigateMenu}
-            searchOnlyCount={navigation.searchOnly.length}
-          />
+          {/* ── 极简 5 页导航：已彻底收口旧版「专家区」遗留入口 ── */}
         </SidebarContent>
 
         {/* ── Sidebar footer: user info ── */}

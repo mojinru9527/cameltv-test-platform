@@ -82,21 +82,22 @@ def overview(
     embedding_coverage = embedded_chunks / active_chunks if active_chunks > 0 and rag_enabled else None
     embedding_model = settings.embedding_model if rag_enabled else ""
 
+    pending_artifacts = int(data.get("pending_artifacts", 0) or 0)
     out = KnowledgeOverviewOut(
         source_count=data["source_count"],
         chunk_count=data["chunk_count"],
         entity_count=data["entity_count"],
-        pending_artifact_count=data["pending_artifacts"],
+        pending_artifact_count=pending_artifacts,
         recent_sources=[KnowledgeSourceBrief.model_validate(r) for r in data["recent_sources"]],
         health=KnowledgeHealth(
-            unreviewed_artifacts=data["pending_artifacts"],
+            unreviewed_artifacts=pending_artifacts,
             deprecated_sources=data["deprecated_sources"],
             sourceless_chunks=data["sourceless"],
             low_confidence_relations=data["low_confidence_relations"],
             unreviewed_relations=data["unreviewed_relations"],
-            agent_approval_rate=round(data["agent_approval_rate"], 2),
-            agent_avg_duration_ms=int(data["agent_avg_duration"]),
-            agent_total_runs=data["agent_total_runs"],
+            agent_approval_rate=round(float(data.get("agent_approval_rate", 0.0) or 0.0), 2),
+            agent_avg_duration_ms=int(data.get("agent_avg_duration", 0) or 0),
+            agent_total_runs=int(data.get("agent_total_runs", 0) or 0),
         ),
         rag_enabled=rag_enabled,
         embedding_model=embedding_model,

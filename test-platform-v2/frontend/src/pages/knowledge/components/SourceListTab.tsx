@@ -294,8 +294,8 @@ export default function SourceListTab() {
             <SheetTitle className="text-lg">
               {selected?.title || '知识源详情'}
             </SheetTitle>
-            <SheetDescription className="text-left">
-              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+            <SheetDescription asChild>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1 text-left text-sm text-muted-foreground">
                 {selected?.source_type && (
                   <Badge tone="neutral">{TYPE_LABEL[selected.source_type] ?? selected.source_type}</Badge>
                 )}

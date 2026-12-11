@@ -1,5 +1,5 @@
 {
-  "count": 433,
+  "count": 450,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -934,6 +934,178 @@
       "method": "PUT"
     },
     {
+      "path": "/api/v1/qa-agent/accounts",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/accounts",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/accounts/{lease_id}/unlock",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/agent-task",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/compile",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/compile/diff",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/compiled",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/compiled/{case_id}/promote",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/compiled/{case_id}/sandbox",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/explore",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/nl-dispatch",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/business-rules",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/business-rules/{rule_id}",
+      "method": "DELETE"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/integrations",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/knowledge-overview",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/preflight",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/suites",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/suites/{suite_id}/steps/{step_id}/trial",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/sync-lanhu",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/packs/{slug}/test-notify",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/requirement-plan",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/artifacts/{artifact_id}",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/cancel",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/create-defect",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/crystallize",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/crystallize-agent",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/diagnose",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/export-markdown",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/mark-known-issue",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/retest",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/self-heal",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/runs/{run_id}/self-heal/propose",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/schedules",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/schedules",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/schedules/{schedule_id}/toggle",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/schedules/{schedule_id}/trigger",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/sources",
+      "method": "GET"
+    },
+    {
       "path": "/api/v1/release-bundles",
       "method": "GET"
     },
@@ -1172,110 +1344,6 @@
     {
       "path": "/api/v1/schedules/{schedule_id}/trigger",
       "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/candidate-bindings",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/candidate-bindings",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/candidate-bindings/{binding_id}",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/candidate-bindings/{binding_id}/launch",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/candidates",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/candidates",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/candidates/{candidate_id}/review",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/contracts",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/design",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/recurring",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/recurring",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/recurring/{template_id}/approve",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/recurring/{template_id}/control/{action}",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/recurring/{template_id}/review",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/recurring/{template_id}/trigger",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/sessions",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/sessions",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/sessions/{session_id}",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/sessions/{session_id}/cancel",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/sessions/{session_id}/resource-release",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/status",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/suites",
-      "method": "GET"
-    },
-    {
-      "path": "/api/v1/sports-qa/suites",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/suites/{suite_id}/approve",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/suites/{suite_id}/environment-check",
-      "method": "POST"
-    },
-    {
-      "path": "/api/v1/sports-qa/suites/{suite_id}/preflight",
-      "method": "GET"
     },
     {
       "path": "/api/v1/system/audit-logs",

@@ -15,7 +15,7 @@ import { Button } from '@/ui'
 import { createLanhuEvidenceJob } from '@/api/lanhuEvidence'
 import type { LanhuEvidenceJob } from '@/api/lanhuEvidence'
 import { Loader2, KeyRound } from '@/lib/icons'
-import LanhuReloginDialog from '@/pages/lanhu-evidence/components/LanhuReloginDialog'
+import LanhuReloginDialog from '@/components/LanhuReloginDialog'
 import { useAuthStore } from '@/stores/auth'
 
 interface Props {

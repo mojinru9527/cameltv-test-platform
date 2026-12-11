@@ -334,11 +334,6 @@ def init_scheduler():
     from app.models.test_schedule import TestSchedule
     from sqlalchemy import select
 
-    if settings.sports_schedule_enabled and settings.sports_qa_project_ids:
-        from app.services.sports_qa_schedule import tick
-        scheduler.add_job(tick, "interval", seconds=5, id="sports_recurring_tick", max_instances=1, coalesce=True, replace_existing=True)
-        if not scheduler.running:
-            scheduler.start()
     if not settings.worker_execution_enabled:
         return
 
@@ -450,6 +445,41 @@ def init_scheduler():
             )
     except Exception as e:
         logger.error(f"[scheduler] Failed to register storage retention: {e}")
+
+
+    # ── QA Agent 声明式定时巡检心跳（每 60s 扫一遍到期的 QaAgentSchedule）──
+    try:
+        from app.qa_agent.scheduler import tick_due_schedules_in_new_session
+
+        scheduler.add_job(
+            func=tick_due_schedules_in_new_session,
+            trigger=IntervalTrigger(seconds=60),
+            id="qa_agent_schedule_tick",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
+        logger.info("[scheduler] QA Agent declarative schedule tick registered (every 60s)")
+    except Exception as e:
+        logger.error(f"[scheduler] Failed to register QA Agent schedule tick: {e}")
+
+
+def ensure_qa_agent_scheduler_started():
+    """Start lightweight QA Agent declarative schedule ticker even when legacy worker is off."""
+    from apscheduler.triggers.interval import IntervalTrigger
+    from app.qa_agent.scheduler import tick_due_schedules_in_new_session
+
+    if not scheduler.running:
+        scheduler.start()
+    scheduler.add_job(
+        func=tick_due_schedules_in_new_session,
+        trigger=IntervalTrigger(seconds=60),
+        id="qa_agent_schedule_tick",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    logger.info("[scheduler] QA Agent standalone schedule ticker active (every 60s)")
 
 
 def shutdown_scheduler():

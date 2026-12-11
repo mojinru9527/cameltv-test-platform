@@ -4,7 +4,6 @@ import { getAiqeRun, listRunAssertions, listRunNodes } from '@/api/aiqeRuns'
 import { Badge } from '@/ui'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import type { AiqeRun, AiqeRunArtifact, AiqeRunAssertion, AiqeRunNode } from '@/types/aiqe'
-import ConsoleTabs from '@/pages/aiqe/ConsoleTabs'
 import { useRunEvents } from './useRunEvents'
 import EvidencePanel from './EvidencePanel'
 
@@ -95,7 +94,6 @@ export default function RunDetailPage() {
             <Badge tone="neutral">{connection === 'connecting' ? '连接中' : '未连接'}</Badge>
           )}
         </div>
-        <ConsoleTabs />
       </header>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}

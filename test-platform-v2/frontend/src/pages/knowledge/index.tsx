@@ -22,6 +22,7 @@ import ProjectTab from './components/ProjectTab'
 import VersionKnowledgeTab from './components/VersionKnowledgeTab'
 import ImpactTab from './components/ImpactTab'
 import CaptureDialog from './components/CaptureDialog'
+import AgentOraclePanel from './components/AgentOraclePanel'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useAuthStore } from '@/stores/auth'
 
@@ -98,9 +99,11 @@ export default function KnowledgePage() {
   return (
     <div className="min-w-0 space-y-4">
       <PageHeader
-        title="知识中心"
-        description="项目知识（需求/接口/用例）统一沉淀、可检索、可复用。"
+        title="业务知识库"
+        description="项目业务规则（Oracle）、噪音经验与需求/接口知识统一沉淀，直接喂给 AI 测试 Agent。"
       />
+
+      <AgentOraclePanel />
 
       {/* ── 常驻搜索栏（所有 Tab 可见）── */}
       <div className="flex flex-col gap-2 px-1 py-1 sm:flex-row sm:items-center">

@@ -76,6 +76,8 @@ tests/automation/ui/captured/
 *.har
 
 # Test Platform V2 runtime artifacts
+artifacts/
+*.private.json
 test-platform-v2/backend/storage/lanhu-evidence/
 test-platform-v2/backend/storage/ui-runs/
 storage/artifacts/
