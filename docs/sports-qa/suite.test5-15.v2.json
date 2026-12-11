@@ -1,0 +1,586 @@
+{
+  "name": "体育Test5完整15条业务基线 test5-20261203-v2",
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn",
+    "https://camelive-g3-test5.elelive.cn",
+    "https://camel-admintest5.elelive.cn"
+  ],
+  "cases": [
+    {
+      "case_id": "S01",
+      "title": "赛事列表：日期、业务码及指定场次",
+      "platform": "api",
+      "source_ref": "体育原方案§4/S01；Test5 OpenAPI与冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/home_match?day=20261203",
+          "select_entity": {
+            "collection_path": "$.data.*[*].match[*]",
+            "entity_id": "l5ergphkoexzr8k"
+          }
+        },
+        "assertions": [
+          {
+            "assertion_key": "http",
+            "type": "http_status",
+            "expected": 200,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:http",
+            "severity": "P0"
+          },
+          {
+            "assertion_key": "status",
+            "type": "jsonpath",
+            "expected": 200,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:status",
+            "severity": "P0",
+            "path": "$.status"
+          },
+          {
+            "assertion_key": "day",
+            "type": "jsonpath",
+            "expected": "20261203",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:day",
+            "severity": "P0",
+            "path": "$.data.today"
+          },
+          {
+            "assertion_key": "identity",
+            "type": "jsonpath",
+            "expected": "l5ergphkoexzr8k",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:identity",
+            "severity": "P0",
+            "path": "$._sports_selected_match.id"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S02",
+      "title": "指定赛事详情：固定ID对应的赛况",
+      "platform": "api",
+      "source_ref": "体育原方案§4/S02；Test5 OpenAPI与冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/football/match/detail_live?matchId=l5ergphkoexzr8k"
+        },
+        "assertions": [
+          {
+            "assertion_key": "http",
+            "type": "http_status",
+            "expected": 200,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:http",
+            "severity": "P0"
+          },
+          {
+            "assertion_key": "status",
+            "type": "jsonpath",
+            "expected": 200,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:status",
+            "severity": "P0",
+            "path": "$.status"
+          },
+          {
+            "assertion_key": "identity",
+            "type": "jsonpath",
+            "expected": "l5ergphkoexzr8k",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:identity",
+            "severity": "P0",
+            "path": "$.data.id"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S03",
+      "title": "非法赛事日期按业务契约拒绝",
+      "platform": "api",
+      "source_ref": "体育原方案§4/S03；Test5 OpenAPI与冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/home_match?day=2026-12-03"
+        },
+        "assertions": [
+          {
+            "assertion_key": "http",
+            "type": "http_status",
+            "expected": 200,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:http",
+            "severity": "P0"
+          },
+          {
+            "assertion_key": "business_rejection",
+            "type": "jsonpath",
+            "expected": 400,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:business_rejection",
+            "severity": "P0",
+            "path": "$.status"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S04",
+      "title": "资讯列表及同ID详情",
+      "platform": "api",
+      "source_ref": "体育原方案§4/S04；Test5 OpenAPI与冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/camel-service/ee/news/list_visible",
+          "method": "POST",
+          "json": {
+            "page": 1,
+            "size": 10
+          },
+          "read_followup": {
+            "url": "https://camel-test5.elelive.cn/camel-service/ee/news/get_visible?id=7947752692401569898",
+            "expected_id": "7947752692401569898",
+            "expected_title": "Officail Accountment | Poland Manager Michał Probierz Resigns"
+          }
+        },
+        "assertions": [
+          {
+            "assertion_key": "http",
+            "type": "http_status",
+            "expected": 200,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:http",
+            "severity": "P0"
+          },
+          {
+            "assertion_key": "list_id",
+            "type": "jsonpath",
+            "expected": "7947752692401569898",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:list_id",
+            "severity": "P0",
+            "path": "$.data.records[0].id"
+          },
+          {
+            "assertion_key": "detail_same_entity",
+            "type": "jsonpath",
+            "expected": true,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:detail_same_entity",
+            "severity": "P0",
+            "path": "$._sports_followup.matches"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S05",
+      "title": "测试账号有效与无效鉴权对照",
+      "platform": "api",
+      "source_ref": "体育原方案§4/S05；Test5 OpenAPI与冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "http",
+        "input": {
+          "url": "https://camel-test5.elelive.cn/account-service/ee/client/general"
+        },
+        "assertions": [
+          {
+            "assertion_key": "http",
+            "type": "http_status",
+            "expected": 200,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:http",
+            "severity": "P0"
+          },
+          {
+            "assertion_key": "authenticated_identity",
+            "type": "jsonpath",
+            "expected": "UNCONFIGURED",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:authenticated_identity",
+            "severity": "P0",
+            "path": "$.data.user_id"
+          }
+        ]
+      },
+      "blocked_reason": "AUTH_FIXTURE_MISSING: 未提供用户端专用账号、有效Token及鉴权端点预期；通用配置接口不能替代鉴权验收。"
+    },
+    {
+      "case_id": "S06",
+      "title": "首页体育模块与指定赛事完成加载",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S06；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Football Today"
+            },
+            {
+              "type": "assert_visible",
+              "selector": "a[href*=\"l5ergphkoexzr8k\"]"
+            },
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Oriente Petrolero"
+            }
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "Oriente Petrolero",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S07",
+      "title": "从赛事列表进入指定场次详情",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S07；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "actions": [
+            {
+              "type": "assert_visible",
+              "selector": "a[href*=\"l5ergphkoexzr8k\"]"
+            },
+            {
+              "type": "navigate",
+              "url": "https://camelive-g3-test5.elelive.cn/football/match-oriente-petrolero-vs-bolivar/live/l5ergphkoexzr8k"
+            },
+            {
+              "type": "assert_url",
+              "url": "https://camelive-g3-test5.elelive.cn/football/match-oriente-petrolero-vs-bolivar/live/l5ergphkoexzr8k"
+            },
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Oriente Petrolero"
+            },
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Bolivar"
+            }
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "Oriente Petrolero",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S08",
+      "title": "资讯列表到同一文章详情",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S08；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "actions": [
+            {
+              "type": "assert_visible",
+              "selector": "a[href*=\"champions-league-matchday-preview-shakhtar-galatasaray-lask\"]"
+            },
+            {
+              "type": "navigate",
+              "url": "https://camelive-g3-test5.elelive.cn/news/detail/champions-league-matchday-preview-shakhtar-galatasaray-lask?entry_way=news"
+            },
+            {
+              "type": "assert_text",
+              "selector": "h1",
+              "expected": "Champions League matchday preview: Shakhtar face Sporting as Galatasaray host Stuttgart"
+            }
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "Champions League matchday preview: Shakhtar face Sporting as Galatasaray host Stuttgart",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S09",
+      "title": "搜索固定球队并核对指定赛事结果",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S09；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/search#q=Ankaragucu&f=home",
+          "actions": [
+            {
+              "type": "wait_visible",
+              "selector": "a[href*=\"ednm9wh5k5odryo\"]"
+            },
+            {
+              "type": "assert_link_origin",
+              "selector": "a[href*=\"ednm9wh5k5odryo\"]",
+              "expected": "https://camelive-g3-test5.elelive.cn"
+            },
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Ankaragucu"
+            }
+          ],
+          "viewport": {
+            "width": 390,
+            "height": 844
+          }
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "Ankaragucu",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S10",
+      "title": "用户登录后入口与退出后的受保护页",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S10；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/my",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "UNCONFIGURED"
+            }
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "UNCONFIGURED",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      },
+      "blocked_reason": "USER_AUTH_FIXTURE_MISSING: 缺少用户端专用登录账号和退出后页面规则；不使用匿名会话冒充登录用户。"
+    },
+    {
+      "case_id": "S11",
+      "title": "管理员独立登录态与体育模块",
+      "platform": "admin",
+      "source_ref": "体育原方案§4/S11；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camel-admintest5.elelive.cn/main",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "体育直播"
+            }
+          ],
+          "sports_storage_state": "${SECRET:SPORTS_ADMIN_STATE}"
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "体育直播",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S12",
+      "title": "后台按已知资讯ID查询记录",
+      "platform": "admin",
+      "source_ref": "体育原方案§4/S12；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camel-admintest5.elelive.cn/ee/sports_live/News/index",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Champions League matchday preview: Shakhtar face Sporting as Galatasaray host Stuttgart"
+            }
+          ],
+          "sports_storage_state": "${SECRET:SPORTS_ADMIN_STATE}"
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "Champions League matchday preview: Shakhtar face Sporting as Galatasaray host Stuttgart",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      },
+      "blocked_reason": "ADMIN_RECORD_QUERY_UNCONFIRMED: 已确认资讯ID，但后台记录查询的只读路径/过滤参数尚未验证；不把菜单出现视为记录查询通过。"
+    },
+    {
+      "case_id": "S13",
+      "title": "只读角色的修改权限边界",
+      "platform": "admin",
+      "source_ref": "体育原方案§4/S13；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camel-admintest5.elelive.cn/main",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "UNCONFIGURED"
+            }
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "UNCONFIGURED",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      },
+      "blocked_reason": "READONLY_ROLE_MISSING: 文档只有通用管理员账号，缺独立只读角色和拒绝响应契约；不触发真实修改验证权限。"
+    },
+    {
+      "case_id": "S14",
+      "title": "同资讯实体Admin/API/Web三端一致",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S14；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/news/detail/champions-league-matchday-preview-shakhtar-galatasaray-lask?entry_way=news",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Champions League matchday preview: Shakhtar face Sporting as Galatasaray host Stuttgart"
+            }
+          ]
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "Champions League matchday preview: Shakhtar face Sporting as Galatasaray host Stuttgart",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          }
+        ]
+      },
+      "blocked_reason": "ADMIN_OBSERVATION_MISSING: API和Web资讯已确认，但缺后台同ID记录的可验证观察；两端一致不能冒充三端一致。"
+    },
+    {
+      "case_id": "S15",
+      "title": "同场次API/Web队伍信息采样一致",
+      "platform": "web",
+      "source_ref": "体育原方案§4/S15；冻结数据test5-20261203-v2",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/football/match-oriente-petrolero-vs-bolivar/live/l5ergphkoexzr8k",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "Oriente Petrolero"
+            }
+          ],
+          "sports_comparison": {
+            "api_url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/home_match?day=20261203",
+            "identity_path": "$.id",
+            "entity_id": "l5ergphkoexzr8k",
+            "value_paths": [
+              "$.home_team.name",
+              "$.away_team.name"
+            ],
+            "entity_collection": "$.data.*[*].match[*]"
+          }
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "Oriente Petrolero",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:content",
+            "severity": "P0"
+          },
+          {
+            "assertion_key": "same_entity_fields",
+            "type": "jsonpath",
+            "expected": true,
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:test5-20261203-v2:same_entity_fields",
+            "severity": "P0",
+            "path": "$.comparison.matches"
+          }
+        ]
+      }
+    }
+  ],
+  "read_query_urls": [
+    "https://camel-test5.elelive.cn/camel-service/ee/news/list_visible",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/query",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/hot",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/recommend"
+  ]
+}

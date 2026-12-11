@@ -5,6 +5,13 @@
 """
 
 from app.models.ai_provider import AiProvider
+from app.models.qa_agent import (  # noqa: F401
+    QaAgentAccountLease,
+    QaAgentGeneratedCase,
+    QaAgentPack,
+    QaAgentRun,
+    QaAgentSchedule,
+)
 
 # M1 / TA-005：AIQE Run 事实源模型（注册到 Base.metadata）
 from app.aiqe.models import run as aiqe_run_models  # noqa: F401
@@ -199,4 +206,3 @@ __all__ = [
     "ScenarioOracleBinding",
     "LegacyObjectMapping",
 ]
-

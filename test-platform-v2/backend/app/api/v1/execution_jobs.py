@@ -295,6 +295,7 @@ def get_payload(
 def upload_evidence(
     job_id: int,
     node_id: str = Query(min_length=1, max_length=64),
+    fencing_token: int | None = Query(default=None, ge=1),
     files: list[UploadFile] = File(...),
     x_ai_agent_token: str | None = Header(default=None),
     db: Session = Depends(get_db),
@@ -304,6 +305,13 @@ def upload_evidence(
     job = execution_job_service.get_job(db, project_id=scope, job_id=job_id)
     if job is None:
         raise HTTPException(404, "执行任务不存在")
+    from app.services.sports_qa_evidence import validate_upload
+    from app.aiqe.services import lease
+    try:
+        validate_upload(db, job, node_id, fencing_token)
+    except (execution_evidence_store.EvidenceStoreError, lease.StaleLeaseError,
+            lease.LeaseExpired, lease.JobAlreadyTerminal) as exc:
+        raise HTTPException(409, str(exc)) from exc
     payload: list[tuple[str, bytes]] = []
     for upload in files:
         payload.append((upload.filename or "", upload.file.read()))

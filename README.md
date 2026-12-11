@@ -10,6 +10,8 @@ related: ["CLAUDE.md", "AGENTS.md", "COMMANDS.md", "docs/adr/README.md"]
 
 # CamelTv 测试自动化平台
 
+体育专项 Agent 首用版：参见 [运行手册](docs/sports-qa/README.md)。独立项目开关、只读套件审批、AIQE异步执行与证据报告；默认关闭，不改变其他项目运行入口。
+
 > 为 **CamelTv 体育平台**（用户端 + 运营后台）提供全链路测试能力的一体化测试平台。
 > 本文档面向所有进入仓库的人：项目是什么、代码在哪、怎么跑起来、去哪里查。
 > AI 编码助手请先读 [CLAUDE.md](CLAUDE.md)（仓库级 system prompt）；Agent 分支/提交/PR 流程见 [AGENTS.md](AGENTS.md)。

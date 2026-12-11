@@ -1,0 +1,2674 @@
+{
+  "schema_version": "1.0",
+  "scope": "CamelTv体育已知基础模块覆盖账本；不是可执行套件，不代表覆盖完整",
+  "execution_status": "ONLY_EXISTING_15_LIVE_VERIFIED",
+  "modules": [
+    {
+      "module_id": "M01",
+      "name": "首页与导航",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "首页与导航"
+      ]
+    },
+    {
+      "module_id": "M02",
+      "name": "赛事、比分、赛程、直播与回放入口",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "赛事、比分、赛程、直播与回放入口"
+      ]
+    },
+    {
+      "module_id": "M03",
+      "name": "联赛、球队、球员与对阵数据",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "联赛、球队、球员与对阵数据"
+      ]
+    },
+    {
+      "module_id": "M04",
+      "name": "资讯、分类、专题与内容展示",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "资讯、分类、专题与内容展示"
+      ]
+    },
+    {
+      "module_id": "M05",
+      "name": "登录、注册、用户中心与个人状态",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "登录、注册、用户中心与个人状态"
+      ]
+    },
+    {
+      "module_id": "M06",
+      "name": "全站搜索",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "全站搜索"
+      ]
+    },
+    {
+      "module_id": "M07",
+      "name": "预测展示、历史与排行",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "预测展示、历史与排行"
+      ]
+    },
+    {
+      "module_id": "M08",
+      "name": "广告位与展示配置",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "广告位与展示配置"
+      ]
+    },
+    {
+      "module_id": "M09",
+      "name": "FAQ与用户反馈",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "FAQ与用户反馈"
+      ]
+    },
+    {
+      "module_id": "M10",
+      "name": "多语言与地区适配",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "多语言与地区适配"
+      ]
+    },
+    {
+      "module_id": "M11",
+      "name": "镜像入口与域名引导",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "镜像入口与域名引导"
+      ]
+    },
+    {
+      "module_id": "M12",
+      "name": "关于、联系、条款与公开资源",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "关于、联系、条款与公开资源"
+      ]
+    },
+    {
+      "module_id": "M13",
+      "name": "埋点与统计接入",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "埋点与统计接入"
+      ]
+    },
+    {
+      "module_id": "M14",
+      "name": "商务入口与App下载引导",
+      "surface": "frontend",
+      "source_status": "HISTORICAL_INVENTORY_NEEDS_CURRENT_SITE_CONFIRMATION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "coverage_units": [
+        "商务入口与App下载引导"
+      ]
+    },
+    {
+      "module_id": "A01",
+      "name": "UGC管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "订阅记录",
+        "文章购买记录",
+        "文章统计",
+        "创作者统计",
+        "文章列表",
+        "文章分类",
+        "创作者列表"
+      ]
+    },
+    {
+      "module_id": "A02",
+      "name": "活动管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "充值赠币活动"
+      ]
+    },
+    {
+      "module_id": "A03",
+      "name": "消息管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "推送消息"
+      ]
+    },
+    {
+      "module_id": "A04",
+      "name": "联赛及球队管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "热门联赛",
+        "屏蔽赛事视频"
+      ]
+    },
+    {
+      "module_id": "A05",
+      "name": "商城与装扮",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "购买记录",
+        "商品管理",
+        "勋章",
+        "头像框"
+      ]
+    },
+    {
+      "module_id": "A06",
+      "name": "内容管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "客服地址管理",
+        "FAQ管理",
+        "资讯分类",
+        "资讯列表"
+      ]
+    },
+    {
+      "module_id": "A07",
+      "name": "直播管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "在播管理",
+        "直播间封面审核",
+        "OBS断流白名单",
+        "录制配置",
+        "主播公告管理",
+        "LIVE房直播记录",
+        "赛程白名单",
+        "开播记录"
+      ]
+    },
+    {
+      "module_id": "A08",
+      "name": "体育直播运营",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "弹幕白名单",
+        "热门搜索",
+        "自动封禁敏感词管理",
+        "敏感词管理",
+        "禁言管理",
+        "运营用户配置",
+        "Banner展位管理",
+        "赛事推流记录",
+        "昵称敏感词管理"
+      ]
+    },
+    {
+      "module_id": "A09",
+      "name": "赛事预测运营",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "赛事预测列表",
+        "用户参与记录",
+        "奖励发放记录",
+        "赛事预测风控设置"
+      ]
+    },
+    {
+      "module_id": "A10",
+      "name": "用户统计",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "每日统计"
+      ]
+    },
+    {
+      "module_id": "A11",
+      "name": "广告管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "广告商管理",
+        "广告白名单",
+        "广告位管理",
+        "广告素材管理",
+        "广告活动管理"
+      ]
+    },
+    {
+      "module_id": "A12",
+      "name": "银钻任务",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "任务内容",
+        "邀请好友记录",
+        "任务完成记录"
+      ]
+    },
+    {
+      "module_id": "A13",
+      "name": "财务管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "充值订单管理",
+        "充值渠道管理",
+        "绿钻流水",
+        "提现管理",
+        "骆驼币流水",
+        "银钻流水",
+        "用户账户"
+      ]
+    },
+    {
+      "module_id": "A14",
+      "name": "用户管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "举报记录",
+        "屏蔽记录",
+        "意见反馈",
+        "用户列表"
+      ]
+    },
+    {
+      "module_id": "A15",
+      "name": "风控管理",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "聊天文案百名单"
+      ]
+    },
+    {
+      "module_id": "A16",
+      "name": "系统管理与运营登录",
+      "surface": "admin",
+      "source_status": "CURRENT_TEST5_MENU_OBSERVED",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "coverage_units": [
+        "日志管理",
+        "账号管理",
+        "角色管理",
+        "菜单管理",
+        "版本更新"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "case_id": "REG-M01-01",
+      "module_id": "M01",
+      "title": "入口、TLS与首页主体",
+      "expected": "域名和证书符合目标配置；主体不是错误页或登录替代页，必要首屏资源可用",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M01-02",
+      "module_id": "M01",
+      "title": "全局导航与页脚入口",
+      "expected": "按当前站点配置核对入口、站内目标与返回路径，不沿用旧站点路由猜测",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M01-03",
+      "module_id": "M01",
+      "title": "足球与篮球首页切换",
+      "expected": "两个球类入口、筛选状态和内容球类一致，选中态及空态正确",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M01-04",
+      "module_id": "M01",
+      "title": "移动与桌面基础布局",
+      "expected": "导航、核心内容和操作入口在两种视口可见，不被遮挡",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M02-01",
+      "module_id": "M02",
+      "title": "日期、时区与状态筛选",
+      "expected": "未开赛/进行中/完场及跨天日期按已确认规则显示，切换后结果与API一致",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M02-02",
+      "module_id": "M02",
+      "title": "足球详情各基础页签",
+      "expected": "本轮固定同一赛事ID，事件/阵容/统计/赛程各页签有对应内容或合法空态",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M02-03",
+      "module_id": "M02",
+      "title": "篮球详情与分节数据",
+      "expected": "列表到详情同ID，队名、比赛状态、分节及统计与接口对应",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M02-04",
+      "module_id": "M02",
+      "title": "直播播放链路",
+      "expected": "在明确CDN目标和流量预算内核对播放器加载、首帧或可诊断失败，不进行广告点击",
+      "effect": "MEDIA_STREAM",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M03-01",
+      "module_id": "M03",
+      "title": "联赛列表到赛季详情",
+      "expected": "发现有效联赛/赛季ID，积分榜、赛程及榜单同一上下文，切换后无串数据",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M03-02",
+      "module_id": "M03",
+      "title": "球队详情基础资料与阵容",
+      "expected": "本轮发现球队ID，资料/战绩/阵容对应同队及指定赛季",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M03-03",
+      "module_id": "M03",
+      "title": "球员详情与赛季统计",
+      "expected": "球员ID、所属球队/联赛、基础资料及赛季切换与接口对应",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M03-04",
+      "module_id": "M03",
+      "title": "双方交锋与近期战绩",
+      "expected": "双方ID、日期及主客关系一致，缺历史数据按当前产品规则验证空态",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M04-01",
+      "module_id": "M04",
+      "title": "资讯分类与翻页",
+      "expected": "分类切换、分页和列表详情同ID，标题及发布时间符合当前内容规则",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M04-02",
+      "module_id": "M04",
+      "title": "站点、语言和球类投放",
+      "expected": "按当前node/news站点配置检查正向投放，跨站/跨语言/跨球类不串内容",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M04-03",
+      "module_id": "M04",
+      "title": "未审核与下架内容不展示",
+      "expected": "使用已确认的正反向资讯夹具，核对公开端可见性，不现场修改共享内容",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M04-04",
+      "module_id": "M04",
+      "title": "专题与预测文章展示",
+      "expected": "专题入口、赛程/文章引用及内容身份正确，旧路由缺陷不能成为新预期",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M05-01",
+      "module_id": "M05",
+      "title": "未登录与失效会话入口",
+      "expected": "匿名访问个人区域按规则引导登录，不展示其他用户信息",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M05-02",
+      "module_id": "M05",
+      "title": "已登录资料、记录与设置",
+      "expected": "使用专用测试用户核对资料及个人记录；每次结束退出，失效Token不可再访问",
+      "effect": "USER_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M05-03",
+      "module_id": "M05",
+      "title": "注册、验证与找回密码",
+      "expected": "仅专用测试环境和可处置用户执行，验证发送频率、错误码及凭据清理方案",
+      "effect": "STATE_WRITE",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M05-04",
+      "module_id": "M05",
+      "title": "收藏、关注及个人设置回归",
+      "expected": "使用独占测试资源验证添加/取消/持久化/退出后状态，保留恢复证明",
+      "effect": "STATE_WRITE",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M06-01",
+      "module_id": "M06",
+      "title": "联赛、球队、球员和资讯分类",
+      "expected": "分类结果、实体身份、球类和页面可见内容一致，覆盖球员这一缺口",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M06-02",
+      "module_id": "M06",
+      "title": "空关键词、无结果与特殊字符",
+      "expected": "区分合法空结果、校验失败及接口故障；负例在测试环境执行",
+      "effect": "NEGATIVE_QUERY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M06-03",
+      "module_id": "M06",
+      "title": "搜索结果关联详情",
+      "expected": "只验证已确认留在Test5的联赛/球队/球员/资讯详情，当前不验比赛模块跳转",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M06-04",
+      "module_id": "M06",
+      "title": "分页、分类切换与移动端交互",
+      "expected": "保留关键词及球类上下文，切换/清空/翻页无旧结果串用",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M07-01",
+      "module_id": "M07",
+      "title": "公开预测入口与比赛关联",
+      "expected": "预测内容、对阵和赛事ID对应；不提交预测或消耗资产",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M07-02",
+      "module_id": "M07",
+      "title": "未登录预测入口引导",
+      "expected": "独立匿名上下文验证登录引导，拦截任何实际提交请求",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M07-03",
+      "module_id": "M07",
+      "title": "个人预测历史和排行展示",
+      "expected": "专用测试账号的记录及分页按已确认规则核对，退出确认",
+      "effect": "USER_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M07-04",
+      "module_id": "M07",
+      "title": "预测提交、结算和奖励",
+      "expected": "需明确模拟账本、业务规则及可处置资源；不得用于真实生产交易",
+      "effect": "FINANCIAL_WRITE",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M08-01",
+      "module_id": "M08",
+      "title": "广告配置与站点位置映射",
+      "expected": "按node/站点/球类/展位核对素材引用和投放条件；查询POST需单独确认只读语义",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M08-02",
+      "module_id": "M08",
+      "title": "广告素材可用与布局",
+      "expected": "展示位尺寸、素材加载及遮挡符合产品规则，不点击外链广告",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M08-03",
+      "module_id": "M08",
+      "title": "无投放与失效素材处理",
+      "expected": "使用固定测试夹具验证空位、素材失败和兜底，不修改生产投放",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M08-04",
+      "module_id": "M08",
+      "title": "广告跳转与弹窗专项",
+      "expected": "只在测试环境及明确域名白名单验证，不自动访问第三方落地页",
+      "effect": "EXTERNAL_NAVIGATION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M09-01",
+      "module_id": "M09",
+      "title": "FAQ列表、分类与加载更多",
+      "expected": "列表分页正常，分类及空态正确，不能只用HTTP200判定可用",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M09-02",
+      "module_id": "M09",
+      "title": "FAQ详情与入口关联",
+      "expected": "同一FAQ标识及内容一致，从个人中心和反馈入口均可返回",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M09-03",
+      "module_id": "M09",
+      "title": "反馈表单前端校验",
+      "expected": "按当前需求验证类型、长度、必填项，不上传或提交生产反馈",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M09-04",
+      "module_id": "M09",
+      "title": "反馈提交与后台对应记录",
+      "expected": "仅可处置测试数据，提交记录同ID可在后台核对，清理方式先确认",
+      "effect": "STATE_WRITE",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M10-01",
+      "module_id": "M10",
+      "title": "实际配置语种入口",
+      "expected": "读取当前站点真实语种清单，切换后导航与内容语言一致，不假定旧语种数量",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M10-02",
+      "module_id": "M10",
+      "title": "日期时间与地区格式",
+      "expected": "展示日期、时区、数字格式符合当前地区配置与产品规则",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M10-03",
+      "module_id": "M10",
+      "title": "RTL及移动端排版",
+      "expected": "对已配置RTL语言验证方向、关键按钮与内容无遮挡",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M10-04",
+      "module_id": "M10",
+      "title": "语言上下文与回退",
+      "expected": "详情、分页及返回操作保留语种；缺译按确认的回退规则处理",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M11-01",
+      "module_id": "M11",
+      "title": "镜像列表配置展示",
+      "expected": "只读取当前正式配置，站点名称、状态和链接格式正确",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M11-02",
+      "module_id": "M11",
+      "title": "当前站内入口目标",
+      "expected": "只检查已授权站内目标，不跟随未知外域跳转",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M11-03",
+      "module_id": "M11",
+      "title": "镜像地址可达性",
+      "expected": "逐一获批域名后才检测，不绕过浏览器安全警告或扩大网络范围",
+      "effect": "EXTERNAL_NAVIGATION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M11-04",
+      "module_id": "M11",
+      "title": "回放与镜像路由身份",
+      "expected": "回放详情必须对应回放；旧探索报告中的镜像错页视为历史问题待复核",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M12-01",
+      "module_id": "M12",
+      "title": "关于与联系页面",
+      "expected": "内容主体及站内联系方式入口符合当前配置，不发送消息",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M12-02",
+      "module_id": "M12",
+      "title": "条款和隐私页面",
+      "expected": "页面内容可读取、语言及导航正确，不把页面可达称为法律合规结论",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M12-03",
+      "module_id": "M12",
+      "title": "RSS与站点公开清单",
+      "expected": "格式可解析、链接归属与内容身份正确，错误HTML不能冒充XML成功",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M12-04",
+      "module_id": "M12",
+      "title": "不存在页面和错误引导",
+      "expected": "测试环境校验404/错误页身份及返回入口，不向生产发起攻击性负载",
+      "effect": "NEGATIVE_QUERY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M13-01",
+      "module_id": "M13",
+      "title": "事件结构观察",
+      "expected": "在测试环境拦截并检查事件字段，避免向真实统计系统发送测试量",
+      "effect": "TELEMETRY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M13-02",
+      "module_id": "M13",
+      "title": "重复事件与上下文",
+      "expected": "按当前事件规范检查事件去重、页面来源和球类/语言上下文",
+      "effect": "TELEMETRY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M13-03",
+      "module_id": "M13",
+      "title": "敏感字段检查",
+      "expected": "事件和证据不得携带密码、Token或非必要个人资料",
+      "effect": "TELEMETRY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M13-04",
+      "module_id": "M13",
+      "title": "巡检流量隔离",
+      "expected": "确认监控标识、第三方请求拦截及流量预算后才进入巡检配置",
+      "effect": "TELEMETRY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M14-01",
+      "module_id": "M14",
+      "title": "商务联系入口",
+      "expected": "核对当前配置与页面展示，不自动发邮件或消息",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M14-02",
+      "module_id": "M14",
+      "title": "App链接和二维码配置",
+      "expected": "目标平台、包标识及二维码目标与批准配置一致，不安装应用",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M14-03",
+      "module_id": "M14",
+      "title": "移动端引导与返回",
+      "expected": "移动端入口可见，取消或返回不阻断主页面浏览",
+      "effect": "READ_ONLY",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-M14-04",
+      "module_id": "M14",
+      "title": "原生App基础回归",
+      "expected": "需要安装包、设备、系统及驱动证据，网页引导通过不代表App通过",
+      "effect": "DEVICE",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_CURRENT_PRODUCT_CONFIRMATION",
+      "data_strategy": "本轮发现数据并固定实体ID；按站点/node、球类、语言、时区分维度展开，缺数据不自动通过",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "user-doc:camel1tv-线上站点探索报告与测试方案.md#3.2",
+      "evidence_required": [
+        "请求/响应或页面身份",
+        "实体和业务预期核对",
+        "失败原因",
+        "UI用例截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A01-01",
+      "module_id": "A01",
+      "title": "UGC管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A01-02",
+      "module_id": "A01",
+      "title": "UGC管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A01-03",
+      "module_id": "A01",
+      "title": "UGC管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A02-01",
+      "module_id": "A02",
+      "title": "活动管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A02-02",
+      "module_id": "A02",
+      "title": "活动管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A02-03",
+      "module_id": "A02",
+      "title": "活动管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A03-01",
+      "module_id": "A03",
+      "title": "消息管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A03-02",
+      "module_id": "A03",
+      "title": "消息管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A03-03",
+      "module_id": "A03",
+      "title": "消息管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A04-01",
+      "module_id": "A04",
+      "title": "联赛及球队管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A04-02",
+      "module_id": "A04",
+      "title": "联赛及球队管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A04-03",
+      "module_id": "A04",
+      "title": "联赛及球队管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A05-01",
+      "module_id": "A05",
+      "title": "商城与装扮：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A05-02",
+      "module_id": "A05",
+      "title": "商城与装扮：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A05-03",
+      "module_id": "A05",
+      "title": "商城与装扮：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A06-01",
+      "module_id": "A06",
+      "title": "内容管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A06-02",
+      "module_id": "A06",
+      "title": "内容管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A06-03",
+      "module_id": "A06",
+      "title": "内容管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A07-01",
+      "module_id": "A07",
+      "title": "直播管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A07-02",
+      "module_id": "A07",
+      "title": "直播管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A07-03",
+      "module_id": "A07",
+      "title": "直播管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A08-01",
+      "module_id": "A08",
+      "title": "体育直播运营：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A08-02",
+      "module_id": "A08",
+      "title": "体育直播运营：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A08-03",
+      "module_id": "A08",
+      "title": "体育直播运营：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A09-01",
+      "module_id": "A09",
+      "title": "赛事预测运营：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A09-02",
+      "module_id": "A09",
+      "title": "赛事预测运营：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A09-03",
+      "module_id": "A09",
+      "title": "赛事预测运营：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A10-01",
+      "module_id": "A10",
+      "title": "用户统计：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A10-02",
+      "module_id": "A10",
+      "title": "用户统计：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A10-03",
+      "module_id": "A10",
+      "title": "用户统计：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A11-01",
+      "module_id": "A11",
+      "title": "广告管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A11-02",
+      "module_id": "A11",
+      "title": "广告管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A11-03",
+      "module_id": "A11",
+      "title": "广告管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A12-01",
+      "module_id": "A12",
+      "title": "银钻任务：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A12-02",
+      "module_id": "A12",
+      "title": "银钻任务：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A12-03",
+      "module_id": "A12",
+      "title": "银钻任务：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A13-01",
+      "module_id": "A13",
+      "title": "财务管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A13-02",
+      "module_id": "A13",
+      "title": "财务管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A13-03",
+      "module_id": "A13",
+      "title": "财务管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A14-01",
+      "module_id": "A14",
+      "title": "用户管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A14-02",
+      "module_id": "A14",
+      "title": "用户管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A14-03",
+      "module_id": "A14",
+      "title": "用户管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A15-01",
+      "module_id": "A15",
+      "title": "风控管理：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A15-02",
+      "module_id": "A15",
+      "title": "风控管理：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A15-03",
+      "module_id": "A15",
+      "title": "风控管理：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A16-01",
+      "module_id": "A16",
+      "title": "系统管理与运营登录：菜单及列表读取",
+      "expected": "逐个核对本模块菜单的页面身份、鉴权、表格列和加载结果；菜单可见不等于功能通过",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A16-02",
+      "module_id": "A16",
+      "title": "系统管理与运营登录：筛选、搜索、分页和空态",
+      "expected": "每个有此功能的页面按当前字段与数据核对筛选上下文、分页、清空及合法空态；没有该功能须记录产品依据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "REG-A16-03",
+      "module_id": "A16",
+      "title": "系统管理与运营登录：记录详情与来源一致性",
+      "expected": "按本轮固定记录ID核对列表/详情或配置来源，字段、金额单位、状态、站点和球类规则须先确认，不编辑或导出敏感数据",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "PLANNED",
+      "oracle_status": "NEEDS_PAGE_CONTRACT_AND_RULES",
+      "data_strategy": "按coverage_units逐菜单展开，复用专用Test5运营账号且每次登录后退出；只读角色隔离不以管理员冒充",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "artifact:c6d4036a-c6d0-4e95-b2c0-7c456ed0fd06:S11",
+      "evidence_required": [
+        "对应菜单/页面/接口来源",
+        "同记录ID字段核对",
+        "账号退出证明",
+        "截图及Trace"
+      ],
+      "existing_case_id": null
+    },
+    {
+      "case_id": "S01",
+      "module_id": "M02",
+      "title": "赛事列表：日期、业务码及指定场次",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "体育原方案§4/S01；Test5 OpenAPI与冻结数据auto-live-v1",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S01"
+    },
+    {
+      "case_id": "S02",
+      "module_id": "M02",
+      "title": "本轮所选赛事详情：同一ID对应的赛况",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "体育原方案§4/S02；Test5 OpenAPI与冻结数据auto-live-v1",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S02"
+    },
+    {
+      "case_id": "S03",
+      "module_id": "M02",
+      "title": "非法赛事日期按业务契约拒绝",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "NEGATIVE_QUERY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "体育原方案§4/S03；Test5 OpenAPI与冻结数据auto-live-v1",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S03"
+    },
+    {
+      "case_id": "S04",
+      "module_id": "M04",
+      "title": "资讯列表及同ID详情",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "用户授权15条；Test5前端X_NODE/球类查询、后台News配置与正常登录退出契约",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S04"
+    },
+    {
+      "case_id": "S05",
+      "module_id": "M05",
+      "title": "测试账号有效与无效鉴权对照",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "USER_SESSION",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "用户授权15条；Test5前端X_NODE/球类查询、后台News配置与正常登录退出契约",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S05"
+    },
+    {
+      "case_id": "S06",
+      "module_id": "M01",
+      "title": "首页体育模块与指定赛事完成加载",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "体育原方案§4/S06；冻结数据auto-live-v1",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S06"
+    },
+    {
+      "case_id": "S07",
+      "module_id": "M02",
+      "title": "从赛事列表进入指定场次详情",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "体育原方案§4/S07；冻结数据auto-live-v1",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S07"
+    },
+    {
+      "case_id": "S08",
+      "module_id": "M04",
+      "title": "资讯列表到同一文章详情",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "用户授权15条；Test5前端X_NODE/球类查询、后台News配置与正常登录退出契约",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S08"
+    },
+    {
+      "case_id": "S09",
+      "module_id": "M06",
+      "title": "测试环境联赛/球队/资讯搜索结果（不点击结果、不验比赛跳转）",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "USER-20261204:补齐登录弹窗；搜索核对联赛球队资讯不验比赛跳转；运营账号访问非只读角色",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S09"
+    },
+    {
+      "case_id": "S10",
+      "module_id": "M05",
+      "title": "真实登录弹窗填写提交与页面退出",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "USER_SESSION",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "USER-20261204:补齐登录弹窗；搜索核对联赛球队资讯不验比赛跳转；运营账号访问非只读角色",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S10"
+    },
+    {
+      "case_id": "S11",
+      "module_id": "A16",
+      "title": "管理员独立登录态与体育模块",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "体育原方案§4/S11；冻结数据auto-live-v1",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S11"
+    },
+    {
+      "case_id": "S12",
+      "module_id": "A06",
+      "title": "后台按已知资讯ID查询记录",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "用户授权15条；Test5前端X_NODE/球类查询、后台News配置与正常登录退出契约",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S12"
+    },
+    {
+      "case_id": "S13",
+      "module_id": "A16",
+      "title": "运营账号受保护访问、匿名隔离与退出验证（非只读角色）",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "USER-20261204:补齐登录弹窗；搜索核对联赛球队资讯不验比赛跳转；运营账号访问非只读角色",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S13"
+    },
+    {
+      "case_id": "S14",
+      "module_id": "A06",
+      "title": "同资讯实体Admin/API/Web三端一致",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "ADMIN_READ_SESSION",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "EXCLUDED_FROM_PUBLIC_PRODUCTION",
+      "source_ref": "USER-20261204:同步延迟检查；15秒只读观察窗、连续2样本；无写入则不宣称真实传播延迟",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S14"
+    },
+    {
+      "case_id": "S15",
+      "module_id": "M02",
+      "title": "同场次API/Web队伍信息采样一致",
+      "expected": "沿用当前已批准套件的原有步骤及断言，不扩写其实际覆盖范围",
+      "effect": "READ_ONLY",
+      "implementation_status": "LIVE_VERIFIED_TEST5",
+      "oracle_status": "FROZEN_EXISTING_SUITE",
+      "data_strategy": "沿用当前套件；赛事每轮自动选择并同轮固定ID",
+      "production_status": "CANDIDATE_NOT_AUTHORIZED",
+      "source_ref": "USER-20261204:同步延迟检查；15秒只读观察窗、连续2样本；无写入则不宣称真实传播延迟",
+      "evidence_required": [
+        "沿用现有完整证据要求"
+      ],
+      "existing_case_id": "S15"
+    }
+  ],
+  "contract_inventory": [
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/account-service.openapi.json",
+      "sha256": "dbf172250a0164b3ce843714b1941437e542392630f35f1ea700eabe75a7aa5d",
+      "operation_count": 162,
+      "status": "PARSED_NOT_SEMANTICALLY_REVIEWED"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/admin-service.openapi.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "operation_count": 0,
+      "status": "INVALID_JSON"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/api-gateway-service.openapi.json",
+      "sha256": "9cac25171327637281d3ef26d5347b59c9c0b2af2ebd3e9c09c797d51ede1798",
+      "operation_count": 17,
+      "status": "PARSED_NOT_SEMANTICALLY_REVIEWED"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/camel-mimo.openapi.json",
+      "sha256": "3c9f2d483bf9deb84c2fd029cee4ff4cb732357c5b8f08924853d0678946a312",
+      "operation_count": 34,
+      "status": "PARSED_NOT_SEMANTICALLY_REVIEWED"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/camel-service.openapi.json",
+      "sha256": "5fb9a478fc73665d5cca0ab94ae1bc3e60c5c2a7997b560af8c4cd8586d35c53",
+      "operation_count": 197,
+      "status": "PARSED_NOT_SEMANTICALLY_REVIEWED"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/gateway-service.openapi.json",
+      "sha256": "06f135d6c91c5c6124259bb6a26c0091ad40f7cffb4a8885340f4f9e095dfb42",
+      "operation_count": 0,
+      "status": "NO_OPERATIONS"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/konfi-service.openapi.json",
+      "sha256": "4bfa4f89cfc3b0840847cd293a51f446315b136cf1821732451869cb74a7af5b",
+      "operation_count": 0,
+      "status": "NO_OPERATIONS"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/live-platform.openapi.json",
+      "sha256": "34f7e3df666a27b399e9f5092187fb40c4e72dd00a7940338036b57f3e5019e8",
+      "operation_count": 45,
+      "status": "PARSED_NOT_SEMANTICALLY_REVIEWED"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/payment-service.openapi.json",
+      "sha256": "ccb9c67f3e09f19677cfc3ab1cf18f0653be635d6ad3751b1a2162e33e2ea8da",
+      "operation_count": 26,
+      "status": "PARSED_NOT_SEMANTICALLY_REVIEWED"
+    },
+    {
+      "file": "test-platform-v2/tests/api-testing/specs/test5-contracts/studio-service.openapi.json",
+      "sha256": "dd36e49ae5f5351507ac255e26c02167869a76cc68ebad1f344aba82a4fe49d6",
+      "operation_count": 418,
+      "status": "PARSED_NOT_SEMANTICALLY_REVIEWED"
+    }
+  ],
+  "profiles": {
+    "daily_test5": {
+      "status": "EXPANSION_REQUIRED",
+      "intent": "按模块扩展只读及专用会话主流程；写操作另建有隔离和恢复的测试环境套件",
+      "only_verified_case_ids": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S15"
+      ]
+    },
+    "release_test5": {
+      "status": "PLANNED",
+      "intent": "补充状态变化、权限、异常边界、恢复及明确业务规则；金融/奖励动作需独立Sandbox"
+    },
+    "production_public": {
+      "status": "NOT_IMPLEMENTED_NOT_AUTHORIZED",
+      "origins": [],
+      "frequency": null,
+      "budget": null,
+      "schedule_enabled": false,
+      "intent": "单独批准的匿名公开只读巡检；不沿用Test5账号、策略或套件授权",
+      "existing_backend_guard": "PRODUCTION_DENIED保持；当前不能把生产地址替换进Test5套件运行"
+    }
+  },
+  "contract_hash_normalization": "UTF8_TEXT_LF"
+}

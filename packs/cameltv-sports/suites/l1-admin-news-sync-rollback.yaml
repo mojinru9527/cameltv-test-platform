@@ -1,0 +1,97 @@
+suite_id: l1-admin-news-sync-rollback
+name: L1 受控写操作：后台发布测试资讯 → API/Web 同步验证 → 自动下架回滚
+description: >
+  完整跨端写后一致性闭环：在测试环境后台创建带 [AUTO-QA] 前缀的隔离测试资讯 → 验证公开 API 与用户端及时同步展示 →
+  无论断言成败均在 finally 自动下架回滚，不污染共享业务数据。
+category: cross_end
+risk_level: L1
+environment: test
+tags:
+  - l1
+  - controlled-write
+  - cross-end
+  - rollback
+  - local-mock-only
+
+variables:
+  qa_news_title: "[AUTO-QA] CamelTv Cross-End Sync Check"
+
+steps:
+  - id: L1-NEWS-01
+    title: 后台创建隔离测试资讯草稿并上架
+    kind: http
+    platform: admin
+    risk_level: L1
+    auth_profile: admin_test
+    url: "${env.admin_url}/ee/sports_live/News/create_qa"
+    method: POST
+    json_body:
+      title: "${vars.qa_news_title}"
+      node: "camel"
+      sportType: 1
+      language: "en"
+      visible: true
+    extract:
+      created_news_id: "data.id"
+      admin_created_title: "data.title"
+    assertions:
+      - kind: status_in
+        expected: [200]
+        oracle_ref: "A06 后台资讯创建"
+      - kind: json_path_exists
+        path: data.id
+        oracle_ref: "返回新资讯 ID"
+
+  - id: L1-NEWS-02
+    title: 公开 API 查询验证新资讯已实时同步可见
+    kind: http
+    platform: api
+    risk_level: L0
+    url: "${env.api_url}/camel-service/ee/sports_live/news/detail"
+    method: GET
+    params:
+      id: "${vars.created_news_id}"
+    extract:
+      api_synced_title: "data.title"
+    assertions:
+      - kind: status_in
+        expected: [200]
+        oracle_ref: "M4 资讯详情同步可见"
+      - kind: json_path_eq
+        path: data.title
+        expected: "${vars.qa_news_title}"
+        oracle_ref: "标题与后台写入一致"
+
+  - id: L1-NEWS-03
+    title: Admin 与 API 写后跨端标题一致性判定
+    kind: cross_end_check
+    platform: cross_end
+    risk_level: L0
+    oracle_ref: "S14 后台写后跨端同步一致性"
+    patrol_config:
+      entity_type: sports_news
+      field_mappings:
+        - field: qa_news_title
+          left: admin_created_title
+          right: api_synced_title
+          normalize: strip_lower
+
+teardown_steps:
+  - id: L1-NEWS-ROLLBACK
+    title: 自动下架并清理隔离测试资讯
+    kind: http
+    platform: admin
+    risk_level: L1
+    auth_profile: admin_test
+    url: "${env.admin_url}/ee/sports_live/News/unpublish_qa"
+    method: POST
+    json_body:
+      id: "${vars.created_news_id}"
+    assertions:
+      - kind: status_in
+        expected: [200]
+        oracle_ref: "finally 强制下架回滚"
+      - kind: json_path_eq
+        path: code
+        expected: 0
+        oracle_ref: "下架回滚业务码为 0"

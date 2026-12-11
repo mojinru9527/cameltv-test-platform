@@ -55,6 +55,9 @@ from app.api.v1 import (
 )
 from app.api.v1 import lanhu_evidence_jobs, lanhu_evidence_assets, lanhu_evidence_review
 from app.api.v1 import version_task
+from app.api.v1 import qa_agent
+from app.api.v1 import qa_agent_ops
+from app.api.v1 import qa_agent_ai
 from app.modules.campaign_execution import router as campaign_execution_router
 
 api_router = APIRouter(prefix="/api/v1")
@@ -100,6 +103,9 @@ api_router.include_router(lanhu_evidence_jobs.router)
 api_router.include_router(lanhu_evidence_assets.router)
 api_router.include_router(lanhu_evidence_review.router)
 api_router.include_router(version_task.router)
+api_router.include_router(qa_agent.router)
+api_router.include_router(qa_agent_ops.router)
+api_router.include_router(qa_agent_ai.router)
 api_router.include_router(campaign_execution_router.router)
 api_router.include_router(aiqe_runs.router)
 api_router.include_router(aiqe_artifacts.router)

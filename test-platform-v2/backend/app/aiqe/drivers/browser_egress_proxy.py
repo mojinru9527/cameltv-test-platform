@@ -32,7 +32,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlsplit
@@ -193,7 +193,12 @@ class BrowserEgressProxy:
         normalized = normalize_host(host)
         scheme = "https" if kind in {"https", "wss"} else "http"
         url = f"{scheme}://{normalized}:{port}/"
-        target = self._validator.validate(url, self.policy, method=method)
+        # CONNECT is the HTTPS transport handshake, not a business HTTP verb.
+        # Browser route guards still validate GET/POST/etc. inside the TLS tunnel.
+        transport_policy = self.policy
+        if method == "CONNECT" and kind in {"https", "wss"}:
+            transport_policy = replace(self.policy, allowed_methods=("CONNECT",))
+        target = self._validator.validate(url, transport_policy, method=method)
         first_ip = target.resolved_ips[0] if target.resolved_ips else ""
         return target.hostname, target.port, first_ip
 

@@ -1,0 +1,25 @@
+suite_id: smoke-readonly
+name: 未来娃屿核心只读冒烟（复用模板）
+description: 跨项目零代码复用示例套件：覆盖商品列表与搜索接口只读校验。
+category: smoke
+risk_level: L0
+environment: test
+tags:
+  - multi-project
+  - smoke
+
+steps:
+  - id: FW01
+    title: C端商品列表只读契约校验
+    kind: http
+    platform: api
+    risk_level: L0
+    url: "${env.api_url}/client/mall/products"
+    method: GET
+    assertions:
+      - kind: status_in
+        expected: [200]
+        oracle_ref: "futurewayu.endpoints.json"
+      - kind: json_path_exists
+        path: data
+        oracle_ref: "统一响应结构"

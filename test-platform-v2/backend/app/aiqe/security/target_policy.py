@@ -163,6 +163,7 @@ class TargetPolicy:
     allow_private_cidrs: tuple[str, ...] = ()
     blocked_cidrs: tuple[str, ...] = DEFAULT_BLOCKED_CIDRS
     allowed_methods: tuple[str, ...] = DEFAULT_METHODS
+    read_post_urls: tuple[str, ...] = ()
     max_redirects: int = MIN_REDIRECTS
     allow_cross_host_redirect: bool = False
     verify_tls: bool = True
@@ -244,6 +245,7 @@ class TargetPolicy:
             "allow_private_cidrs": list(self.allow_private_cidrs),
             "blocked_cidrs": list(self.blocked_cidrs),
             "allowed_methods": list(self.allowed_methods),
+            **({"read_post_urls": list(self.read_post_urls)} if self.read_post_urls else {}),
             "max_redirects": self.max_redirects,
             "allow_cross_host_redirect": self.allow_cross_host_redirect,
             "verify_tls": self.verify_tls,
@@ -298,6 +300,7 @@ class TargetPolicy:
             "allow_private_cidrs": list(self.allow_private_cidrs),
             "blocked_cidrs": list(self.blocked_cidrs),
             "allowed_methods": list(self.allowed_methods),
+            **({"read_post_urls": list(self.read_post_urls)} if self.read_post_urls else {}),
             "max_redirects": self.max_redirects,
             "allow_cross_host_redirect": self.allow_cross_host_redirect,
             "verify_tls": self.verify_tls,
@@ -329,6 +332,7 @@ class TargetPolicy:
             "allowed_ports": _as_tuple(payload.get("allowed_ports")),
             "allow_private_cidrs": _as_tuple(payload.get("allow_private_cidrs")),
             "allowed_methods": _as_tuple(payload.get("allowed_methods")) or DEFAULT_METHODS,
+            "read_post_urls": _as_tuple(payload.get("read_post_urls")),
         }
         for key in (
             "max_redirects",
@@ -387,6 +391,7 @@ class TargetPolicy:
             allow_private_cidrs=_as_tuple(payload.get("allow_private_cidrs")),
             blocked_cidrs=_as_tuple(payload.get("blocked_cidrs")) or DEFAULT_BLOCKED_CIDRS,
             allowed_methods=_as_tuple(payload.get("allowed_methods")) or DEFAULT_METHODS,
+            read_post_urls=_as_tuple(payload.get("read_post_urls")),
             max_redirects=int(payload.get("max_redirects") or 0),
             allow_cross_host_redirect=bool(payload.get("allow_cross_host_redirect") or False),
             verify_tls=bool(payload.get("verify_tls", True)),
@@ -538,11 +543,15 @@ def resolve_execution_policy(
             decision=PolicyDecision.MISSING_BINDING,
         )
     try:
-        return TargetPolicyResolver(db).resolve(
+        resolved = TargetPolicyResolver(db).resolve(
             project_id=project,
             environment_id=bound_environment,
             now=now,
         )
+        if run is not None and getattr(run, "source_type", "") == "sports_qa":
+            from app.services.sports_qa_policy import narrow_policy
+            return narrow_policy(db, run, resolved)
+        return resolved
     except Exception:
         # 统一 fail closed；错误细节由调用方写入安全事件（不包含敏感配置）。
         return TargetPolicy.deny_all(

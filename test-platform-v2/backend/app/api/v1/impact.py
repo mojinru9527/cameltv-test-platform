@@ -30,14 +30,29 @@ def _project_id(current: CurrentUser) -> int:
 
 @router.get("/what-to-run", response_model=R[dict], summary="改了 X 要跑哪些（知识主线）")
 def what_to_run(
-    module: str = Query(min_length=1, max_length=200, description="变更的模块名"),
+    module: str = Query(default="", max_length=200, description="变更的模块名"),
     version: str = Query(default="", max_length=80, description="可选：限定版本"),
     current: CurrentUser = Depends(require_permission("impact:view")),
     db: Session = Depends(get_db),
 ):
+    pid = _project_id(current)
+    if not module.strip():
+        return R.ok(
+            {
+                "project_id": pid,
+                "query": {"module": "", "version": version},
+                "affected_modules": [],
+                "cases": {"functional": [], "api": [], "ui": []},
+                "counts": {"affected_modules": 0, "functional": 0, "api": 0, "ui": 0, "cases_total": 0, "gaps": 0},
+                "last_runs": [],
+                "gaps": [],
+                "refs": {"modules": [], "cases": []},
+                "reason": "请输入要查询的变更模块名",
+            }
+        )
     return R.ok(
         impact_query_service.what_to_run(
-            db, project_id=_project_id(current), module=module, version=version
+            db, project_id=pid, module=module.strip(), version=version
         )
     )
 

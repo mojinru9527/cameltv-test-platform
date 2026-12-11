@@ -185,7 +185,7 @@ def _acceptance_of(
 def _traceability_valid(root: Path = ROOT) -> tuple[bool, list[str]]:
     proc = subprocess.run(
         [
-            "python",
+            sys.executable,
             str(root / "scripts/aiqe/check_traceability.py"),
             "--strict-warnings",
             "--check-baseline",

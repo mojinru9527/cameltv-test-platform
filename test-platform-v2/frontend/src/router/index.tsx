@@ -14,35 +14,18 @@ const RegisterPage = lazy(() => import('@/pages/register'))
 const ForgotPasswordPage = lazy(() => import('@/pages/forgot-password'))
 const ResetPasswordPage = lazy(() => import('@/pages/reset-password'))
 const MyProjectsPage = lazy(() => import('@/pages/my-projects'))
-const SystemPage = lazy(() => import('@/pages/system'))
-const TestCasePage = lazy(() => import('@/pages/testcase'))
 const SchedulePage = lazy(() => import('@/pages/schedule'))
-const Workbench = lazy(() => import('@/pages/workbench'))
 const DefectPage = lazy(() => import('@/pages/defect'))
-const UiTestPage = lazy(() => import('@/pages/uitest'))
-const RequirementPage = lazy(() => import('@/pages/requirement'))
-const RequirementReviewPage = lazy(() => import('@/pages/requirement/ReviewPage'))
-const ApiTestPage = lazy(() => import('@/pages/apitest'))
 const EnvironmentPage = lazy(() => import('@/pages/environment'))
 const KnowledgePage = lazy(() => import('@/pages/knowledge'))
 const AiConfigPage = lazy(() => import('@/pages/ai-config'))
-const ProfilesPage = lazy(() => import('@/pages/aiqe/profiles'))
-const WorkflowsPage = lazy(() => import('@/pages/aiqe/workflows'))
-const QualityGatePage = lazy(() => import('@/pages/aiqe/quality-gate'))
-const NoiseRulesPage = lazy(() => import('@/pages/aiqe/noise-rules'))
-const LearningCandidatesPage = lazy(() => import('@/pages/aiqe/learning'))
-const PlatformMatrixPage = lazy(() => import('@/pages/aiqe/platform-matrix'))
-const ContractsPage = lazy(() => import('@/pages/aiqe/contracts'))
-const ImpactPage = lazy(() => import('@/pages/aiqe/impact'))
-const BenchmarksPage = lazy(() => import('@/pages/aiqe/benchmarks'))
-const ReleaseBundlesPage = lazy(() => import('@/pages/release-bundles'))
-const BundleDetailPage = lazy(() => import('@/pages/release-bundles/BundleDetail'))
-const VersionPanoramaPage = lazy(() => import('@/pages/release-bundles/VersionPanorama'))
-const LanhuEvidencePage = lazy(() => import('@/pages/lanhu-evidence'))
-const LanhuEvidenceJobDetail = lazy(() => import('@/pages/lanhu-evidence/JobDetail'))
 const VersionTaskListPage = lazy(() => import('@/pages/version-tasks/list'))
 const VersionTasksPage = lazy(() => import('@/pages/version-tasks'))
 const VersionTaskRunPage = lazy(() => import('@/pages/version-tasks/[taskId]'))
+const QaTasksPage = lazy(() => import('@/pages/qa-agent/TasksPage'))
+const QaReportsPage = lazy(() => import('@/pages/qa-agent/ReportsPage'))
+const QaAssetsPage = lazy(() => import('@/pages/qa-agent/AssetsPage'))
+const QaProjectSetupPage = lazy(() => import('@/pages/qa-agent/ProjectSetupPage'))
 const RunListPage = lazy(() => import('@/pages/runs'))
 const RunDetailPage = lazy(() => import('@/pages/runs/detail'))
 
@@ -68,9 +51,9 @@ export function PasswordChangeBoundary({ children }: { children: ReactNode }) {
 
 function PlatformHomeEntry() {
   const user = useAuthStore((state) => state.user)
-  // 「我的待办」为登录第一眼首页
+  // 方案 A：极简 5 页「资深测试 AI Agent」任务中心为默认首页
   if (!user) return null
-  return <Navigate to="/workbench" replace />
+  return <Navigate to="/tasks" replace />
 }
 
 function ForcedPasswordChangePage() {
@@ -84,7 +67,7 @@ function ForcedPasswordChangePage() {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
-  if (!mustChangePassword) return <Navigate to="/workbench" replace />
+  if (!mustChangePassword) return <Navigate to="/tasks" replace />
 
   const signOut = async () => {
     await logoutApi().catch(() => undefined)
@@ -196,106 +179,47 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <PlatformHomeEntry /> },
+      // ── 极简 5 页「资深测试 AI Agent」核心入口 ──
+      { path: 'tasks', element: <PageLoader><QaTasksPage /></PageLoader> },
+      { path: 'reports', element: <PageLoader><QaReportsPage /></PageLoader> },
+      { path: 'assets', element: <PageLoader><QaAssetsPage /></PageLoader> },
+      { path: 'project-setup', element: <PageLoader><QaProjectSetupPage /></PageLoader> },
       { path: 'my-projects', element: <PageLoader><MyProjectsPage /></PageLoader> },
-      { path: 'workbench', element: <PageLoader><Workbench /></PageLoader> },
-      { path: 'requirement', element: <PageLoader><RequirementPage /></PageLoader> },
-      { path: 'requirement/:id/review', element: <PageLoader><RequirementReviewPage /></PageLoader> },
-      { path: 'testcase', element: <PageLoader><TestCasePage /></PageLoader> },
-      // (batch-212 入口收敛) 旧测试计划独立入口删除，URL 不 404：重定向到用例服务
-      { path: 'testplan', element: <Navigate to="/testcase" replace /> },
-      { path: 'testplan/:id', element: <Navigate to="/testcase" replace /> },
-      // (P2a) 思维导图已并入用例服务「脑图视图」Tab，旧书签重定向
-      { path: 'mindmap', element: <Navigate to="/testcase?tab=mindmap" replace /> },
-      { path: 'apitest', element: <PageLoader><ApiTestPage /></PageLoader> },
-      { path: 'uitest', element: <PageLoader><UiTestPage /></PageLoader> },
+      { path: 'workbench', element: <Navigate to="/tasks" replace /> },
+      // (A4 彻底清理) 四大传统手工测试页已合并至 /assets 测试资产库，旧书签平滑重定向
+      { path: 'requirement', element: <Navigate to="/assets" replace /> },
+      { path: 'requirement/:id/review', element: <Navigate to="/assets" replace /> },
+      { path: 'testcase', element: <Navigate to="/assets" replace /> },
+      { path: 'testplan', element: <Navigate to="/assets" replace /> },
+      { path: 'testplan/:id', element: <Navigate to="/assets" replace /> },
+      { path: 'mindmap', element: <Navigate to="/assets" replace /> },
+      { path: 'apitest', element: <Navigate to="/assets" replace /> },
+      { path: 'uitest', element: <Navigate to="/assets" replace /> },
       { path: 'schedule', element: <PageLoader><SchedulePage /></PageLoader> },
       { path: 'defect', element: <PageLoader><DefectPage /></PageLoader> },
       { path: 'defect/:id', element: <PageLoader><DefectPage /></PageLoader> },
-      { path: 'system', element: <PageLoader><SystemPage /></PageLoader> },
+      // (A4 彻底清理) 旧企业级 RBAC 菜单编辑器已收口至项目配置包账号区
+      { path: 'system', element: <Navigate to="/project-setup?tab=accounts" replace /> },
       { path: 'project', element: <Navigate to="/my-projects" replace /> },
       { path: 'environment', element: <PageLoader><EnvironmentPage /></PageLoader> },
       { path: 'knowledge', element: <PageLoader><KnowledgePage /></PageLoader> },
       { path: 'ai-config', element: <PageLoader><AiConfigPage /></PageLoader> },
-      // (batch-337) AIQE Console：Profile / Workflow 审批页（沿用执行中心菜单权限）
-      {
-        path: 'aiqe/profiles',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><ProfilesPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'aiqe/workflows',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><WorkflowsPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      // (batch-338) 质量门禁 / 噪音规则
-      {
-        path: 'aiqe/quality-gate',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><QualityGatePage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'aiqe/noise-rules',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><NoiseRulesPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      // (v1.5 AUD-014/015) 需求合约 / 结构化用例
-      {
-        path: 'aiqe/contracts',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><ContractsPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'aiqe/impact',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><ImpactPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'aiqe/benchmarks',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><BenchmarksPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'aiqe/learning',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><LearningCandidatesPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
-      // (batch-339) 平台矩阵（真实节点能力数据）
-      {
-        path: 'aiqe/platform-matrix',
-        element: (
-          <RequirePermission code="menu:aiqe_runs">
-            <PageLoader><PlatformMatrixPage /></PageLoader>
-          </RequirePermission>
-        ),
-      },
+      // (A4 物理清理) 旧 AIQE 9 个治理页已收口删除，旧书签全部平滑重定向不 404
+      { path: 'aiqe/noise-rules', element: <Navigate to="/knowledge" replace /> },
+      { path: 'aiqe/profiles', element: <Navigate to="/tasks" replace /> },
+      { path: 'aiqe/workflows', element: <Navigate to="/tasks" replace /> },
+      { path: 'aiqe/quality-gate', element: <Navigate to="/tasks" replace /> },
+      { path: 'aiqe/learning', element: <Navigate to="/knowledge" replace /> },
+      { path: 'aiqe/platform-matrix', element: <Navigate to="/tasks" replace /> },
+      { path: 'aiqe/contracts', element: <Navigate to="/assets" replace /> },
+      { path: 'aiqe/impact', element: <Navigate to="/knowledge" replace /> },
+      { path: 'aiqe/benchmarks', element: <Navigate to="/tasks" replace /> },
+      { path: 'aiqe/*', element: <Navigate to="/tasks" replace /> },
       // DEF-20260905-002：列表页与建任务向导拆为独立路由
       { path: 'version-tasks', element: <PageLoader><VersionTaskListPage /></PageLoader> },
       { path: 'version-tasks/new', element: <PageLoader><VersionTasksPage /></PageLoader> },
       { path: 'version-tasks/:taskId', element: <PageLoader><VersionTaskRunPage /></PageLoader> },
+      { path: 'sports-qa', element: <Navigate to="/tasks" replace /> },
       // (batch-336) 执行中心 = 菜单权限点 menu:aiqe_runs 的门禁页面；无权限渲染 403
       {
         path: 'runs',
@@ -313,11 +237,11 @@ export const router = createBrowserRouter([
           </RequirePermission>
         ),
       },
-      { path: 'release-bundles', element: <PageLoader><ReleaseBundlesPage /></PageLoader> },
-      { path: 'release-bundles/:id', element: <PageLoader><BundleDetailPage /></PageLoader> },
-      { path: 'release-bundles/:id/panorama', element: <PageLoader><VersionPanoramaPage /></PageLoader> },
-      { path: 'lanhu-evidence', element: <PageLoader><LanhuEvidencePage /></PageLoader> },
-      { path: 'lanhu-evidence/:id', element: <PageLoader><LanhuEvidenceJobDetail /></PageLoader> },
+      // (A4 物理清理) 旧发布单 13 个文件已收口至报告与缺陷台 Markdown 导出，旧链接平滑重定向
+      { path: 'release-bundles', element: <Navigate to="/reports" replace /> },
+      { path: 'release-bundles/*', element: <Navigate to="/reports" replace /> },
+      { path: 'lanhu-evidence', element: <Navigate to="/project-setup?tab=integrations" replace /> },
+      { path: 'lanhu-evidence/*', element: <Navigate to="/project-setup?tab=integrations" replace /> },
       { path: '*', element: <NotFound /> },
     ],
   },

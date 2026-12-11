@@ -194,6 +194,16 @@ def reconcile(
                 continue
             job = db.get(ExecutionJob, node.execution_job_id) if node.execution_job_id else None
             if job is None:
+                if (
+                    run.source_type == "sports_qa" and not node.execution_job_id
+                    and node.status in {"PENDING", "READY", "QUEUED"}
+                ):
+                    # Serial sports workflows have undispatched successors. They are
+                    # not missing jobs; allow scheduling until the run is stale.
+                    created = _aware(run.created_at)
+                    active = any(item.status == "RUNNING" for item in nodes)
+                    if active or (created is not None and created > cutoff):
+                        continue
                 # READY 且从未派发：超过阈值才判 BLOCKED，避免与调度竞态。
                 started = _aware(node.started_at)
                 if started is not None and started > cutoff:

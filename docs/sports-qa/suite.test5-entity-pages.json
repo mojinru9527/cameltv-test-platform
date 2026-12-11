@@ -1,0 +1,83 @@
+{
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn",
+    "https://camelive-g3-test5.elelive.cn"
+  ],
+  "name": "体育Test5新增3项：联赛球队球员API与页面身份",
+  "cases": [
+    {
+      "case_id": "B13",
+      "title": "本轮联赛API身份与同名页面标题（非页面ID/赛季全覆盖）",
+      "platform": "web",
+      "source_ref": "USER-20261206:继续扩充主流程；20261205实际DOM的/league/name、/team/name/id、/player/name/id与既有API契约；当前Test5目录404待恢复复核",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "competition_page_identity"
+        },
+        "assertions": [
+          {
+            "assertion_key": "entity_page",
+            "type": "jsonpath",
+            "path": "$.checks.entity_page_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-ENTITY-PAGE-20261206:observed-route-and-api-identity",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B14",
+      "title": "本轮球队API同ID详情与实际页面ID及标题",
+      "platform": "web",
+      "source_ref": "USER-20261206:继续扩充主流程；20261205实际DOM的/league/name、/team/name/id、/player/name/id与既有API契约；当前Test5目录404待恢复复核",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "team_page_identity"
+        },
+        "assertions": [
+          {
+            "assertion_key": "entity_page",
+            "type": "jsonpath",
+            "path": "$.checks.entity_page_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-ENTITY-PAGE-20261206:observed-route-and-api-identity",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B15",
+      "title": "本轮球员API同ID详情与实际页面ID及标题",
+      "platform": "web",
+      "source_ref": "USER-20261206:继续扩充主流程；20261205实际DOM的/league/name、/team/name/id、/player/name/id与既有API契约；当前Test5目录404待恢复复核",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "player_page_identity"
+        },
+        "assertions": [
+          {
+            "assertion_key": "entity_page",
+            "type": "jsonpath",
+            "path": "$.checks.entity_page_consistent",
+            "expected": true,
+            "oracle_layer": "PATTERN",
+            "oracle_ref": "SPORTS-ENTITY-PAGE-20261206:observed-route-and-api-identity",
+            "severity": "P0"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -298,7 +298,22 @@ def _upload_binary_artifact(
             )
         except Exception:
             pass
-    hits = evidence_redactor.scan_bytes(file.content, known_secrets=known_secrets)
+    if run.source_type == "sports_qa" and file.artifact_type == "trace":
+        from app.services.sports_qa_evidence import sanitize_trace
+        try:
+            sanitized = sanitize_trace(file.content, known_secrets=known_secrets)
+            file = file.model_copy(update={"content": sanitized})
+            hits = []  # Archive members were individually redacted and scanned.
+        except (ValueError, OSError):
+            hits = ["trace_sanitization_failed"]
+    elif run.source_type == "sports_qa" and file.artifact_type == "screenshot" and file.mime_type == "image/png":
+        from app.services.sports_qa_png import scan_png
+        try:
+            hits = scan_png(file.content, known_secrets=known_secrets)
+        except ValueError:
+            hits = ["png_validation_failed"]
+    else:
+        hits = evidence_redactor.scan_bytes(file.content, known_secrets=known_secrets)
     if hits:
         _event(
             db,
@@ -392,6 +407,16 @@ def persist_execution_evidence(
         )
         if artifact_id:
             artifact_ids.append(artifact_id)
+    if run.source_type == "sports_qa":
+        # put_artifact's legacy path does not persist its redaction_status argument.
+        # These bytes have already passed the redactors above; scope the projection
+        # repair to sports rather than changing historical projects' artifact state.
+        from app.aiqe.models.artifact import RunArtifact
+        for artifact_id in artifact_ids:
+            artifact = db.get(RunArtifact, artifact_id)
+            if artifact is not None:
+                artifact.redaction_status = "sanitized"
+        db.flush()
     return artifact_ids
 
 
@@ -1070,6 +1095,10 @@ def policy_gate_for_external_runner(db: Session, job_id: int) -> dict[str, Any]:
             "policy": policy.snapshot(),
             "status": "BLOCKED",
         }
+    if run.source_type == "sports_qa":
+        from app.services.sports_qa_recovery import claim_attempt
+
+        claim_attempt(db, run, node, job)
     db.commit()
     return {"allowed": True, "code": None, "policy": policy.snapshot(), "status": "RUNNING"}
 
@@ -1241,6 +1270,18 @@ def complete_from_external_report(
         data=dict(data),
         evidence=[],
     )
+    if run.source_type == "sports_qa":
+        # Sports uses the existing external protocol but requires persisted screenshot/trace bytes.
+        # Other projects retain their existing report interpretation.
+        from app.services.sports_qa_evidence import bundle_files
+        from app.services.execution_evidence_store import EvidenceStoreError
+
+        execution.detail = dict(reported.get("detail") or {})
+        try:
+            execution.evidence = bundle_files(job.id, int(fencing_token))
+        except (EvidenceStoreError, OSError, KeyError):
+            execution.status = "BLOCKED"
+            execution.error_class = "SPORTS_EVIDENCE_CORRUPTED"
     known_secrets: list[str] = []
     try:
         vault = get_secret_vault()
@@ -1315,14 +1356,32 @@ def complete_from_external_report(
     job.status = "success" if summary["status"] == "PASSED" else "failed"
     job.summary = f"{node.node_key}:{summary['status']}"
     job.error_message = (node.error_class or execution.error_class or "")[:500]
-    job.result_json = json.dumps(
+    result_payload = {"detail": execution.detail, "data": execution.data, "summary": summary}
+    if run.source_type == "sports_qa":
+        # Keep structured diagnostics valid; slicing serialized network logs
+        # previously produced invalid JSON and hid the browser's actual error.
+        result_payload = {"detail": {
+            key: execution.detail[key] for key in (
+                "url", "title", "error_message", "security_denials", "evidence_errors", "sports_evidence_errors",
+                "runtime_provenance", "comparison", "admin_session_cleanup", "user_session_cleanup", "news_mapping", "login_method",
+                "sync_observations", "search_results", "account_scope",
+                "business_error", "failure_stage", "resource_observations",
+                "public_selection", "public_comparison", "transport_error",
+                "evidence_upload_error",
+                "initial_error",
+            ) if key in execution.detail
+        }, "summary": summary}
+        if attempt is not None and execution.detail.get("error_message"):
+            attempt.error_json = {**(attempt.error_json or {}), "message": execution.detail["error_message"]}
+    serialized_result = json.dumps(
         evidence_redactor.redact(
-            {"detail": execution.detail, "data": execution.data, "summary": summary},
+            result_payload,
             known_secrets=list(known_secrets),
         ),
         ensure_ascii=False,
         default=str,
-    )[:20000]
+    )
+    job.result_json = serialized_result if run.source_type == "sports_qa" else serialized_result[:20000]
     job.finished_at = _now()
     _advance_run(db, run, graph)
     _cleanup_terminal_run_secrets(db, run, vault=vault)

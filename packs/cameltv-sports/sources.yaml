@@ -1,0 +1,49 @@
+openapi_files:
+  - "../../tests/api-testing/specs/cameltv-openapi.yaml"
+swagger_urls:
+  - "http://camel-api-gateway05.svc.elelive.cn/camel-service/v3/api-docs"
+lanhu_project: "CamelTv 体育平台（用户端 14.1.0 / 运营后台 8.2.0）"
+knowledge_docs:
+  - "knowledge/01_architecture_and_mirrors.md"
+  - "knowledge/02_sports_core_and_routes.md"
+  - "knowledge/03_ugc_live_ads_and_user_flows.md"
+  - "knowledge/04_admin_console_17_domains_69_menus.md"
+  - "../../doc/camel1tv-线上站点探索报告与测试方案.md"
+  - "../../doc/测试平台全功能验收文档-环境链接与账号汇总.md"
+business_rules:
+  - id: RULE-LIVE-MATCH-GROUPS
+    title: 首页赛事分组与进行中状态机
+    detail: /camel-service/ee/sports_live/home_match 与 /basketball-service/ee/sports_live/home_match 均返回 living_group(进行中) 与 hot_group(热门联赛)；status_id 在 2~7 表示进行中。
+  - id: RULE-HOT-CROSSCHECK
+    title: 热门联赛与热门球队交叉核验口径
+    detail: 核验进行中比赛是否含热门联赛/热门球队时，需联查 home_match(living_group) + grouped_hot_competition + hot_team，按 competition.id 与主客队 team id/name 做真实交集比对。
+  - id: RULE-BASKETBALL-SERVICE
+    title: 篮球板块独立微服务路由
+    detail: 篮球赛事首页与列表走独立微服务前缀 /basketball-service/ee/sports_live/home_match（非 /camel-service/），数据结构与足球完全同构。
+  - id: RULE-MATCH-SLUG-ROUTE
+    title: 比赛详情页 SEO Slug 路由规范
+    detail: 用户端比赛详情页路由必须携带主客队 slug（/football/match-{home}-vs-{away}/{matchId} 或 /animation/{matchId}），直接访问裸 /football/match/{id} 会返回 404 属设计如此。
+  - id: RULE-LINEUP-EMPTY-NORMAL
+    title: 赛前未公布阵容返回 data=null 属正常空态
+    detail: football/match/lineup 与 team_stats/list 在部分中小联赛或赛前阶段返回 HTTP 200 且 data=null 属正常空态，不应误判为接口故障。
+  - id: RULE-ADS-POST-CONTRACT
+    title: 广告活动接口须用 POST 请求
+    detail: /account-service/ee/ads/activity/get 实网确认为 POST 接口（GET 会返回业务码 400），验证广告素材可达性须走 POST。
+  - id: RULE-ADMIN-TYPO-KNOWN
+    title: 运营后台已知 P3 菜单错别字
+    detail: 风控管理域下菜单名称「聊天文案百名单」存在错别字（应为「白名单」），路径 ee/account/ChatWhiteText/index 正常返回 HTTP 200。
+  - id: RULE-MULTI-MIRROR
+    title: 1套后端多镜像域名体系
+    detail: 9个活跃站点共用一套后端服务，通过请求头 node / X_NODE 区分站点投放。
+  - id: RULE-KNOWN-S09-SEARCH
+    title: 已知问题 S09 搜索比赛跳转
+    detail: Test5 移动端搜索结果部分链接指向生产 web.camel1.live，仅观察断言、不可点击跳转生产。
+  - id: RULE-ADS-COMPLIANCE
+    title: 广告合规与遮挡红线
+    detail: 严禁出现 BC.GAME 博彩弹窗、popunder 跳成人/博彩域、https://undefined/ 异常 iframe、以及广告层遮挡 REGISTER/搜索入口。
+  - id: RULE-ADMIN-MUTEX
+    title: 运营后台互斥账号纪律
+    detail: 测试后台账号具有会话互斥特性，请求必须携带 Referer=/main，且每次巡检结束后必须执行 finally 登出。
+  - id: RULE-MATCH-DATE
+    title: 赛事跨午夜业务日期容错
+    detail: 赛事列表接口按 YYYYMMDD 传参，上海时间午夜前后允许 ±1 天业务日期回退。

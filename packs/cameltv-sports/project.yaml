@@ -1,0 +1,98 @@
+slug: cameltv-sports
+display_name: CamelTv 体育平台（用户端 + 运营后台）
+description: >
+  Camel Live 国际版体育直播与比分平台（9 个活跃 Web 站点、9 语种、16 域 66 个运营后台菜单、微服务 API 网关）。
+  所有用例、巡检矩阵与业务规则全部声明式配置在本 Pack 中，无需硬编码后端 Python 服务。
+platforms:
+  - api
+  - web
+  - admin
+
+environments:
+  test:
+    is_production: false
+    web_url: https://camelive-g3-test5.elelive.cn
+    api_url: https://camel-test5.elelive.cn
+    admin_url: https://camel-admintest5.elelive.cn
+    swagger_url: http://camel-api-gateway05.svc.elelive.cn/camel-service/v3/api-docs
+    extra_urls:
+      g2_score: https://camelive-g2-test5.elelive.cn
+      g3_tv: https://camelive-g3-test5.elelive.cn
+      g4_camel2: https://camelive-g4-test5.elelive.cn
+      g5_goals365: https://camel-g5-test5.elelive.cn
+      to_camel3: https://camel-to-test5.elelive.cn
+      g6_camello: https://camel-g6-test5.elelive.cn
+      bball1: https://camel-bball-test5.elelive.cn
+      score_id: https://scoreid-test5.elelive.cn
+      camel_is: https://camel-is-test5.elelive.cn
+  prod_readonly:
+    is_production: true
+    web_url: https://www.camel1.tv
+    api_url: https://api.cameltv.live
+    admin_url: ""
+
+target_boundary:
+  allowed_origins:
+    - https://camelive-g3-test5.elelive.cn
+    - https://camelive-g2-test5.elelive.cn
+    - https://camelive-g4-test5.elelive.cn
+    - https://camel-g5-test5.elelive.cn
+    - https://camel-to-test5.elelive.cn
+    - https://camel-g6-test5.elelive.cn
+    - https://camel-bball-test5.elelive.cn
+    - https://scoreid-test5.elelive.cn
+    - https://camel-is-test5.elelive.cn
+    - https://camel-test5.elelive.cn
+    - https://camel-admintest5.elelive.cn
+  prod_origins:
+    - https://www.camel1.tv
+    - https://www.camel1.to
+    - https://www.camel2.live
+    - https://www.camelscore.live
+    - https://www.goals365.live
+    - https://www.camellofutbol.com
+    - https://www.bball.is
+    - https://www.camelscore.id
+    - https://www.camellive.is
+    - https://api.cameltv.live
+    - https://web.camel1.live
+  denied_paths:
+    - /pay
+    - /payment
+    - /recharge
+    - /withdraw
+    - /refund
+    - /transfer
+    - /delete
+    - /drop
+    - /news/save
+    - /news/audit
+    - /save
+    - /audit
+  allowed_read_post_paths:
+    - /account-service/login/anonymous/web
+    - /account-service/ee/ads/activity/get
+    - /camel-service/ee/news/list_visible
+    - /camel-service/ee/search/query
+    - /camel-service/ee/search/hot
+    - /camel-service/ee/search/recommend
+    - /camel-service/ee/sports_live/news/list_visible
+    - /camel-service/ee/sports_live/search/query
+    - /camel-service/ee/sports_live/search/hot
+    - /camel-service/ee/sports_live/search/recommend
+    - /camel-service/ee/sports_live/player/stat
+    - /ee/sports_live/News/query
+  max_response_bytes: 4194304
+  default_headers:
+    node: camel
+    AppVersion: "20.0.0.0"
+    Device: WEB
+    region: XM
+    Accept-Language: en
+
+risk_policy:
+  l0_auto_run: true
+  l1_require_template_approval: true
+  l1_require_teardown: true
+  l2_require_human_confirm: true
+  forbid_prod_writes: true

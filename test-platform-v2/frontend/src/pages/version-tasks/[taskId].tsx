@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, PageShell, Progress, StatusBadge } from '@/ui'
 import { buildReleasePackage, createDefectDraft, getRegressionSet, getVersionTask, listRuns, notifyRelease, releaseTask, startRun, syncDefect, type RegressionItem, type ReleasePackage, type VersionTask, type VersionTaskRun } from '@/api/versionTask'
 import { toast } from 'sonner'
@@ -126,6 +126,9 @@ export default function VersionTaskRunPage() {
 
   return (
     <PageShell title={task ? `版本验收 · ${task.title}` : '版本验收'}>
+      <div className="mb-3 text-xs text-muted-foreground">
+        已统一收敛至 <Link to="/tasks" className="text-primary underline">AI 测试 Agent 任务中心</Link> 发起自动化冒烟与巡检。
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>执行与证据</CardTitle>

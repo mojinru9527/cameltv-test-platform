@@ -233,19 +233,35 @@ class AiConfigService:
 
         t0 = time.perf_counter()
         try:
-            resp = httpx.post(
-                f"{cfg.api_base_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {cfg.api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": cfg.model,
-                    "messages": [{"role": "user", "content": "ping"}],
-                    "max_tokens": 1,
-                },
-                timeout=30.0,
+            is_gemini_native = (
+                cfg.provider_type == "gemini_native"
+                or ("generativelanguage.googleapis.com" in cfg.api_base_url.lower() and "/openai" not in cfg.api_base_url.lower())
             )
+            if is_gemini_native:
+                base = cfg.api_base_url.rstrip("/")
+                if not base.endswith(("/v1", "/v1beta")):
+                    base = f"{base}/v1beta"
+                model_id = cfg.model.removeprefix("models/")
+                resp = httpx.post(
+                    f"{base}/models/{model_id}:generateContent",
+                    headers={"x-goog-api-key": cfg.api_key, "Content-Type": "application/json"},
+                    json={"contents": [{"role": "user", "parts": [{"text": "ping"}]}], "generationConfig": {"maxOutputTokens": 4}},
+                    timeout=30.0,
+                )
+            else:
+                resp = httpx.post(
+                    f"{cfg.api_base_url}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {cfg.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": cfg.model,
+                        "messages": [{"role": "user", "content": "ping"}],
+                        "max_tokens": 1,
+                    },
+                    timeout=30.0,
+                )
             resp.raise_for_status()
             ai_health_registry.record_success(project_id, row.id)
             return {
@@ -280,11 +296,20 @@ class AiConfigService:
         if not api_key:
             return {"ok": False, "error": "请先填写 API Key 再获取模型列表"}
         try:
-            resp = httpx.get(
-                f"{base}/models",
-                headers={"Authorization": f"Bearer {api_key}"},
-                timeout=15.0,
-            )
+            is_gemini_native = "generativelanguage.googleapis.com" in base.lower() and "/openai" not in base.lower()
+            if is_gemini_native:
+                gbase = base if base.endswith(("/v1", "/v1beta")) else f"{base}/v1beta"
+                resp = httpx.get(
+                    f"{gbase}/models",
+                    headers={"x-goog-api-key": api_key},
+                    timeout=15.0,
+                )
+            else:
+                resp = httpx.get(
+                    f"{base}/models",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    timeout=15.0,
+                )
             if resp.status_code == 401:
                 return {
                     "ok": False,
@@ -293,10 +318,17 @@ class AiConfigService:
                 }
             resp.raise_for_status()
             data = resp.json()
-            items = data.get("data") if isinstance(data, dict) else None
-            if not isinstance(items, list):
-                return {"ok": False, "error": "提供方返回格式不含模型清单（/models），请手动填写"}
-            ids = [m.get("id") for m in items if isinstance(m, dict) and m.get("id")]
+            if is_gemini_native and isinstance(data, dict) and isinstance(data.get("models"), list):
+                ids = [
+                    str(m.get("name") or "").removeprefix("models/")
+                    for m in data["models"]
+                    if isinstance(m, dict) and m.get("name")
+                ]
+            else:
+                items = data.get("data") if isinstance(data, dict) else None
+                if not isinstance(items, list):
+                    return {"ok": False, "error": "提供方返回格式不含模型清单（/models），请手动填写"}
+                ids = [m.get("id") for m in items if isinstance(m, dict) and m.get("id")]
             ids = [i for i in ids if i]
             # 去重并保持返回顺序（不同提供方 /models 可能重复返回同 id）。
             ids = list(dict.fromkeys(ids))

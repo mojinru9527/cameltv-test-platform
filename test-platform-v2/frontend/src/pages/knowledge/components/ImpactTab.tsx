@@ -15,8 +15,8 @@ export default function ImpactTab() {
   const [moduleName, setModuleName] = useState('')
   const [query, setQuery] = useState('')
 
-  const { data, isLoading, isError, error, refetch } = useApi<ImpactResult>(
-    (signal) => fetchWhatToRun({ module: query }, signal),
+  const { data, isLoading, isError, error, refetch } = useApi<ImpactResult | null>(
+    (signal) => (query ? fetchWhatToRun({ module: query }, signal) : Promise.resolve(null)),
     [query],
   )
 
@@ -60,7 +60,7 @@ export default function ImpactTab() {
           isLoading={isLoading}
           isError={isError}
           error={error}
-          data={data}
+          data={data ?? undefined}
           onRetry={refetch}
           loadingVariant="skeleton"
           skeletonType="card"

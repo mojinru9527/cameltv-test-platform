@@ -370,6 +370,9 @@ def trigger_schedule(db: Session, schedule_id: int, project_id: int) -> dict:
     if not s:
         raise ValueError("调度不存在")
 
+    if s.job_type == "sports":
+        raise ValueError("体育周期任务须通过体育专用入口触发")
+
     active = db.scalar(
         select(TestScheduleRun)
         .where(

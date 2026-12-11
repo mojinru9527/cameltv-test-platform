@@ -1,0 +1,157 @@
+"""Natural-Language Task Planner for the Senior QA AI Agent (/tasks one-sentence dispatch)."""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.qa_agent.schema import ProjectPackConfig
+from app.services import ai_client
+
+_NL_PLANNER_PROMPT = """你是一名资深测试工程师 AI Agent 的任务调度大脑。
+用户会用一句话描述测试需求（例如“冒烟测试首页和核心接口”、“巡检9个镜像站和广告合规”、“探索一下篮球页面有没有报错”、“测试收藏写后回滚”）。
+你会收到当前项目配置包（Project Pack）中所有可用声明式套件（suites）和环境地址。
+
+请严格只输出一个 JSON 对象：
+{
+  "intent": "run_suites | explore | hybrid",
+  "summary": "<一句话中文执行计划摘要>",
+  "plan_steps": ["步骤1：...", "步骤2：..."],
+  "selected_suite_ids": ["<必须来自可用套件列表中的 suite_id>"],
+  "explore_url": "<仅当需要 AI 探索页面时填写，否则为空字符串>",
+  "explore_max_pages": 5,
+  "risk_level": "L0 | L1 | L2",
+  "requires_confirm": false
+}
+
+规则：
+1. 只能选择给定 suites 中真实存在的 suite_id，不得编造不存在的 suite_id。
+2. 若用户要求“探索/逛页面/找未知问题/视觉检查新页面”，设置 intent="explore" 或 "hybrid"，并填入合法起始 URL。
+3. 若选中了任意 L1 或 L2 套件，必须设置 risk_level="L1" 或 "L2"，且 requires_confirm=true。
+"""
+
+
+def _deterministic_nl_plan(pack: ProjectPackConfig, instruction: str) -> dict[str, Any]:
+    text = (instruction or "").strip().lower()
+    available = list(pack.suites.values())
+    selected: list[str] = []
+    explore_url = ""
+    intent = "run_suites"
+
+    keyword_map = [
+        (("66", "后台", "菜单", "admin"), "admin-66-menus"),
+        (("镜像", "多语言", "多站", "i18n", "rtl", "阿语"), "multi-site-i18n"),
+        (("广告", "弹窗", "遮挡", "合规", "ads", "popunder"), "ads-compliance"),
+        (("跨端", "一致性", "对账", "sync"), "cross-end-sync"),
+        (("收藏", "favorite"), "l1-favorites-cycle"),
+        (("反馈", "feedback"), "l1-feedback-validation"),
+        (("发布资讯", "资讯回滚", "后台写"), "l1-admin-news-sync-rollback"),
+        (("27", "全场景", "篮球", "球队", "球员", "faq", "搜索", "回归"), "sports-extended-27"),
+        (("冒烟", "smoke", "核心", "首页", "主链路"), "smoke-core"),
+    ]
+    for kws, sid in keyword_map:
+        if sid in pack.suites and any(k in text for k in kws):
+            if sid not in selected:
+                selected.append(sid)
+
+    if any(k in text for k in ("探索", "逛", "自由", "explore", "视觉", "白屏")):
+        env_test = pack.environments.get("test")
+        explore_url = (env_test.web_url if env_test else "") or ""
+        if "篮球" in text and explore_url:
+            explore_url = f"{explore_url.rstrip('/')}/basketball"
+        elif "新闻" in text or "资讯" in text:
+            if explore_url:
+                explore_url = f"{explore_url.rstrip('/')}/q/news"
+        intent = "hybrid" if selected else "explore"
+
+    if not selected and intent == "run_suites" and available:
+        # Default to first L0 smoke/readonly suite
+        first_l0 = next((s for s in available if s.risk_level == "L0"), available[0])
+        selected.append(first_l0.suite_id)
+
+    risks = [pack.suites[s].risk_level for s in selected if s in pack.suites]
+    risk = "L2" if "L2" in risks else ("L1" if "L1" in risks else "L0")
+    steps = [f"执行声明式套件：{pack.suites[s].name}（{pack.suites[s].risk_level}）" for s in selected if s in pack.suites]
+    if explore_url:
+        steps.append(f"启动 AI 自主探索巡航：{explore_url}（最多 5 页）")
+    return {
+        "intent": intent,
+        "summary": f"已为指令「{instruction[:40]}」规划 {len(steps)} 项动作",
+        "plan_steps": steps,
+        "selected_suite_ids": selected,
+        "explore_url": explore_url,
+        "explore_max_pages": 5,
+        "risk_level": risk,
+        "requires_confirm": risk != "L0",
+        "ai_used": False,
+    }
+
+
+def plan_natural_language_task(
+    db: Session | None,
+    project_id: int,
+    pack: ProjectPackConfig,
+    *,
+    instruction: str,
+) -> dict[str, Any]:
+    """Translate a one-sentence user prompt into a safe, executable QA Agent plan."""
+    clean = (instruction or "").strip()
+    if not clean:
+        raise ValueError("请输入测试任务描述")
+
+    fallback = _deterministic_nl_plan(pack, clean)
+    if db is None:
+        return fallback
+
+    catalog = [
+        {
+            "suite_id": s.suite_id,
+            "name": s.name,
+            "category": s.category,
+            "risk_level": s.risk_level,
+            "tags": s.tags,
+            "description": s.description[:140],
+        }
+        for s in pack.suites.values()
+    ]
+    env_test = pack.environments.get("test")
+    payload = {
+        "pack_slug": pack.slug,
+        "pack_name": pack.display_name,
+        "test_web_url": env_test.web_url if env_test else "",
+        "available_suites": catalog,
+        "user_instruction": clean,
+    }
+    try:
+        resp = ai_client.chat_completions_full(
+            db,
+            project_id,
+            system_prompt=_NL_PLANNER_PROMPT,
+            user_message=json.dumps(payload, ensure_ascii=False)[:14000],
+            max_tokens=2048,
+            temperature=0.1,
+            json_mode=True,
+        )
+        parsed = ai_client.parse_json_object(resp["content"])
+        valid_ids = [sid for sid in (parsed.get("selected_suite_ids") or []) if sid in pack.suites]
+        intent = str(parsed.get("intent") or "run_suites")
+        explore_url = str(parsed.get("explore_url") or "").strip()
+        if not valid_ids and not explore_url:
+            return fallback
+        risks = [pack.suites[s].risk_level for s in valid_ids]
+        risk = "L2" if "L2" in risks else ("L1" if "L1" in risks else "L0")
+        return {
+            "intent": intent if intent in {"run_suites", "explore", "hybrid"} else ("hybrid" if (valid_ids and explore_url) else ("explore" if explore_url else "run_suites")),
+            "summary": str(parsed.get("summary") or fallback["summary"]),
+            "plan_steps": [str(x) for x in (parsed.get("plan_steps") or fallback["plan_steps"])][:8],
+            "selected_suite_ids": valid_ids,
+            "explore_url": explore_url,
+            "explore_max_pages": max(1, min(15, int(parsed.get("explore_max_pages") or 5))),
+            "risk_level": risk,
+            "requires_confirm": risk != "L0",
+            "ai_used": True,
+            "model": resp.get("model_name", ""),
+        }
+    except Exception:
+        return fallback

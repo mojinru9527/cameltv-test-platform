@@ -1,0 +1,59 @@
+{
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn",
+    "https://camelive-g3-test5.elelive.cn"
+  ],
+  "name": "体育Test5修订2项：篮球模块与运营隐藏Prediction",
+  "cases": [
+    {
+      "case_id": "B11",
+      "title": "足球篮球实际切换、共有模块及当前球类比赛入口",
+      "platform": "web",
+      "source_ref": "USER-20261206-CONFIRMED:篮球页与足球共有模块保持一致、内容数据为篮球；运营已隐藏手机底部Prediction",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "sport_switch_modules_v2"
+        },
+        "assertions": [
+          {
+            "assertion_key": "navigation",
+            "type": "jsonpath",
+            "path": "$.checks.navigation_consistent",
+            "expected": true,
+            "oracle_layer": "REQ",
+            "oracle_ref": "USER-20261206-CONFIRMED:sport_switch_modules_v2",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "B12",
+      "title": "运营隐藏Prediction后的手机三入口与桌面布局",
+      "platform": "web",
+      "source_ref": "USER-20261206-CONFIRMED:篮球页与足球共有模块保持一致、内容数据为篮球；运营已隐藏手机底部Prediction",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camelive-g3-test5.elelive.cn/",
+          "sports_business_check": "responsive_navigation_ops_v2"
+        },
+        "assertions": [
+          {
+            "assertion_key": "navigation",
+            "type": "jsonpath",
+            "path": "$.checks.navigation_consistent",
+            "expected": true,
+            "oracle_layer": "REQ",
+            "oracle_ref": "USER-20261206-CONFIRMED:responsive_navigation_ops_v2",
+            "severity": "P0"
+          }
+        ]
+      }
+    }
+  ]
+}

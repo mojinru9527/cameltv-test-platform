@@ -5,7 +5,36 @@ import type {
   ApiExecutionTask, ApiTaskDetail,
   GenerateApiCasesRequest, BatchGenerateRequest,
 } from '@/types'
-import type { ApiExecutionRequest } from '@/pages/apitest/apiExecutionRequest'
+
+export type ApiExecutionSource = 'quick' | 'asset' | 'single' | 'group' | 'batch'
+
+export type ApiAssertionDefinition = {
+  type: string
+  path?: string
+  key?: string
+  pattern?: string
+  operator?: string
+  expected?: unknown
+}
+
+export type QueryParameterValue = string | number | boolean | null | Array<string | number | boolean>
+
+export type ApiRequestDefinition = {
+  method: string
+  url: string
+  headers: Record<string, string>
+  body: string
+  query_params: Record<string, QueryParameterValue>
+  assertions: ApiAssertionDefinition[]
+}
+
+export type ApiExecutionRequest = {
+  source: ApiExecutionSource
+  environment_id: number | null
+  case_ids: number[]
+  request: ApiRequestDefinition | null
+  confirm_prod: boolean
+}
 
 // ── 即时执行（保留原有） ──
 

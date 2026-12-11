@@ -1,0 +1,35 @@
+{
+  "version": "test5-20261203-live-user",
+  "day": "20261203",
+  "openapi_sha256": "3075e963ee5b81fa4455a91e6aafda1fe67162865630ab6caf2c0b8eb6805e86",
+  "match": {
+    "id": "l5ergphko9ljr8k",
+    "home": "Atletico Nacional Medellin",
+    "away": "Independiente Santa Fe",
+    "path": "/football/match-atletico-nacional-medellin-vs-independiente-santa-fe/live/l5ergphko9ljr8k",
+    "api_index": "$.data.living_group[0].match[0]",
+    "collection_path": "$..match[*]"
+  },
+  "article": {
+    "id": "1605783601234837666",
+    "title": "Champions League matchday preview: Shakhtar face Sporting as Galatasaray host Stuttgart",
+    "path": "/news/detail/champions-league-matchday-preview-shakhtar-galatasaray-lask?entry_way=news"
+  },
+  "feed_record": {
+    "id": "7947752692401569898",
+    "title": "Officail Accountment | Poland Manager Michał Probierz Resigns"
+  },
+  "search": {
+    "keyword": "Ankaragucu",
+    "match_id": "ednm9wh5k5odryo",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "robust_entity_selection": true,
+  "detail_match_id": "l5ergphko9ljr8k",
+  "valid_until": "2026-12-03T03:10:13.611557+00:00",
+  "live_guard": true,
+  "observed_status_id": 4
+}

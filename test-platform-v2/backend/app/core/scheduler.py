@@ -38,6 +38,9 @@ def _execute_schedule(schedule_id: int, run_id: int | None = None):
             logger.warning(f"[scheduler] Schedule #{schedule_id} not found, skipping")
             return {"triggered": False, "reason": "not_found"}
 
+        if sched.job_type == "sports":
+            return {"triggered": False, "reason": "sports_route_required"}
+
         if run_id is None:
             active_run = db.scalar(
                 select(TestScheduleRun)
@@ -334,7 +337,8 @@ def init_scheduler():
     if not settings.worker_execution_enabled:
         return
 
-    scheduler.start()
+    if not scheduler.running:
+        scheduler.start()
     logger.info("[scheduler] BackgroundScheduler started")
 
     db = SessionLocal()
@@ -344,6 +348,8 @@ def init_scheduler():
         ).scalars().all()
 
         for s in schedules:
+            if s.job_type == "sports":
+                continue
             try:
                 add_schedule_job(s.id, s.cron_expression)
             except Exception as e:
@@ -439,6 +445,41 @@ def init_scheduler():
             )
     except Exception as e:
         logger.error(f"[scheduler] Failed to register storage retention: {e}")
+
+
+    # ── QA Agent 声明式定时巡检心跳（每 60s 扫一遍到期的 QaAgentSchedule）──
+    try:
+        from app.qa_agent.scheduler import tick_due_schedules_in_new_session
+
+        scheduler.add_job(
+            func=tick_due_schedules_in_new_session,
+            trigger=IntervalTrigger(seconds=60),
+            id="qa_agent_schedule_tick",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
+        logger.info("[scheduler] QA Agent declarative schedule tick registered (every 60s)")
+    except Exception as e:
+        logger.error(f"[scheduler] Failed to register QA Agent schedule tick: {e}")
+
+
+def ensure_qa_agent_scheduler_started():
+    """Start lightweight QA Agent declarative schedule ticker even when legacy worker is off."""
+    from apscheduler.triggers.interval import IntervalTrigger
+    from app.qa_agent.scheduler import tick_due_schedules_in_new_session
+
+    if not scheduler.running:
+        scheduler.start()
+    scheduler.add_job(
+        func=tick_due_schedules_in_new_session,
+        trigger=IntervalTrigger(seconds=60),
+        id="qa_agent_schedule_tick",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    logger.info("[scheduler] QA Agent standalone schedule ticker active (every 60s)")
 
 
 def shutdown_scheduler():

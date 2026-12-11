@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 import { listAiqeRuns } from '@/api/aiqeRuns'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import type { AiqeRun } from '@/types/aiqe'
-import ConsoleTabs from '@/pages/aiqe/ConsoleTabs'
 
 export default function RunListPage() {
   useDocumentTitle('执行中心')
@@ -37,7 +36,6 @@ export default function RunListPage() {
           </div>
           <span className="text-sm text-muted-foreground">共 {total} 条</span>
         </div>
-        <ConsoleTabs />
       </header>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}

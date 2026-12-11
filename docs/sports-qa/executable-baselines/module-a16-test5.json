@@ -1,0 +1,73 @@
+{
+  "name": "体育Test5模块 A16：系统管理与运营登录（现有已实现范围）",
+  "environment_id": 1,
+  "runner_node_id": "sports-local",
+  "origins": [
+    "https://camel-test5.elelive.cn",
+    "https://camelive-g3-test5.elelive.cn",
+    "https://camel-admintest5.elelive.cn"
+  ],
+  "cases": [
+    {
+      "case_id": "S11",
+      "title": "管理员独立登录态与体育模块",
+      "platform": "admin",
+      "source_ref": "体育原方案§4/S11；冻结数据auto-live-v1",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camel-admintest5.elelive.cn/main",
+          "actions": [
+            {
+              "type": "assert_text",
+              "selector": "body",
+              "expected": "体育直播"
+            }
+          ],
+          "sports_storage_state": "${SECRET:SPORTS_ADMIN_STATE}"
+        },
+        "assertions": [
+          {
+            "assertion_key": "content",
+            "type": "text_contains",
+            "expected": "体育直播",
+            "oracle_layer": "REQ",
+            "oracle_ref": "SPORTS-S01-S15:auto-live-v1:content",
+            "severity": "P0"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "S13",
+      "title": "运营账号受保护访问、匿名隔离与退出验证（非只读角色）",
+      "platform": "admin",
+      "source_ref": "USER-20261204:补齐登录弹窗；搜索核对联赛球队资讯不验比赛跳转；运营账号访问非只读角色",
+      "node": {
+        "driver": "playwright",
+        "input": {
+          "url": "https://camel-admintest5.elelive.cn/main",
+          "sports_business_check": "admin_session_access"
+        },
+        "assertions": [
+          {
+            "assertion_key": "business",
+            "type": "jsonpath",
+            "path": "$.checks.admin_session_access",
+            "expected": true,
+            "oracle_layer": "REQ",
+            "oracle_ref": "USER-20261204-COMPLETION:S13",
+            "severity": "P0"
+          }
+        ]
+      }
+    }
+  ],
+  "read_query_urls": [
+    "https://camel-test5.elelive.cn/camel-service/ee/news/list_visible",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/query",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/hot",
+    "https://camel-test5.elelive.cn/camel-service/ee/search/recommend"
+  ],
+  "consistency_rules": []
+}

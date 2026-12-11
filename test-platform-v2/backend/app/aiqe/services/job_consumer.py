@@ -57,7 +57,10 @@ def claim_aiqe_jobs(db: Session, *, limit: int = 5) -> list[int]:
     claimed: list[int] = []
     for job in rows:
         try:
-            driver = str(json.loads(job.payload_json or "{}").get("driver") or "").lower()
+            payload = json.loads(job.payload_json or "{}")
+            if payload.get("sports_qa"):
+                continue  # Sports sessions are pinned to the approved external node.
+            driver = str(payload.get("driver") or "").lower()
         except (TypeError, ValueError):
             driver = ""
         if driver not in INPROCESS_DRIVERS:

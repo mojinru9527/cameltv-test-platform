@@ -1,0 +1,81 @@
+suite_id: multi-site-i18n
+name: 9 镜像站 × 9 语种批量矩阵巡检（L0）
+description: >
+  基于 2026-12-09 最新校准的 9 个活跃站点（camel1.tv / camelscore.live / camel2.live / goals365.live /
+  camel1.to / camellofutbol.com / bball.is / camelscore.id / camellive.is）与 9 种语言（含阿拉伯语 RTL 布局），
+  自动巡检 HTTP 状态、SSR 内容、RTL 方向属性与 https://undefined/ 异常 iframe 缺陷。
+category: i18n
+risk_level: L0
+environment: test
+tags:
+  - patrol
+  - multi-site
+  - i18n
+  - rtl
+
+steps:
+  - id: MATRIX-9-SITES-9-LOCALES
+    title: 9 镜像站 × 多语种矩阵与 RTL/iframe 健康巡检
+    kind: matrix_patrol
+    platform: web
+    risk_level: L0
+    timeout_seconds: 25
+    oracle_ref: "测试平台全功能验收文档 1.2（2026-12-09校准 9活跃站点）+ 探索报告 M10 9语种"
+    patrol_config:
+      rtl_locales: ["ar"]
+      check_undefined_iframe: true
+      sites:
+        - node: camel
+          site_key: "camel(tv)"
+          test_url: "https://camelive-g3-test5.elelive.cn"
+          prod_url: "https://www.camel1.tv"
+          default_locale: "en"
+          locales: ["en", "ar", "es", "id", "pt-BR", "pt-PT", "tr", "bn", "hi"]
+        - node: camel1_g2
+          site_key: "camel1_g2(score)"
+          test_url: "https://camelive-g2-test5.elelive.cn"
+          prod_url: "https://www.camelscore.live"
+          default_locale: "id"
+          locales: ["id", "en", "ar"]
+        - node: camel2
+          site_key: "camel2(camel2)"
+          test_url: "https://camelive-g4-test5.elelive.cn"
+          prod_url: "https://www.camel2.live"
+          default_locale: "id"
+          locales: ["id", "en", "es"]
+        - node: camel1_g5
+          site_key: "camel1_g5(goals365)"
+          test_url: "https://camel-g5-test5.elelive.cn"
+          prod_url: "https://www.goals365.live"
+          default_locale: "id"
+          locales: ["id", "en"]
+        - node: camel3
+          site_key: "camel3(to)"
+          test_url: "https://camel-to-test5.elelive.cn"
+          prod_url: "https://www.camel1.to"
+          default_locale: "en"
+          locales: ["en", "ar", "es"]
+        - node: camel_g6
+          site_key: "camel1_g6(camello)"
+          test_url: "https://camel-g6-test5.elelive.cn"
+          prod_url: "https://www.camellofutbol.com"
+          default_locale: "es"
+          locales: ["es", "pt-BR", "en"]
+        - node: bball1
+          site_key: "bball.is"
+          test_url: "https://camel-bball-test5.elelive.cn"
+          prod_url: "https://www.bball.is"
+          default_locale: "en"
+          locales: ["en", "es"]
+        - node: camel1_id
+          site_key: "camel1_id(camelscore.id)"
+          test_url: "https://scoreid-test5.elelive.cn"
+          prod_url: "https://www.camelscore.id"
+          default_locale: "id"
+          locales: ["id", "en"]
+        - node: camel
+          site_key: "camel.is"
+          test_url: "https://camel-is-test5.elelive.cn"
+          prod_url: "https://www.camellive.is"
+          default_locale: "en"
+          locales: ["en", "ar"]

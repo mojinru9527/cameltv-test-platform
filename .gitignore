@@ -76,6 +76,8 @@ tests/automation/ui/captured/
 *.har
 
 # Test Platform V2 runtime artifacts
+artifacts/
+*.private.json
 test-platform-v2/backend/storage/lanhu-evidence/
 test-platform-v2/backend/storage/ui-runs/
 storage/artifacts/
@@ -152,5 +154,6 @@ work-logs/evidence/aiqe-v16/test5-news/
 work-logs/evidence/aiqe-v16/local-test/
 
 # Local AIQE gate outputs (JUnit / runtime index are CI artifacts, not committed)
+/artifacts/sports-qa/
 work-logs/evidence/aiqe-v16/*.json
 work-logs/evidence/aiqe-v16/*.xml
