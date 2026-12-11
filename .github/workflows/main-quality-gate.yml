@@ -30,6 +30,7 @@ jobs:
         run: |
           pip install -r requirements.txt
           pip install pytest ruff
+          python -m playwright install --with-deps chromium
 
       - name: 未定义符号检查 (Ruff F821)
         working-directory: test-platform-v2/backend
