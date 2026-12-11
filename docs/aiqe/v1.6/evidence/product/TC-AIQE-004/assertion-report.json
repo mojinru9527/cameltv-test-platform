@@ -1,0 +1,22 @@
+[
+  {
+    "assertion_key": "overlay.opened",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "underlying.click_blocked",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "escape.closed",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "navigation.recovered",
+    "status": "PASS",
+    "actual": true
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "assertion_key": "transport.http_200_observed",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "business.assertion_failed_first_attempt",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "retry.attempt_2_passed",
+    "status": "PASS",
+    "actual": true
+  },
+  {
+    "assertion_key": "failure.not_masked_by_retry",
+    "status": "PASS",
+    "actual": true
+  }
+]

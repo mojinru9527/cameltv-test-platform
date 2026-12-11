@@ -1,0 +1,9 @@
+{
+  "http": 200,
+  "body": {
+    "code": 500,
+    "msg": "封面图片不能为空",
+    "data": null
+  },
+  "db_rows": []
+}

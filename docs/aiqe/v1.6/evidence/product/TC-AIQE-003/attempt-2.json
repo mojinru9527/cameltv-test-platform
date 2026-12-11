@@ -1,0 +1,14 @@
+{
+  "http": 200,
+  "body": {
+    "code": 200,
+    "msg": "操作成功",
+    "data": null
+  },
+  "db_row": {
+    "id": 2119000000066262039,
+    "title": "AIQE-TC003-1796057541",
+    "status": 1,
+    "platform": "mini_program"
+  }
+}
