@@ -1,0 +1,125 @@
+business_rules:
+  - id: CT-MIRROR
+    dispatch_terms: ["镜像", "多站", "多语", "国际化", "切换语言", "语言切换", "语种", "阿拉伯语", "阿语", "RTL", "G6", "scoreid", "i18n", "站点语言"]
+    primary_intent_only: true
+    title: "多站点语言、RTL 和渠道差异"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["镜像", "多站点", "九站", "9站", "九个站", "9个镜像", "多语言", "国际化", "阿语", "阿拉伯语", "RTL", "印尼语", "西语", "G6", "scoreid", "i18n", "地区差异", "多语言下", "语言切换", "语言首页", "语言版本首页"]
+    precondition: "按 site_key、node、origin、语言和设备构造组合，固定同一实体。默认根路径、显式语种路径和不支持语种分开记录。"
+    detail: "验证跳转目标、有效语言、可见导航、同一实体与本地化字段。阿语在浏览器读最终布局方向、标签截断和左右操作；区分静态 HTML 与实际渲染。"
+    negative: "不能假定九站全语种、同 node 必为同域，或新闻分类语言字段代表站点支持。空 Location、重复语言前缀或意外跨域单列。"
+    boundary: "根路径重定向应有限收敛。地区、缓存、语言回退和运营隐藏分别对照，历史异常不能硬编码为当前失败。"
+    cross_end: "对比 PC、H5 和指定 APP 的 locale、实体 ID、日期格式及导航。异常保留来源域和去参目标，外部地址只观察。"
+    refs: ["P:切换语言", "H:site", "H:mirrors", "T:news_kind/list", "H:locale-matrix"]
+    apis: ["GET /camel-service/ee/news_kind/list", "GET /account-service/ee/client/general"]
+    konfi: ["sports_live_team_multi_lang", "sports_live_competition_multi_lang"]
+    related_suites: ["multi-site-i18n"]
+
+  - id: CT-HOME-NAV
+    dispatch_terms: ["首页导航", "首页布局", "移动首页", "足球首页", "篮球首页", "赛事首页", "体育首页", "首页可用", "首页冒烟", "首页接口", "首页异常", "首页打不开", "首页访问", "底部导航", "手机底栏", "首屏加载", "camel", "cameltv", "camel live", "camel1.tv", "骆驼", "Test5"]
+    keyword_pairs: [["首页","移动端"], ["首页","桌面端"], ["移动端","底栏"], ["桌面端","导航"]]
+    primary_intent_only: true
+    title: "桌面和移动首页导航、预测入口开关"
+    oracle_layer: PATTERN
+    scope: read_only
+    keywords: ["首页", "底部导航", "移动首页", "手机底栏", "Prediction", "入口隐藏", "导航栏", "菜单少", "Home News My", "首屏", "首页布局", "赛事模块", "多分辨率适配", "手机布局", "小屏适配", "PC 端布局"]
+    precondition: "锁定站点、视口、语言、当前时间和预测开关证据。分别记录 SSR 链接与实际可见元素。"
+    detail: "手机主导航核对 Home、News、My 与实际选中态。Prediction 随配置和版本判定。桌面独立核对球种切换、赛程、资讯和回放入口。"
+    negative: "不能用隐藏 DOM 链接证明用户可见，也不能要求移动端复制桌面布局。开关未知只报告差异。"
+    boundary: "小屏、横屏、RTL、首屏弹窗与返回缓存分别验证。没有进行中比赛时导航仍需可操作。"
+    cross_end: "记录 PC 1440×900 与 H5 390×844 实际可见入口、API 分组及当前配置版本。浏览器视口不计入真机。"
+    refs: ["P:首页", "P:首页_pc端_", "H:mirrors", "H:navigation"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "GET /basketball-service/ee/sports_live/home_match"]
+    admin: ["赛事预测列表"]
+    konfi: ["sport_live_setting"]
+    related_suites: ["smoke-core", "sports-extended-27"]
+
+  - id: CT-APP-VERSION
+    title: "原生版本更新、通知权限与回前台"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["版本更新", "强制更新", "非强制", "推送权限", "通知权限", "APP升级", "Android", "iPhone", "iOS", "真机", "切后台", "回前台", "安卓", "旧版本", "升级提醒", "通知开关", "浏览器权限", "系统权限", "授权提示", "通知设置", "相册权限", "相机权限", "定位权限"]
+    precondition: "获取平台、安装版本、目标版本、分发渠道、最低支持版本和更新策略。需独立 Android 与 iOS 真机证据。"
+    detail: "按配置区分强制和非强制更新，核对操作入口、暂缓行为和返回后的版本状态。通知权限按未决定、允许及拒绝分组。"
+    negative: "H5 引导下载不等于 APP 强制升级。拒绝通知授权不能被当作业务消息成功到达，禁用系统权限时单独报告。"
+    boundary: "低于、等于和高于门槛，首次冷启动、前后台切换和弱网恢复分别记录。无设备不安装、不升级，只出计划。"
+    cross_end: "后台版本更新与版本查询结果按 OS、版本和渠道绑定。核验客户端页面与系统权限状态，模拟器、真机和移动视口独立记录。"
+    refs: ["P:通用组件", "P:权限获取", "A:4.2.0", "U:9.1.0"]
+    apis: ["GET /account-service/version/app/check"]
+    admin: ["版本更新", "推送消息"]
+
+  - id: CT-BROADCAST
+    title: "主播开播权限、封面与录制链"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["主播开播", "推流主播", "推流权限", "麦克风权限", "OBS", "封面审核", "录制配置", "开播记录", "直播记录", "赛程白名单", "推流活动", "开播", "直播状态", "直播推流", "OBS断流", "开播权限", "在播管理", "直播控制按钮", "人工推流", "开播控制"]
+    precondition: "区分已授权推流主播、普通账号和观众。选择已有测试录像或只读历史场次，记录主播别名、场次、房间与开播会话。"
+    detail: "推流相关入口按角色显示，选择赛事核对双方、时间和选中场次。开播、封面审核、录制和回放分别用对应记录证明。"
+    negative: "普通账号不能获得主播专属内容。推流记录存在不等于观众能播放，录制存在不等于回放已发布。禁止实际开播或披露流地址。"
+    boundary: "麦克风拒绝或撤销、重复选场、断流恢复和结束后录制生成延迟待分别核。无设备或无录像明确阻塞。"
+    cross_end: "Konfi 推流用户与后台授权先确认版本，按房间、比赛与会话对齐主播端、后台和观看端。推流地址、密钥及媒体签名不入证据。"
+    refs: ["P:开播", "U:1.1.0", "H:konfi"]
+    apis: ["GET /camel-service/ee/sports_live/loadAnchorsByMatchId"]
+    admin: ["在播管理", "直播间封面审核", "录制配置", "LIVE房直播记录", "开播记录", "赛事推流记录", "赛程白名单"]
+    konfi: ["sports_live_fbstream_user"]
+
+  - id: CT-ADMIN
+    dispatch_terms: ["菜单权限", "菜单巡检", "后台巡检", "后台登录", "管理后台", "运营后台", "角色权限", "权限矩阵", "角色管理", "后台权限", "后台账号", "69个菜单", "66菜单", "admin"]
+    primary_intent_only: true
+    title: "运营后台菜单、角色与会话隔离"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["运营后台", "管理后台", "菜单", "后台登录", "权限矩阵", "角色管理", "后台账号", "互斥", "菜单权限", "登录页", "后台巡检", "admin", "69个菜单", "66菜单", "后台权限", "角色权限", "用户权限", "管理员权限", "会话失效", "登陆页"]
+    keyword_pairs: [["角色","后台"], ["后台","换号"]]
+    precondition: "使用授权测试账号独占租约，用户端、运营后台和 Konfi 分开会话。动态导航是当前角色的观察，旧套件菜单仅为静态回退。"
+    detail: "核对受保护导航、目标菜单身份、关键控件、业务结果和记录归属。结束登出并再次验证受保护导航不可读，失败按账号池隔离。"
+    negative: "HTTP 200 返回登录表单、空壳或其他角色内容不通过。菜单缺失需核权限和版本，菜单存在不能证明拥有写权限。"
+    boundary: "并发占用、会话过期、退出后返回、角色差异与同名菜单分别报告。系统凭证类页面仅核菜单，不读取令牌内容。"
+    cross_end: "按角色、菜单路径、观察时刻关联审计记录和客户端实体，区分管理后台与 Konfi。当前角色 17 域 69 菜单并非所有角色固定数量。"
+    refs: ["H:admin", "H:policy"]
+    admin: ["账号管理", "角色管理", "菜单管理", "日志管理", "token管理"]
+    related_suites: ["admin-66-menus"]
+
+  - id: CT-DB
+    title: "业务数据库只读核验和实体一致性"
+    oracle_layer: STD
+    scope: review
+    keywords: ["数据库", "查库", "落库", "持久化", "数据库对账", "业务库", "只读库", "MySQL", "DB-RO", "user_info", "sports_favorite", "数据不一致"]
+    keyword_pairs: [["数据库","收藏"], ["业务","查库"]]
+    precondition: "先核环境、节点、库归属和授权只读查询。历史仅有 camel_account.user_info 的用户存在性与 camel_studio.sports_favorite 按用户计数依据。"
+    detail: "同一环境先验证用户别名关联，再分类型核对象、状态和版本。目标对象键未经当前 schema 确认时只报告已验证粒度。读取使用参数化模板和只读事务。"
+    negative: "平台 SQLite 的执行记录不代表业务 MySQL。仅总数不变、查询空结果或读到另一用户不能证明写入、删除或补偿成功。"
+    boundary: "缺只读连接、查询模板或对象键时返回 BLOCKED。副本滞后先核提交点与观测时钟，不以固定等待时间冒充 SLA。"
+    cross_end: "保留 API 与页面对象别名、查询模板引用、记录计数和采样时间。只读事务结束回滚，不存用户明细或 SQL 参数。"
+    refs: ["H:db", "H:policy"]
+    admin: ["用户列表", "日志管理"]
+
+  - id: CT-TRACE
+    title: "日志排查、业务码与同一请求关联"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["日志", "ELK", "Kibana", "traceId", "trace id", "调用链", "查日志", "业务码", "HTTP 200", "接口成功页面失败", "链路追踪", "业务状态码", "链路", "调用日志", "服务日志", "日志查询", "定位原因", "trace_id", "请求记录", "请求日志", "请求标识", "请求编号", "请求追踪", "链路号", "日志记录", "网关记录"]
+    keyword_pairs: [["请求","追踪"], ["日志","查询"], ["请求","记录"], ["请求","链路"], ["请求","流水"]]
+    precondition: "锁定 Test5 实际请求的时区、服务、路径、业务对象和发生窗口。先判断响应信封，再提取合法 traceId 或受控关联标记。"
+    detail: "status/data 与 code/success/detail 分开校验。日志侧选体育服务、fields.log_env=test05、@timestamp 窗口与同 traceId，按先后还原状态。对外只用脱敏关联引用。"
+    negative: "HTTP 200 可能携带业务 400；无 traceId、无命中或仅客户端日志时不能断言服务端无异常。不得将平台任务日志视为业务 ELK。"
+    boundary: "重试分开保留首次与末次、时钟偏移、采样缺失和日志延迟。没有索引权限时标记日志层 BLOCKED，保留已有独立结果。"
+    cross_end: "对齐操作时间、API 业务码、管理事件、可用 DB 结果及 UI 生效时间。只保留服务、错误类别、时间差和匿名实体键。"
+    refs: ["H:logs", "T:ads", "T:loadAnchorsByMatchId", "H:runs"]
+    apis: ["GET /camel-service/ee/sports_live/loadAnchorsByMatchId", "GET /camel-service/ee/sports_live/football/match/detail_live"]
+    admin: ["日志管理"]
+
+  - id: CT-SYNC
+    title: "多端同步延迟、并发与补偿证据"
+    oracle_layer: STD
+    scope: review
+    keywords: ["跨端", "三端", "同步延迟", "多久生效", "延迟生效", "缓存", "补偿", "回滚", "重复回调", "最终一致性", "幂等", "并发", "SLA", "多端", "两端", "另一台", "sync", "不同步", "延时", "不一致", "另一部手机", "延迟多久", "刷新生效", "前端刷新", "更新后没变"]
+    keyword_pairs: [["跨端","延迟"], ["同一","两端"]]
+    precondition: "选择已知事件或隔离夹具，冻结同一实体、初值、版本、站点、受众和时间基准。管理员、观察者 A、观察者 B 分开身份。"
+    detail: "记录 T0 已确认变更或发布事件，随后按批准的时间预算轮询 API 与各端首个目标版本，分别报告耗时、最终字段和恢复证明。"
+    negative: "两次只读采样之差不能充当发布耗时。不同语言、站点或实体即使标题相同也不能通过。无同一事件锚点不得给 SLA 结论。"
+    boundary: "乱序、重复回执、并发更改、超时后补偿、冷缓存和重连分别取证。无法确认所有权和初值时不执行补偿。"
+    cross_end: "同 run、entity、revision、actor、platform 对齐后台、Konfi、API、数据库、ELK 与页面。已验证、缺样本、缺权限和独立失败逐端给出。"
+    refs: ["H:policy", "H:logs", "H:admin"]
+    admin: ["日志管理"]

@@ -1,8 +1,8 @@
 slug: cameltv-sports
 display_name: CamelTv 体育平台（用户端 + 运营后台）
 description: >
-  Camel Live 国际版体育直播与比分平台（9 个活跃 Web 站点、9 语种、16 域 66 个运营后台菜单、微服务 API 网关）。
-  所有用例、巡检矩阵与业务规则全部声明式配置在本 Pack 中，无需硬编码后端 Python 服务。
+  Camel Live 国际版体育直播与比分平台。覆盖 9 个测试站点、PC/H5、API、运营后台与 Konfi 配置关联。
+  当前测试角色导航为 17 域 69 菜单，具体可见性以运行时角色为准。原生端、数据库与日志逐项核实证据。
 platforms:
   - api
   - web

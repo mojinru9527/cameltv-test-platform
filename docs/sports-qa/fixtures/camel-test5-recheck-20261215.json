@@ -1,0 +1,280 @@
+{
+  "environment": "cameltv-sports/test (Test5)",
+  "scope": "2026-12-15 anonymous L0 read-only checks, Chromium desktop and mobile viewport for smoke. Aggregated counts only. No production, native app, admin, private configuration, live database or log verification.",
+  "method": "DeclarativeScenarioRunner.run_suite, no automatic HTTP redirects, Test5 scope from the pack. The suite hash is SHA-256 over YAML bytes with LF endings.",
+  "suites": {
+    "smoke-core": {
+      "start": "2026-12-15T10:25:28+08:00",
+      "end": "2026-12-15T10:25:35+08:00",
+      "outcome": "PASS",
+      "suite_sha256": "b1505e3b974613ff74e7ae4ff4b0c8b04db32028ecbefecc5430ed48f7a39cfd",
+      "steps": [
+        {
+          "id": "R01",
+          "status": "PASS",
+          "error": "",
+          "assertions": 0,
+          "not_passed": 0
+        },
+        {
+          "id": "S01",
+          "status": "PASS",
+          "error": "",
+          "assertions": 4,
+          "not_passed": 0
+        },
+        {
+          "id": "S02",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "S03",
+          "status": "PASS",
+          "error": "",
+          "assertions": 5,
+          "not_passed": 0
+        },
+        {
+          "id": "S04",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "S05",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "S06",
+          "status": "PASS",
+          "error": "",
+          "assertions": 2,
+          "not_passed": 0
+        },
+        {
+          "id": "S07-DETAIL",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "S07",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        }
+      ]
+    },
+    "live-football-hot": {
+      "start": "2026-12-15T10:22:00+08:00",
+      "end": "2026-12-15T10:22:00+08:00",
+      "outcome": "PASS",
+      "suite_sha256": "e0811ab92526b55afd28854443ed4ab801aabc64f9be6fcafa3306b081d98543",
+      "steps": [
+        {
+          "id": "LIVING",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "LEAGUE",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "TEAM",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "COMPARE",
+          "status": "PASS",
+          "error": "",
+          "assertions": 1,
+          "not_passed": 0
+        }
+      ],
+      "checked": {
+        "outcome": "PASS",
+        "relations": [
+          "football-leagues",
+          "football-teams"
+        ],
+        "raw_rows": 8,
+        "left_count": 8,
+        "duplicates": 0,
+        "reference_counts": {
+          "football-leagues": 65,
+          "football-teams": 90
+        },
+        "role_counts": {
+          "league": 0,
+          "home": 0,
+          "away": 0
+        },
+        "combinations": {
+          "none": 8
+        },
+        "matched_count": 0,
+        "has_match": false,
+        "observed_at": {
+          "GET /camel-service/ee/sports_live/home_match": "2026-12-15T02:22:00.791577+00:00",
+          "GET /camel-service/ee/sports_live/grouped_hot_competition": "2026-12-15T02:22:00.855067+00:00",
+          "GET /camel-service/ee/sports_live/hot_team": "2026-12-15T02:22:00.932937+00:00"
+        }
+      }
+    },
+    "live-basketball-hot": {
+      "start": "2026-12-15T10:22:00+08:00",
+      "end": "2026-12-15T10:22:01+08:00",
+      "outcome": "PASS",
+      "suite_sha256": "c19d5c817e8c3e5792563935a95413d39055ebbf0964fef86b2da3f1abfe970f",
+      "steps": [
+        {
+          "id": "LIVING",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "LEAGUE",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "TEAM",
+          "status": "PASS",
+          "error": "",
+          "assertions": 3,
+          "not_passed": 0
+        },
+        {
+          "id": "COMPARE",
+          "status": "PASS",
+          "error": "",
+          "assertions": 1,
+          "not_passed": 0
+        }
+      ],
+      "checked": {
+        "outcome": "PASS",
+        "relations": [
+          "basketball-leagues",
+          "basketball-teams"
+        ],
+        "raw_rows": 24,
+        "left_count": 24,
+        "duplicates": 0,
+        "reference_counts": {
+          "basketball-leagues": 30,
+          "basketball-teams": 100
+        },
+        "role_counts": {
+          "league": 17,
+          "home": 10,
+          "away": 10
+        },
+        "combinations": {
+          "away+home+league": 10,
+          "league": 7,
+          "none": 7
+        },
+        "matched_count": 17,
+        "has_match": true,
+        "observed_at": {
+          "GET /basketball-service/ee/sports_live/home_match": "2026-12-15T02:22:01.049993+00:00",
+          "GET /basketball-service/ee/sports_live/list_competition": "2026-12-15T02:22:01.113481+00:00",
+          "GET /basketball-service/ee/sports_live/hot_team": "2026-12-15T02:22:01.174488+00:00"
+        }
+      }
+    },
+    "multi-site-i18n": {
+      "start": "2026-12-15T10:22:01+08:00",
+      "end": "2026-12-15T10:22:12+08:00",
+      "outcome": "FAIL",
+      "suite_sha256": "d13bf78ca59c6894038d222cb418171d51c7d9f3c615ba3610ac1a8e9cf095d5",
+      "steps": [
+        {
+          "id": "MATRIX-9-SITES-9-LOCALES",
+          "status": "FAIL",
+          "error": "MATRIX_PATROL_FAILED",
+          "assertions": 1,
+          "not_passed": 1
+        }
+      ],
+      "total": 29,
+      "anomalies": [
+        {
+          "site": "camel1_g6(camello)",
+          "language": "en",
+          "status": 404,
+          "chain": [
+            {
+              "path": "/en",
+              "status": 307
+            },
+            {
+              "path": "/es/en",
+              "status": 404
+            }
+          ],
+          "error": "HTTP 404"
+        },
+        {
+          "site": "bball.is",
+          "language": "es",
+          "status": 404,
+          "chain": [
+            {
+              "path": "/es",
+              "status": 404
+            }
+          ],
+          "error": "HTTP 404"
+        },
+        {
+          "site": "camel1_id(camelscore.id)",
+          "language": "id",
+          "status": 308,
+          "chain": [
+            {
+              "path": "/id",
+              "status": 308
+            }
+          ],
+          "error": "HTTP 308 missing Location"
+        },
+        {
+          "site": "camel1_id(camelscore.id)",
+          "language": "en",
+          "status": 404,
+          "chain": [
+            {
+              "path": "/en",
+              "status": 404
+            }
+          ],
+          "error": "HTTP 404"
+        }
+      ]
+    }
+  }
+}

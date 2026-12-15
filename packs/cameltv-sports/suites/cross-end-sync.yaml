@@ -1,71 +1,113 @@
 suite_id: cross-end-sync
-name: 资讯与赛事三端一致性对账（Admin ↔ API ↔ Web）
+name: 可见资讯核对（PC、移动视口、后台和详情 API）
 description: >
-  对比同一资讯实体在公开 API、用户端页面和运营后台之间的核心字段一致性，
-  并包含可切换的 L1 受控写后回滚模板说明（默认 L0 只读对账）。
+  从 Test5 G3 的实际可见链接选择一条资讯，在独立移动视口按同一 news_id 定位。
+  后台按表单精确查询，详情 API 使用返回的记录 id。只比较该样本的身份与标题，
+  不代表发布时延、所有语种或原生客户端已通过。
 category: cross_end
 risk_level: L0
 environment: test
-tags:
-  - cross-end
-  - consistency
-  - news
+tags: [cross-end, consistency, news, read-only]
 
 steps:
   - id: CE01
-    title: 从公开 API 获取足球置顶可见资讯作为基线实体
-    kind: http
-    platform: api
-    risk_level: L0
-    url: "${env.api_url}/camel-service/ee/sports_live/news/list_visible"
-    method: POST
-    json_body:
-      pageNum: 1
-      pageSize: 5
-      sportType: 1
+    title: 从桌面资讯页选取同源可见详情链接
+    kind: browser
+    platform: web
+    url: "${env.web_url}/q/news"
+    viewport: {width: 1440, height: 900}
+    wait_selector: 'a[href*="/news/detail/"]'
+    actions:
+      - {type: read_link, selector: 'a[href*="/news/detail/"]'}
     extract:
-      news_id: "data.records[0].id"
-      api_title: "data.records[0].title"
+      pc_news_key: link.key
+      pc_title: link.title
     assertions:
-      - kind: status_in
-        expected: [200]
-        oracle_ref: "S14 API 资讯列表"
-      - kind: json_path_exists
-        path: data.records[0].id
-        oracle_ref: "必须存在可比对资讯 ID"
+      - {kind: status_in, expected: [200], oracle_ref: "CT-NEWS 桌面列表"}
+      - {kind: url_origin_allowed, oracle_ref: "CT-NEWS 站点边界"}
+    continue_on_fail: false
+
+  - id: CE01-H5
+    requires_observations: [pc_news_key]
+    title: 在独立移动视口查询同一链接标识，忽略排序和跟踪参数
+    kind: browser
+    platform: web
+    url: "${env.web_url}/q/news"
+    viewport: {width: 390, height: 844}
+    wait_selector: 'a[href*="/news/detail/"]'
+    actions:
+      - {type: read_link, selector: 'a[href*="/news/detail/"]', key: "${vars.pc_news_key}"}
+    extract:
+      h5_news_key: link.key
+      h5_title: link.title
+    assertions:
+      - {kind: status_in, expected: [200], oracle_ref: "CT-NEWS 移动视口列表"}
+      - {kind: url_origin_allowed, oracle_ref: "CT-NEWS 站点边界"}
 
   - id: CE02
-    title: 在运营后台按同 ID 查询对应资讯配置
+    requires_observations: [pc_news_key]
+    title: 按公开链接的 news_id 精确查询后台
     kind: http
     platform: admin
-    risk_level: L0
     auth_profile: admin_test
     url: "${env.admin_url}/ee/sports_live/News/query"
+    headers: {X-Requested-With: XMLHttpRequest}
     method: POST
-    json_body:
-      id: "${vars.news_id}"
-      pageNum: 1
-      pageSize: 5
+    form_body:
+      news_id: "${vars.pc_news_key}"
+      page: 1
+      limit: 3
+    save_response_body: false
     extract:
-      admin_title: "data.records[0].title"
+      record_id: "data.records[0].id"
+      admin_news_key: "data.records[0].news_id"
+      admin_title: "data.records[0].sport_live_news_title"
+      admin_group: "data.records[0].groupId"
+      admin_language: "data.records[0].language"
     assertions:
-      - kind: status_in
-        expected: [200]
-        oracle_ref: "S12/S14 后台同 ID 资讯查询"
-      - kind: json_path_exists
-        path: data
-        oracle_ref: "后台返回有效记录"
+      - {kind: status_in, expected: [200], oracle_ref: "CT-NEWS 后台查询"}
+      - {kind: json_path_eq, path: status, expected: 200, oracle_ref: "CT-NEWS 后台业务码"}
+      - {kind: json_path_eq, path: "data.records[0].news_id", expected: "${vars.pc_news_key}", oracle_ref: "CT-NEWS 拒绝默认首行错配"}
+      - {kind: json_path_not_empty, path: "data.records[0].id", oracle_ref: "CT-NEWS 详情记录标识"}
+    continue_on_fail: false
+
+  - id: CE02-API
+    requires_observations: [record_id]
+    title: 按记录 id 获取用户可见详情
+    kind: http
+    platform: api
+    url: "${env.api_url}/camel-service/ee/news/get_visible"
+    method: GET
+    params: {id: "${vars.record_id}"}
+    save_response_body: false
+    extract:
+      api_record_id: data.id
+      api_news_key: data.news_id
+      api_title: data.sport_live_news_title
+      api_group: data.groupId
+      api_language: data.language
+    assertions:
+      - {kind: status_in, expected: [200], oracle_ref: "CT-NEWS 用户可见接口"}
+      - {kind: json_path_eq, path: status, expected: 200, oracle_ref: "CT-NEWS 详情业务码"}
+      - {kind: json_path_eq, path: data.id, expected: "${vars.record_id}", oracle_ref: "CT-NEWS 详情记录标识"}
+      - {kind: json_path_not_empty, path: data.sport_live_news_title, oracle_ref: "CT-NEWS 非空标题"}
+    continue_on_fail: false
 
   - id: CE03
-    title: Admin 与 API 资讯标题跨端一致性比对
+    requires_observations: [pc_news_key, h5_news_key, admin_news_key, api_news_key, record_id, api_record_id]
+    title: 比较同一条资讯的页面标识、记录、语种、分组与标题
     kind: cross_end_check
     platform: cross_end
-    risk_level: L0
-    oracle_ref: "S14 同资讯实体 Admin/API 标题一致性规则"
+    oracle_ref: "CT-NEWS 按实体核对，缺任一目标值时不可判通过"
     patrol_config:
       entity_type: sports_news
       field_mappings:
-        - field: news_title
-          left: api_title
-          right: admin_title
-          normalize: strip_lower
+        - {field: pc_h5_key, left: pc_news_key, right: h5_news_key, normalize: exact}
+        - {field: pc_admin_key, left: pc_news_key, right: admin_news_key, normalize: exact}
+        - {field: pc_api_key, left: pc_news_key, right: api_news_key, normalize: exact}
+        - {field: record_id, left: record_id, right: api_record_id, normalize: exact}
+        - {field: language, left: admin_language, right: api_language, normalize: exact}
+        - {field: translation_group, left: admin_group, right: api_group, normalize: exact}
+        - {field: pc_title, left: pc_title, right: api_title, normalize: whitespace}
+        - {field: mobile_title, left: h5_title, right: api_title, normalize: whitespace}
+        - {field: admin_title, left: admin_title, right: api_title, normalize: whitespace}

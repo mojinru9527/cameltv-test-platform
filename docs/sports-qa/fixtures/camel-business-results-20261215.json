@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-15",
+  "control": "285f0959d29eca582e8c12bdecf232392e58197b",
+  "scope": "Only offline plans, labelled fixtures and a local project index. A suite suggestion is not an execution.",
+  "scenario_sha256": "2cc5c86db30460b0704f144ee0b76f74d262102fc4249c0a290a3623eedd8b52",
+  "model": "BAAI/bge-small-zh-v1.5",
+  "current_vectors": 96,
+  "sources": {
+    "packs/cameltv-sports/knowledge/case_links.json": "f568da2a90e6cc38bc86377194579748a03103ab1795c80f729fc03add35ca42",
+    "packs/cameltv-sports/knowledge/intent_benchmark.json": "c04d1ea900ba982db82a6ec0d75d8fe74314958fd30014b07242993c57e9b56f",
+    "docs/sports-qa/fixtures/camel-business-challenge.json": "e4fb02c7bb9598f9d67fcd1d1af5851ec336036a3eadcbd6494258990ce02ee9",
+    "docs/sports-qa/fixtures/camel-business-holdout.json": "ff2195838955ff5acb13ed11c98e6bf46d6f4d2c269ee082bffdc830a2eac8e4"
+  },
+  "coverage": {
+    "scenarios": 96,
+    "scope": {
+      "read_only": 57,
+      "review": 39
+    },
+    "layer": {
+      "STD": 19,
+      "REQ": 65,
+      "PATTERN": 12
+    },
+    "references": {
+      "F": 18,
+      "P": 107,
+      "L": 15,
+      "H": 18,
+      "U": 14,
+      "T": 26,
+      "A": 15,
+      "C": 21,
+      "V": 9
+    },
+    "mapped": {
+      "case_refs": 672,
+      "apis": 84,
+      "admin": 69,
+      "konfi": 27,
+      "related_suites": 9
+    },
+    "batch_122_files": 42,
+    "distinct_case_ids": 668
+  },
+  "exact_case_refs": 672,
+  "rule_ranker": {
+    "questions": {
+      "single": 96,
+      "top1": 96,
+      "top3": 96,
+      "multiple": 14,
+      "all_in_top3": 14,
+      "negative": 10,
+      "no_result": 10,
+      "p95_ms": 5.53,
+      "missed": []
+    },
+    "archived_titles": {
+      "single": 248,
+      "top1": 183,
+      "top3": 248,
+      "p95_ms": 5.27,
+      "missed": []
+    },
+    "sport_v16_titles": {
+      "single": 78,
+      "top1": 62,
+      "top3": 78,
+      "p95_ms": 6.05,
+      "missed": []
+    },
+    "legacy_titles": {
+      "single": 204,
+      "top1": 169,
+      "top3": 196,
+      "p95_ms": 5.31,
+      "missed": [
+        "L:TC100-UX-001",
+        "L:TC122-UX-002",
+        "L:TC200-LIVE-001",
+        "L:TC320-UX-001",
+        "L:TC400-UX-001",
+        "L:TC500-UX-001",
+        "L:TC700-MATCH-002",
+        "L:TC730-NEWS-002"
+      ]
+    },
+    "final_titles": {
+      "single": 142,
+      "top1": 117,
+      "top3": 138,
+      "p95_ms": 5.47,
+      "missed": [
+        "F:FINAL-UX-003",
+        "F:FINAL-UX-006",
+        "F:FINAL-API-006",
+        "F:FINAL-API-020"
+      ]
+    },
+    "challenge": {
+      "single": 20,
+      "top1": 20,
+      "top3": 20,
+      "multiple": 12,
+      "all_in_top3": 12,
+      "negative": 8,
+      "no_result": 8,
+      "p95_ms": 5.38,
+      "missed": []
+    },
+    "holdout": {
+      "single": 16,
+      "top1": 8,
+      "top3": 12,
+      "multiple": 8,
+      "all_in_top3": 7,
+      "negative": 6,
+      "no_result": 3,
+      "p95_ms": 4.94,
+      "missed": [
+        "B08",
+        "B12",
+        "B13",
+        "B15",
+        "B22",
+        "B26",
+        "B27",
+        "B30"
+      ]
+    }
+  },
+  "project_hybrid": {
+    "questions": {
+      "single": 96,
+      "top1": 95,
+      "top3": 96,
+      "multiple": 14,
+      "all_in_top3": 12,
+      "negative": 10,
+      "no_result": 10,
+      "p95_ms": 94.78,
+      "missed": [
+        84,
+        87
+      ]
+    },
+    "challenge": {
+      "single": 20,
+      "top1": 16,
+      "top3": 18,
+      "multiple": 12,
+      "all_in_top3": 10,
+      "negative": 8,
+      "no_result": 8,
+      "p95_ms": 42.66,
+      "missed": [
+        "Q10",
+        "Q17",
+        "Q22",
+        "Q23"
+      ]
+    },
+    "holdout": {
+      "single": 16,
+      "top1": 11,
+      "top3": 14,
+      "multiple": 8,
+      "all_in_top3": 7,
+      "negative": 6,
+      "no_result": 3,
+      "p95_ms": 46.95,
+      "missed": [
+        "B12",
+        "B13",
+        "B18",
+        "B26",
+        "B27",
+        "B30"
+      ]
+    }
+  },
+  "policy_replay": [
+    {
+      "use_hybrid_if_at_most": null,
+      "questions": 70,
+      "hybrid_queries": 0,
+      "business": 56,
+      "all_targets_top3": 51,
+      "unrelated": 14,
+      "unrelated_empty": 11,
+      "recovered": [],
+      "regressed": []
+    },
+    {
+      "use_hybrid_if_at_most": 0,
+      "questions": 70,
+      "hybrid_queries": 12,
+      "business": 56,
+      "all_targets_top3": 51,
+      "unrelated": 14,
+      "unrelated_empty": 11,
+      "recovered": [],
+      "regressed": []
+    },
+    {
+      "use_hybrid_if_at_most": 1,
+      "questions": 70,
+      "hybrid_queries": 33,
+      "business": 56,
+      "all_targets_top3": 52,
+      "unrelated": 14,
+      "unrelated_empty": 11,
+      "recovered": [
+        "B08"
+      ],
+      "regressed": []
+    },
+    {
+      "use_hybrid_if_at_most": 2,
+      "questions": 70,
+      "hybrid_queries": 42,
+      "business": 56,
+      "all_targets_top3": 49,
+      "unrelated": 14,
+      "unrelated_empty": 11,
+      "recovered": [
+        "B08"
+      ],
+      "regressed": [
+        "Q10",
+        "Q17",
+        "Q23"
+      ]
+    },
+    {
+      "use_hybrid_if_at_most": 3,
+      "questions": 70,
+      "hybrid_queries": 70,
+      "business": 56,
+      "all_targets_top3": 49,
+      "unrelated": 14,
+      "unrelated_empty": 11,
+      "recovered": [
+        "B08",
+        "B15",
+        "B22"
+      ],
+      "regressed": [
+        "B18",
+        "Q10",
+        "Q17",
+        "Q22",
+        "Q23"
+      ]
+    }
+  ],
+  "planner": {
+    "control": {
+      "business": {
+        "samples": 56,
+        "action": 56,
+        "suite_suggestions": 58,
+        "mock": 2,
+        "declared_steps": 174,
+        "by_suite": {
+          "admin-66-menus": 43,
+          "multi-site-i18n": 2,
+          "smoke-core": 2,
+          "sports-extended-27": 7,
+          "l1-favorites-cycle": 2,
+          "cross-end-sync": 1,
+          "ads-compliance": 1
+        }
+      },
+      "unrelated": {
+        "samples": 14,
+        "action": 14,
+        "suite_suggestions": 14,
+        "mock": 0,
+        "declared_steps": 21,
+        "by_suite": {
+          "admin-66-menus": 13,
+          "smoke-core": 1
+        }
+      }
+    },
+    "current": {
+      "business": {
+        "samples": 56,
+        "action": 15,
+        "suite_suggestions": 16,
+        "mock": 0,
+        "declared_steps": 138,
+        "by_suite": {
+          "sports-channels-and-basketball": 6,
+          "sports-extended-27": 3,
+          "smoke-core": 2,
+          "cross-end-sync": 1,
+          "multi-site-i18n": 1,
+          "live-football-hot": 1,
+          "live-basketball-hot": 1,
+          "ads-compliance": 1
+        }
+      },
+      "unrelated": {
+        "samples": 14,
+        "action": 0,
+        "suite_suggestions": 0,
+        "mock": 0,
+        "declared_steps": 0,
+        "by_suite": {}
+      }
+    },
+    "business_ref_groups": {
+      "partial_adjacent": [
+        "Q01",
+        "Q25",
+        "B04",
+        "B08"
+      ],
+      "read_only_no_suite": [
+        "Q02",
+        "Q03",
+        "Q07",
+        "Q08",
+        "Q17",
+        "Q18",
+        "Q20",
+        "Q21",
+        "Q32",
+        "B03",
+        "B09"
+      ],
+      "partial_direct": [
+        "Q04",
+        "Q05",
+        "Q06",
+        "Q09",
+        "Q19",
+        "Q26",
+        "Q28",
+        "B01",
+        "B02",
+        "B22",
+        "B23"
+      ],
+      "manual_scope": [
+        "Q10",
+        "Q11",
+        "Q12",
+        "Q13",
+        "Q14",
+        "Q15",
+        "Q16",
+        "Q22",
+        "Q23",
+        "Q24",
+        "Q27",
+        "Q29",
+        "Q31",
+        "B05",
+        "B06",
+        "B07",
+        "B11",
+        "B13",
+        "B14",
+        "B16",
+        "B17",
+        "B18",
+        "B21",
+        "B24"
+      ],
+      "read_only_no_route": [
+        "Q30",
+        "B10",
+        "B12",
+        "B15",
+        "B19",
+        "B20"
+      ]
+    }
+  }
+}

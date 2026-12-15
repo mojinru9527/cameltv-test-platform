@@ -118,7 +118,7 @@ class FailureTriageAgent(BaseAgent):
         )
         return self.run(str(failure_context), context=_Ctx(resolver))
 
-    def gather_tool_evidence(self, executor: Any) -> dict[str, Any]:
+    def gather_tool_evidence(self, executor: Any, *, query: str = "") -> dict[str, Any]:
         evidence: dict[str, Any] = {
             "defects": executor.safe_call("read_defects"),
         }

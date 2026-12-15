@@ -1,0 +1,101 @@
+business_rules:
+  - id: CT-UGC-RANK
+    title: "UGC 列表、置顶和自动取消"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["UGC", "文章列表", "文章置顶", "置顶失效", "预测文章", "自动取消置顶", "文章排序", "三天", "人工置顶", "Tipster", "Picks", "达人文章", "达人推荐", "付费文章列表"]
+    precondition: "按测试时钟准备近三天不同审核时刻、置顶、已出结果、无关联比赛和空分类的对照样本。"
+    detail: "按通过审核时间限定近三天。置顶优先，多条置顶按审核通过时间倒序；有结果的预测文章自动取消置顶。未置顶按比赛开始时间距现在的远近排，无关联的在末尾。"
+    negative: "不能按创建时间代替审核时间。没有关联文章的分类不展示。接口空列表仅证明当次无样本，不证明排序通过。"
+    boundary: "检查正好三天前、同一审核时刻、比赛跨日、终态到达和翻页。自然日或滚动 72 小时未明确时保留歧义。"
+    cross_end: "以 articleId、kindId、审核时间和 matchId 对照后台文章列表、公开首页、手机和桌面。普通资讯与 UGC 分成两套断言。"
+    refs: ["P:ugc列表", "P:ugc列表_pc_", "A:8.1.0", "T:article/home"]
+    apis: ["GET /camel-service/ee/article/home", "GET /camel-service/ee/article/kind_list", "GET /camel-service/ee/article/match"]
+    admin: ["文章列表", "文章分类"]
+
+  - id: CT-UGC-ACCESS
+    title: "付费内容、订阅期限与单篇解锁"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["付费文章", "订阅", "单篇付费", "付费解锁", "订阅到期", "会员过期", "订了还要付", "查看全文", "在售", "Premium", "Exclusive", "订阅有效期", "单篇购买", "买过", "付费墙", "订阅期", "unlock", "subscription"]
+    keyword_pairs: [["订阅","过期"], ["订阅","单篇"], ["付费","解锁"]]
+    precondition: "区分游客、未订阅、有效订阅、已过期、已购单篇及账户冻结的现有测试样本。固定作者、文章和解锁方式。"
+    detail: "免费内容可读。作者订阅按订阅当日起 30 个自然日，覆盖该作者订阅型文章。单篇付费另需独立权益；未解锁正文不得提前展现。"
+    negative: "关注不等于订阅；订阅 A 不可解锁作者 B 或单篇。账户冻结时不得获得新权益。未通过审核或下架内容不能作为有效购买入口。"
+    boundary: "检查第 30 天和次日零点、跨月、已有结果、Pending、切换账号与缓存。只对照历史记录，禁止真实购买或续订。"
+    cross_end: "按用户别名、authorId、articleId 和权益截止时间，对应后台订阅记录、购买记录、API、PC/H5 详情和已解锁列表。保留可见性，不留正文。"
+    refs: ["P:ugc功能概述", "P:ugc详情", "P:我已解锁", "P:订阅", "P:ugc详情_pc_"]
+    apis: ["GET /camel-service/ee/article/detail", "GET /camel-service/ee/article/my_sub", "GET /camel-service/ee/article/my_buys"]
+    admin: ["订阅记录", "文章购买记录", "文章列表"]
+
+  - id: CT-UGC-REFUND
+    title: "首单不中退币与防重复返还"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["首单", "首单不中退币", "首单保护", "首篇", "第一篇", "只订阅过", "输掉", "退款", "退币", "退还", "首购", "Loss", "First Pick Protection", "refund", "首次购买", "不中退款", "首篇没中", "退币活动", "不中返还", "判负", "单篇没中", "买的没中", "不中退", "返币", "首篇不中", "首篇保护"]
+    keyword_pairs: [["首次","退币"], ["第一篇","退"], ["单篇","退币"], ["首单","不中"], ["单篇","判负"], ["达人","返"], ["文章","输了"], ["返","不中"], ["首篇","输"]]
+    precondition: "限定活动有效且有资格的测试样本。还原购买之前的单篇购买历史，保留订阅过但从未买过单篇的对照组。只读，不新建订单。"
+    detail: "首次消耗骆驼币购买单篇付费文章且最终为 Loss 时，按该单实际消耗的全部骆驼币退还一次。仅订阅过不排除资格。"
+    negative: "Win、Push、Pending、非首次单篇和纯订阅均不能套用 Loss 退币。活动入口可见或 state 开启不能证明钱已到账。"
+    boundary: "同账号跨设备、重复回调、结果延后、风控资格和多笔同刻按订单逐笔核对。无终态或无账本时不能下成功结论。"
+    cross_end: "以账号别名、订单、文章和结果时间关联活动提示、购买记录和骆驼币流水。检查同一订单退回笔数与金额，禁止真实支付、退款或结算。"
+    refs: ["P:付费活动", "P:ugc列表", "P:ugc功能概述", "T:article/refund_activity_state"]
+    apis: ["GET /camel-service/ee/article/refund_activity_state", "GET /camel-service/ee/article/my_buys", "GET /camel-service/ee/article/detail"]
+    admin: ["文章购买记录", "文章列表", "骆驼币流水"]
+
+  - id: CT-AUTHOR
+    title: "创作者资格、审核和上下架"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["创作者", "作者权限", "UGC白名单", "白名单作者", "创作者中心", "发文", "文章审核", "作者资格", "文章下架", "is_author", "ugc_white", "草稿", "投稿", "提交审核", "送审", "文章退回", "作者入驻", "达人申请"]
+    precondition: "准备普通用户、创作者、另一位作者和审核员的历史状态。分别记录配置版本、审核状态和上下架状态。"
+    detail: "创作者角色决定发文资格。核对分类归属、审核和上架两个条件；已下架文章不能继续在其他用户的消费端可读。"
+    negative: "只命中白名单键或展示创作者入口不能证明权限已生效。不能把作者自己的草稿预览当作普通用户可见。"
+    boundary: "角色变更、审核拒绝后重审、已通过但下架、分类禁用和无权限场景均按记录复核。无事件快照不模拟发布。"
+    cross_end: "Konfi 白名单是待核关联。用角色、作者和文章别名对齐后台创作者列表与文章列表、API 资格和 PC/H5 入口，避免跨作者串读。"
+    refs: ["P:ugc功能概述", "P:创作者中心", "A:7.3.0", "H:konfi"]
+    apis: ["GET /camel-service/ee/article/is_author", "GET /camel-service/ee/article/author_info", "GET /camel-service/ee/article/my_article"]
+    admin: ["创作者列表", "文章列表", "文章分类"]
+    konfi: ["ugc_white"]
+
+  - id: CT-AUTHOR-STATS
+    title: "作者连胜与统计口径"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["连胜", "战绩", "胜率", "命中率", "作者统计", "盈利率", "Streak", "Hit Rate", "Avg Odds", "Yield", "Form", "走水", "创作者主页", "作者主页", "达人主页", "走盘", "胜负走势", "连红"]
+    precondition: "取同一作者按结果顺序排列的已结算预测样本，单独标记 Win、Loss、Push 及未定状态，固定统计截止点。"
+    detail: "Win 连胜加一，Loss 清零，Push 暂停计数。列表仅在连胜至少 3 时显示标记。近期窗口按 5、10、15、20、25、30 场比较已定义的 Hit Rate。"
+    negative: "未判定结果不进入已结算序列；不同作者不能合并。Yield 和 Avg Odds 排除 Push，不把该分母直接移用到其他指标。"
+    boundary: "专测 2 到 3、Win 后 Push 再 Win、Loss 后重计和空分母。并列最佳窗口及四舍五入口径需业务确认。"
+    cross_end: "后台文章统计和创作者统计按同一作者、窗口和截止时间对照列表、作者主页。出现差异先保留结果序列与统计时刻。"
+    refs: ["P:ugc功能概述", "P:ugc列表", "P:创作者主页"]
+    apis: ["GET /camel-service/ee/article/author_info", "GET /camel-service/ee/article/author_full_history"]
+    admin: ["文章统计", "创作者统计"]
+
+  - id: CT-FOLLOW
+    title: "关注、订阅列表与已解锁分栏"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["关注", "取消关注", "关注列表", "订阅列表", "已解锁", "已购买", "未查看", "找专家", "Find Experts", "Followers", "Subscriptions"]
+    precondition: "准备无关注、有多个关注、不同到期日订阅与单篇已购的同账号记录，记录关注时间、审核时间及到期时间。"
+    detail: "关注按新到旧，订阅仅有效作者且快到期在前。已解锁的 Premium 与 Exclusive 分开，按通过审核时间倒序。新订阅文章未访问时有未查看标识。"
+    negative: "仅关注不授予付费权益，已过期不能继续算有效订阅，单篇不应被混入订阅分栏。"
+    boundary: "从零到一、多个同时过期、长列表翻页、在另一设备已经访问和空态按钮跳转需分别取证。"
+    cross_end: "我的关注、订阅、已解锁与创作者主页按账号和作者别名相连。订阅记录、文章购买记录只读核对，跨端未读标记另确认同步要求。"
+    refs: ["P:关注", "P:订阅", "P:我已解锁"]
+    apis: ["GET /account-service/relationship/webFollowed", "GET /account-service/relationship/webSubscriptions", "GET /camel-service/ee/article/my_sub_authors", "GET /camel-service/ee/article/my_buys"]
+    admin: ["订阅记录", "文章购买记录"]
+
+  - id: CT-MATCH-ARTICLE
+    title: "比赛关联文章与聊天室推荐"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["比赛文章", "关联文章", "比赛关联", "聊天室文章", "推送文章", "赛事详情UGC", "推荐文章", "比赛卡片", "article/match"]
+    precondition: "选择已关联文章的场次与同一联赛的另一场，区分作者、审核通过与上架状态。"
+    detail: "比赛详情中的 UGC 与关联比赛相符。聊天室推荐卡片、文章标题和跳转详情指向同一篇，未解锁时只显示允许的信息。"
+    negative: "同球队多场比赛不能跨场复用卡片。聊天室露出摘要不应直接暴露受限正文，普通新闻不能替代文章。"
+    boundary: "无关联、文章临时下架、终态变化、重连后重复卡片和空列表要分开。"
+    cross_end: "按 matchId、articleId 和作者别名对照文章列表、API、PC 侧栏、移动聊天与落地详情，保留时间标记。"
+    refs: ["P:聊天室", "P:ugc详情", "T:article/match", "P:picks"]
+    apis: ["GET /camel-service/ee/article/match", "GET /camel-service/ee/article/detail"]
+    admin: ["文章列表", "推送消息"]

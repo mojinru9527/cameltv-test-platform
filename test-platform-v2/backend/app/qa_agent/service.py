@@ -6,7 +6,7 @@ import threading
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -30,27 +30,49 @@ from app.qa_agent.explorer import crystallize_exploration_to_yaml, run_explorato
 from app.qa_agent.multimodal_diagnosis import diagnose_run_failures, submit_defect_from_diagnosis
 from app.qa_agent.nl_planner import plan_natural_language_task
 from app.qa_agent.notifier import notify_run_result
+from app.qa_agent.pack_loader import (
+    discover_packs,
+    dump_suite_yaml,
+    parse_suite_yaml,
+    stable_digest,
+)
+from app.qa_agent.preflight import run_pack_preflight
 from app.qa_agent.react_agent import (
     crystallize_react_trace_to_yaml,
     load_pack_api_catalog,
     run_react_qa_session,
 )
 from app.qa_agent.requirement_planner import plan_requirement_test_cases
-from app.qa_agent.pack_loader import (
-    discover_packs,
-    dump_suite_yaml,
-    parse_suite_yaml,
-)
-from app.qa_agent.preflight import run_pack_preflight
 from app.qa_agent.risk_policy import evaluate_autonomy, normalize_origin
 from app.qa_agent.runner import DeclarativeScenarioRunner, capture_live_page_dom
-from app.qa_agent.schema import ProjectPackConfig, RiskPolicyConfig, SuiteSpec, TargetBoundaryConfig
+from app.qa_agent.schema import ProjectPackConfig, RiskPolicyConfig, StepSpec, SuiteSpec, TargetBoundaryConfig
 from app.qa_agent.self_heal import patch_suite_locator, propose_self_heal_selector
 from app.services import audit_service
+from app.services.knowledge.sanitize import sanitize
 
 
-def _err(code: str, msg: str, status: int = 400) -> None:
+def _err(code: str, msg: str, status: int = 400) -> NoReturn:
     raise APIException(code=status, msg=f"{code}: {msg}", http_status=status)
+
+
+def _project_sources(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Only the pack can define structured planning hints. Project notes are plain text."""
+    local = override.get("sources") or {}
+    result = dict(base)
+    if "lanhu_project" in local:
+        result["lanhu_project"] = str(local["lanhu_project"] or "")[:200]
+    deleted = set(override.get("deleted_rule_ids") or [])
+    rules = {r["id"]: r for r in base.get("business_rules", []) if r.get("id")}
+    for item in local.get("business_rules") or []:
+        if not isinstance(item, dict):
+            continue
+        rid = str(item.get("id") or "").strip()
+        if not rid or item.get("oracle_layer") or rules.get(rid, {}).get("oracle_layer"):
+            continue
+        rules[rid] = {"id": rid, "title": sanitize(str(item.get("title") or ""))[:120],
+                      "detail": sanitize(str(item.get("detail") or ""))[:800]}
+    result["business_rules"] = [r for rid, r in rules.items() if rid not in deleted or r.get("oracle_layer")]
+    return result
 
 
 def _merge_pack_with_db(pack: ProjectPackConfig, row: QaAgentPack | None) -> ProjectPackConfig:
@@ -70,6 +92,7 @@ def _merge_pack_with_db(pack: ProjectPackConfig, row: QaAgentPack | None) -> Pro
         data["display_name"] = override["display_name"]
     if override.get("description"):
         data["description"] = override["description"]
+    data["sources"] = _project_sources(data["sources"], override)
     merged = ProjectPackConfig.model_validate(data)
     for raw_suite in row.custom_suites_json or []:
         try:
@@ -160,7 +183,9 @@ def _load_effective_pack(
                 "environments": override.get("environments") or {},
                 "target_boundary": override.get("target_boundary") or {},
                 "risk_policy": row.risk_policy_json or {},
-                "sources": override.get("sources") or {},
+                "sources": _project_sources(
+                    {**(override.get("sources") or {}), "business_rules": []}, override,
+                ),
             }
         )
         for raw_suite in row.custom_suites_json or []:
@@ -171,7 +196,6 @@ def _load_effective_pack(
                 continue
         return pack, row
     _err("PACK_NOT_FOUND", f"未找到项目配置包：{slug}", 404)
-    raise AssertionError("unreachable")
 
 
 def list_packs(db: Session, project_id: int, *, packs_root: Path | None = None) -> list[dict[str, Any]]:
@@ -184,13 +208,14 @@ def list_packs(db: Session, project_id: int, *, packs_root: Path | None = None) 
     results: list[dict[str, Any]] = []
     for slug in slugs:
         pack, row = _load_effective_pack(db, project_id, slug, packs_root=packs_root)
-        results.append(_pack_summary(pack, db_bound=row is not None))
+        results.append({**_pack_summary(pack, db_bound=row is not None), "is_active": bool(row and row.is_active)})
     return results
 
 
 def get_pack(db: Session, project_id: int, slug: str, *, packs_root: Path | None = None) -> dict[str, Any]:
     pack, row = _load_effective_pack(db, project_id, slug, packs_root=packs_root)
     detail = _pack_detail(pack, db_bound=row is not None)
+    detail["is_active"] = bool(row and row.is_active)
     detail["notifications"] = ((row.config_override_json or {}).get("notifications") if row else None) or {
         "enabled": False,
         "channel": "feishu",
@@ -266,7 +291,6 @@ def save_suite_to_pack(
         suite = parse_suite_yaml(yaml_spec)
     except Exception as exc:
         _err("SUITE_YAML_INVALID", f"套件 YAML 校验失败：{exc}", 422)
-        raise AssertionError("unreachable")
     decision = evaluate_autonomy(pack, suite, environment=suite.environment)
     if decision.blocked_reasons:
         _err("SUITE_POLICY_DENIED", "; ".join(decision.blocked_reasons), 422)
@@ -440,7 +464,6 @@ def launch_suite_run(
     suite = inline_suite or pack.suites.get(suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"配置包 {pack_slug} 中不存在套件 {suite_id}", 404)
-        raise AssertionError("unreachable")
 
     env_name = environment or suite.environment or "test"
     # Check if this L1 template hash was previously approved in this project
@@ -518,8 +541,8 @@ def launch_suite_run(
                 "autonomy_reason": decision.reason,
                 "template_hash": decision.template_hash,
                 "account_leases": [
-                    {"lease_id": l["id"], "role": l["role"], "account_label": l["account_label"], "fencing_token": l["fencing_token"]}
-                    for l in acquired_leases
+                    {"lease_id": lease["id"], "role": lease["role"], "account_label": lease["account_label"], "fencing_token": lease["fencing_token"]}
+                    for lease in acquired_leases
                 ],
             },
             cases_json=[],
@@ -649,8 +672,8 @@ def launch_suite_run(
             "autonomy_reason": decision.reason,
             "template_hash": decision.template_hash,
             "account_leases": [
-                {"lease_id": l["id"], "role": l["role"], "account_label": l["account_label"], "fencing_token": l["fencing_token"]}
-                for l in acquired_leases
+                {"lease_id": lease["id"], "role": lease["role"], "account_label": lease["account_label"], "fencing_token": lease["fencing_token"]}
+                for lease in acquired_leases
             ],
             "account_leases_released": released_leases,
         },
@@ -688,7 +711,6 @@ def get_run(db: Session, project_id: int, run_id: str) -> dict[str, Any]:
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     return _run_to_dict(row)
 
 
@@ -696,7 +718,6 @@ def get_run_artifact(db: Session, project_id: int, run_id: str, artifact_id: str
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     for art in row.artifacts_json or []:
         if art.get("id") == artifact_id:
             p = Path(str(art.get("path") or ""))
@@ -704,7 +725,6 @@ def get_run_artifact(db: Session, project_id: int, run_id: str, artifact_id: str
                 _err("ARTIFACT_FILE_MISSING", "证据文件不存在", 404)
             return p, str(art.get("mime_type") or "application/octet-stream")
     _err("ARTIFACT_NOT_FOUND", "证据项不存在", 404)
-    raise AssertionError("unreachable")
 
 
 def diagnose_run(
@@ -718,7 +738,6 @@ def diagnose_run(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     diagnosis = diagnose_run_failures(
         db,
         project_id,
@@ -754,7 +773,6 @@ def create_defect_for_run(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     diag = row.diagnosis_json or {}
     refs = evidence_refs if evidence_refs is not None else list(diag.get("evidence_refs") or [])
     steps = reproduction_steps if reproduction_steps is not None else list(diag.get("reproduction_steps") or [])
@@ -779,7 +797,6 @@ def compute_swagger_diff(baseline_text: str, candidate_text: str) -> dict[str, A
         cand = parse_openapi_text(candidate_text)
     except Exception as exc:
         _err("OPENAPI_PARSE_ERROR", f"OpenAPI/Swagger 解析失败：{exc}", 422)
-        raise AssertionError("unreachable")
     return diff_openapi_specs(base, cand)
 
 
@@ -830,7 +847,10 @@ def compile_case_from_changes(
     if not endpoints and pack.sources.openapi_files:
         endpoints = load_pack_openapi_operations(pack.pack_dir, pack.sources.openapi_files, limit=30)
 
-    req_ctx = load_lanhu_and_requirement_context(db, project_id, requirement_id=requirement_id, lanhu_job_id=lanhu_job_id)
+    req_ctx = load_lanhu_and_requirement_context(
+        db, project_id, requirement_id=requirement_id, lanhu_job_id=lanhu_job_id,
+        query=goal or requirement_text,
+    )
     combined_req = requirement_text.strip()
     if req_ctx["snippets"]:
         joined = "\n\n".join(f"[{s['title']}] ({s['source_ref']})\n{s['excerpt']}" for s in req_ctx["snippets"])
@@ -865,7 +885,6 @@ def compile_case_from_changes(
         )
     except ValueError as exc:
         _err("COMPILE_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
     row = QaAgentGeneratedCase(
         project_id=int(project_id),
@@ -906,13 +925,11 @@ def sandbox_run_compiled_case(
     row = db.get(QaAgentGeneratedCase, case_id)
     if row is None or row.project_id != int(project_id):
         _err("COMPILED_CASE_NOT_FOUND", "编译用例不存在", 404)
-        raise AssertionError("unreachable")
     yaml_text = yaml_override.strip() if yaml_override and yaml_override.strip() else row.yaml_spec
     try:
         suite = parse_suite_yaml(yaml_text)
     except Exception as exc:
         _err("SUITE_YAML_INVALID", f"YAML 校验失败：{exc}", 422)
-        raise AssertionError("unreachable")
     row.yaml_spec = yaml_text
     row.parsed_spec_json = suite.model_dump(mode="json")
 
@@ -955,7 +972,6 @@ def promote_compiled_case(
     row = db.get(QaAgentGeneratedCase, case_id)
     if row is None or row.project_id != int(project_id):
         _err("COMPILED_CASE_NOT_FOUND", "编译用例不存在", 404)
-        raise AssertionError("unreachable")
     yaml_text = yaml_override.strip() if yaml_override and yaml_override.strip() else row.yaml_spec
     saved = save_suite_to_pack(db, project_id, user_id, row.pack_slug, yaml_text, packs_root=packs_root)
     row.yaml_spec = saved["yaml"]
@@ -984,7 +1000,6 @@ def cancel_run(db: Session, project_id: int, user_id: int, run_id: str) -> dict[
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     prog = dict(row.progress_json or {})
     prog["cancel_requested"] = True
     row.progress_json = prog
@@ -1010,8 +1025,7 @@ def launch_exploration(
     artifacts_root: Path | None = None,
     packs_root: Path | None = None,
 ) -> dict[str, Any]:
-    pack, pack_row = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
-    notif_cfg = (pack_row.config_override_json or {}).get("notifications") if pack_row else None
+    pack, _ = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
     run_id = str(uuid.uuid4())
     now = datetime.now(UTC)
     result = run_exploratory_session(
@@ -1070,7 +1084,6 @@ def crystallize_exploration(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "探索运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     journeys = list((row.summary_json or {}).get("healthy_journeys") or [])
     try:
@@ -1079,7 +1092,6 @@ def crystallize_exploration(
         )
     except ValueError as exc:
         _err("CRYSTALLIZE_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
     saved = save_suite_to_pack(db, project_id, user_id, row.pack_slug, yaml_text, packs_root=packs_root) if save_to_pack else None
     return {"suite_id": spec.suite_id, "name": spec.name, "yaml": yaml_text, "saved": bool(saved)}
 
@@ -1096,12 +1108,10 @@ def propose_self_heal(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     suite = pack.suites.get(row.suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"未找到原套件 {row.suite_id}", 404)
-        raise AssertionError("unreachable")
     try:
         return propose_self_heal_selector(
             db,
@@ -1114,7 +1124,6 @@ def propose_self_heal(
         )
     except ValueError as exc:
         _err("SELF_HEAL_PROPOSE_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
 
 def apply_self_heal(
@@ -1134,12 +1143,10 @@ def apply_self_heal(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     suite = pack.suites.get(row.suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"未找到原套件 {row.suite_id}", 404)
-        raise AssertionError("unreachable")
 
     proposal: dict[str, Any] | None = None
     effective_old = old_selector
@@ -1159,7 +1166,6 @@ def apply_self_heal(
             effective_new = proposal["new_selector"]
         except ValueError as exc:
             _err("SELF_HEAL_PROPOSE_FAILED", str(exc), 422)
-            raise AssertionError("unreachable")
 
     try:
         patched_suite, patched_yaml, diff = patch_suite_locator(
@@ -1167,7 +1173,6 @@ def apply_self_heal(
         )
     except ValueError as exc:
         _err("SELF_HEAL_PATCH_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
     verification: dict[str, Any] | None = None
     if verify_run:
@@ -1275,6 +1280,24 @@ def export_run_markdown(db: Session, project_id: int, run_id: str) -> dict[str, 
     return {"run_id": run_id, "filename": f"qa-report-{run['pack_slug']}-{run_id[:8]}.md", "markdown": "\n".join(lines)}
 
 
+def _plan_key(project_id: int, pack: ProjectPackConfig, instruction: str, plan: dict[str, Any]) -> str:
+    """Bind a preview to its effective actions. This digest never grants approval."""
+    return stable_digest({
+        "project_id": project_id, "pack": pack.slug, "instruction": instruction.strip(),
+        "environment": {k: env.model_dump() for k, env in pack.environments.items()},
+        "boundary": pack.target_boundary.model_dump(), "policy": pack.risk_policy.model_dump(),
+        "resolvers": {k: spec.model_dump() for k, spec in pack.resolvers.items()},
+        "auth_profiles": {k: spec.model_dump() for k, spec in pack.auth_profiles.items()},
+        "relations": {k: spec.model_dump() for k, spec in pack.sources.dataset_relations.items()},
+        "checks": pack.sources.response_checks,
+        "scenarios": [r for r in pack.sources.business_rules
+                      if r.get("id") in {ref["id"] for ref in plan.get("knowledge_refs", [])}],
+        "suites": [pack.suites[sid].model_dump() for sid in plan["selected_suite_ids"]],
+        "explore_url": plan.get("explore_url"), "explore_max_pages": plan.get("explore_max_pages"),
+        "risk_level": plan["risk_level"], "knowledge_refs": plan.get("knowledge_refs", []),
+    })
+
+
 def nl_dispatch(
     db: Session,
     *,
@@ -1283,6 +1306,7 @@ def nl_dispatch(
     pack_slug: str,
     instruction: str,
     execute: bool = False,
+    expected_plan_key: str | None = None,
     human_confirmed: bool = False,
     async_mode: bool = False,
     runner: DeclarativeScenarioRunner | None = None,
@@ -1291,13 +1315,24 @@ def nl_dispatch(
     """Plan and optionally execute a one-sentence natural language QA Agent task."""
     pack, _ = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
     try:
-        plan = plan_natural_language_task(db, project_id, pack, instruction=instruction)
+        if execute and expected_plan_key:
+            # Reuse the deterministic route when the reviewed actions match it.
+            # If AI narrowed the route, replan and compare before starting work.
+            plan = plan_natural_language_task(None, project_id, pack, instruction=instruction)
+            if _plan_key(project_id, pack, instruction, plan) != expected_plan_key:
+                plan = plan_natural_language_task(db, project_id, pack, instruction=instruction)
+        else:
+            plan = plan_natural_language_task(db, project_id, pack, instruction=instruction)
+        plan["plan_key"] = _plan_key(project_id, pack, instruction, plan)
     except ValueError as exc:
         _err("NL_PLAN_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
     runs: list[dict[str, Any]] = []
     if execute:
+        if expected_plan_key and expected_plan_key != plan["plan_key"]:
+            return {"plan": plan, "plan_changed": True, "executed": False, "requires_confirm": True, "runs": []}
+        if plan.get("coverage") == "review":
+            return {"plan": plan, "executed": False, "requires_confirm": False, "runs": []}
         if plan["requires_confirm"] and not human_confirmed:
             return {"plan": plan, "executed": False, "requires_confirm": True, "runs": []}
         for sid in plan["selected_suite_ids"]:
@@ -1330,6 +1365,43 @@ def nl_dispatch(
     return {"plan": plan, "executed": execute and bool(runs), "requires_confirm": bool(plan["requires_confirm"] and not human_confirmed), "runs": runs}
 
 
+def _replay_steps(
+    pack: ProjectPackConfig, suite: SuiteSpec, environment: str, selected: set[str], *, trial: bool = False,
+) -> list[StepSpec]:
+    """Keep dependent observations in order. Never expand a write or production replay."""
+    targets = [i for i, s in enumerate(suite.steps) if s.id in selected]
+    if len(targets) != len(selected) or not targets:
+        _err("REPLAY_TARGET_CHANGED", "套件步骤已变化，请重新预览，不能按旧记录复测", 409)
+    decision = evaluate_autonomy(pack, suite, environment=environment)
+    if (
+        decision.auto_approved and decision.risk_level == "L0" and not suite.teardown_steps
+        and any(s.kind == "cross_end_check" for s in suite.steps)
+    ):
+        # Response datasets and business IDs do not survive the run. Regenerate
+        # the chain including the final comparison even after a fail-fast stop.
+        if suite.category == "cross_end":
+            return suite.steps[:max(targets) + 1] if trial else list(suite.steps)
+        # A smoke suite may also contain unrelated browser and contract checks.
+        # Replay only the producers of a dependent check, in their original order.
+        wanted = set(selected)
+        for check in suite.steps:
+            if check.kind != "cross_end_check" or not check.requires_observations:
+                continue
+            keys = set(check.requires_observations)
+            chain = {check.id}
+            for item in suite.steps:
+                outputs = set(item.extract)
+                if item.kind == "resolve" and item.resolver_name in pack.resolvers:
+                    outputs.update(pack.resolvers[item.resolver_name].bind_fields)
+                if outputs & keys:
+                    chain.add(item.id)
+            if wanted & chain:
+                wanted.update(chain)
+        if wanted != selected:
+            return [s for i, s in enumerate(suite.steps) if s.id in wanted and (not trial or i <= max(targets))]
+    return [s for s in suite.steps[:max(targets) + 1] if s.id in selected or s.kind == "resolve"]
+
+
 def retest_failed_cases(
     db: Session,
     *,
@@ -1339,11 +1411,10 @@ def retest_failed_cases(
     runner: DeclarativeScenarioRunner | None = None,
     packs_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Re-run ONLY the failed/blocked steps from a previous run and compute first-round vs retest diff."""
+    """Re-run failed/blocked targets and required observations, then compute the round diff."""
     orig = db.get(QaAgentRun, run_id)
     if orig is None or orig.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "原执行记录不存在", 404)
-        raise AssertionError("unreachable")
     failed_ids = [c["case_id"] for c in (orig.cases_json or []) if c.get("outcome") in {"FAIL", "BLOCKED"}]
     if not failed_ids:
         _err("NO_FAILED_CASES", "原执行记录没有失败或阻塞项，无需复测", 422)
@@ -1352,12 +1423,8 @@ def retest_failed_cases(
     orig_suite = pack.suites.get(orig.suite_id)
     if orig_suite is None:
         _err("SUITE_NOT_FOUND", f"未找到套件 {orig.suite_id}", 404)
-        raise AssertionError("unreachable")
 
-    # Preserve resolver prerequisites + failed steps
-    subset_steps = [
-        s for s in orig_suite.steps if s.id in failed_ids or s.kind == "resolve"
-    ]
+    subset_steps = _replay_steps(pack, orig_suite, orig.environment, set(failed_ids))
     retest_suite = orig_suite.model_copy(
         update={
             "name": f"复测：{orig_suite.name}（{len(failed_ids)} 失败项）",
@@ -1371,7 +1438,7 @@ def retest_failed_cases(
         pack_slug=orig.pack_slug,
         suite_id=orig.suite_id,
         environment=orig.environment,
-        human_confirmed=True,
+        human_confirmed=False,
         mode="retest",
         inline_suite=retest_suite,
         runner=runner,
@@ -1387,6 +1454,7 @@ def retest_failed_cases(
         "original_outcome": orig.outcome,
         "retest_outcome": new_run["outcome"],
         "targeted_failed_count": len(failed_ids),
+        "replay_step_ids": [s.id for s in subset_steps],
         "fixed_cases": fixed,
         "still_failing": still_failing,
         "newly_failed": newly_failed,
@@ -1413,11 +1481,9 @@ def mark_case_as_known_issue(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     case = next((c for c in (row.cases_json or []) if c.get("case_id") == case_id), None)
     if case is None:
         _err("CASE_NOT_FOUND", f"运行记录中未找到步骤 {case_id}", 404)
-        raise AssertionError("unreachable")
     clean_reason = (reason or "").strip()
     if len(clean_reason) < 3:
         _err("REASON_REQUIRED", "请填写已知问题原因说明（至少 3 字）", 422)
@@ -1463,18 +1529,16 @@ def trial_single_step(
     runner: DeclarativeScenarioRunner | None = None,
     packs_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute one single step from a suite (plus any resolve prerequisite) for fast debugging in /assets."""
+    """Execute a target with its prerequisites for debugging in /assets."""
     pack, _ = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
     suite = pack.suites.get(suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"套件 {suite_id} 不存在", 404)
-        raise AssertionError("unreachable")
     target = next((s for s in suite.steps if s.id == step_id), None)
     if target is None:
         _err("STEP_NOT_FOUND", f"步骤 {step_id} 不存在", 404)
-        raise AssertionError("unreachable")
 
-    steps = [s for s in suite.steps if s.kind == "resolve" and s.id != step_id] + [target]
+    steps = _replay_steps(pack, suite, suite.environment, {target.id}, trial=True)
     mini_suite = suite.model_copy(
         update={
             "name": f"单步试跑：{suite.name} / {target.id}",
@@ -1489,7 +1553,7 @@ def trial_single_step(
         pack_slug=pack.slug,
         suite_id=suite.suite_id,
         environment=suite.environment,
-        human_confirmed=True if target.risk_level == "L0" else False,
+        human_confirmed=False,
         mode="step_trial",
         inline_suite=mini_suite,
         runner=runner,
@@ -1515,6 +1579,24 @@ def _ensure_pack_row(db: Session, project_id: int, pack: ProjectPackConfig, row:
     return row
 
 
+def _save_rule_change(row: QaAgentPack, rid: str, note: dict | None) -> None:
+    override = dict(row.config_override_json or {})
+    sources = dict(override.get("sources") or {})
+    rules = [
+        r for r in sources.get("business_rules", [])
+        if isinstance(r, dict) and r.get("id") != rid and not r.get("oracle_layer")
+    ]
+    deleted = set(override.get("deleted_rule_ids") or [])
+    if note:
+        rules.append(note)
+        deleted.discard(rid)
+    else:
+        deleted.add(rid)
+    override["deleted_rule_ids"] = sorted(deleted)
+    override["sources"] = {**sources, "business_rules": rules}
+    row.config_override_json = override
+
+
 def upsert_business_rule(
     db: Session,
     *,
@@ -1527,18 +1609,16 @@ def upsert_business_rule(
     packs_root: Path | None = None,
 ) -> list[dict[str, Any]]:
     pack, row = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
-    row = _ensure_pack_row(db, project_id, pack, row)
     rules = [dict(r) for r in pack.sources.business_rules]
-    rid = (rule_id or f"BR-{uuid.uuid4().hex[:6].upper()}").strip()
+    rid = (rule_id or "").strip() or f"BR-{uuid.uuid4().hex[:6].upper()}"
+    if any(r.get("id") == rid and r.get("oracle_layer") for r in rules):
+        _err("VERSIONED_RULE", "请在版本化知识包中修改该场景", 409)
+    row = _ensure_pack_row(db, project_id, pack, row)
     rules = [r for r in rules if r.get("id") != rid]
-    rules.append({"id": rid, "title": title.strip()[:120], "detail": detail.strip()[:800]})
-    override = dict(row.config_override_json or {})
-    sources_dict = pack.sources.model_dump()
-    sources_dict["business_rules"] = rules
-    override["sources"] = sources_dict
-    row.config_override_json = override
+    rules.append({"id": rid, "title": sanitize(title.strip())[:120], "detail": sanitize(detail.strip())[:800]})
+    _save_rule_change(row, rid, rules[-1])
     db.flush()
-    audit_service.write_audit(db, user_id=user_id, username="", project_id=project_id, action="qa_agent.oracle_rule_saved", target=f"{pack_slug}:{rid}", detail=title[:80])
+    audit_service.write_audit(db, user_id=user_id, username="", project_id=project_id, action="qa_agent.oracle_rule_saved", target=f"{pack_slug}:{rid}", detail=sanitize(title)[:80])
     return rules
 
 
@@ -1552,13 +1632,11 @@ def delete_business_rule(
     packs_root: Path | None = None,
 ) -> list[dict[str, Any]]:
     pack, row = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
+    if any(r.get("id") == rule_id and r.get("oracle_layer") for r in pack.sources.business_rules):
+        _err("VERSIONED_RULE", "请在版本化知识包中删除该场景", 409)
     row = _ensure_pack_row(db, project_id, pack, row)
     rules = [dict(r) for r in pack.sources.business_rules if r.get("id") != rule_id]
-    override = dict(row.config_override_json or {})
-    sources_dict = pack.sources.model_dump()
-    sources_dict["business_rules"] = rules
-    override["sources"] = sources_dict
-    row.config_override_json = override
+    _save_rule_change(row, rule_id, None)
     db.flush()
     audit_service.write_audit(db, user_id=user_id, username="", project_id=project_id, action="qa_agent.oracle_rule_deleted", target=f"{pack_slug}:{rule_id}", detail="deleted")
     return rules
@@ -1578,7 +1656,7 @@ def update_pack_integrations(
     row = _ensure_pack_row(db, project_id, pack, row)
     override = dict(row.config_override_json or {})
     if lanhu_project is not None:
-        sources_dict = pack.sources.model_dump()
+        sources_dict = dict(override.get("sources") or {})
         sources_dict["lanhu_project"] = lanhu_project.strip()[:200]
         override["sources"] = sources_dict
     if notifications is not None:
@@ -1665,7 +1743,7 @@ def launch_agent_task(
     browser_visitor: Any = None,
 ) -> dict[str, Any]:
     """Launch a real ReAct Tool-Use QA Agent task answering free-form business verification requests."""
-    clean_instr = (instruction or "").strip()
+    clean_instr = sanitize(instruction or "").strip()
     if not clean_instr:
         _err("INSTRUCTION_REQUIRED", "请输入具体的业务核验或测试指令", 422)
     pack, pack_row = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
@@ -1871,7 +1949,6 @@ def crystallize_agent_run(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     summary = row.summary_json or {}
     trace = list(summary.get("react_trace") or [])
@@ -1904,7 +1981,6 @@ def crystallize_agent_run(
             )
         except ValueError as exc:
             _err("CRYSTALLIZE_FAILED", str(exc), 422)
-            raise AssertionError("unreachable")
 
     gen_row = QaAgentGeneratedCase(
         project_id=int(project_id),
@@ -1965,8 +2041,12 @@ def get_pack_knowledge_overview(
         kdir = Path(pack.pack_dir) / "knowledge"
         if kdir.is_dir():
             for md in sorted(kdir.glob("*.md")):
+                if md.name == "learned_memory.md" or md.is_symlink():
+                    continue
+                if pack.sources.knowledge_docs and f"knowledge/{md.name}" not in pack.sources.knowledge_docs:
+                    continue
                 txt = md.read_text(encoding="utf-8", errors="ignore")
-                knowledge_files.append({"name": md.name, "size_chars": len(txt), "preview": txt[:1200]})
+                knowledge_files.append({"name": md.name, "size_chars": len(txt), "preview": sanitize(txt)[:1200]})
 
     return {
         "pack_slug": pack.slug,

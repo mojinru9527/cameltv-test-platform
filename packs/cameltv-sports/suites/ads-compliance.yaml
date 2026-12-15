@@ -22,6 +22,11 @@ steps:
     platform: web
     risk_level: L0
     timeout_seconds: 30
+    assertions:
+      - {kind: status_in, expected: [200], oracle_ref: "CT-ADS-DELIVERY 传输状态"}
+      - {kind: json_path_eq, path: status, expected: 200, oracle_ref: "CT-ADS-DELIVERY 广告业务码"}
+      - {kind: json_path_eq, path: data.displayPage, expected: INDEX, oracle_ref: "CT-ADS-DELIVERY 展示页面"}
+      - {kind: json_path_is_object, path: data.adPagePositionData, oracle_ref: "CT-ADS-DELIVERY 广告位结构"}
     viewport:
       width: 1440
       height: 900
@@ -29,9 +34,11 @@ steps:
     patrol_config:
       ads_api_url: "${env.api_url}/account-service/ee/ads/activity/get"
       ads_api_method: POST
+      ads_test_device_id: true
       ads_api_body:
-        node: camel
-        device: WEB
+        displayPlatform: PC
+        sportType: football
+        displayPage: INDEX
       check_asset_urls: true
       page_urls:
         - "${env.web_url}/"

@@ -1,27 +1,22 @@
-# CamelTv 运营后台（v8.2.0）17 业务域 × 69 菜单全景树与安全纪律
+# 运营后台的角色、会话与证据
 
-> 实网采集自 `https://camel-admintest5.elelive.cn/nav`（2026-12-10，69/69 菜单 HTTP 200 PASS，`finally` 登出校验通过）。
+## 导航不是固定的验收清单
 
-## 1. 会话认证与互斥账号纪律
-- **登录接口**：`GET /login` → `POST /login`（Form：`userCode` + `smsCode`，测试环境验证码不校验；账号为两位小写字母如 `qa`/`zz`）。
-- **必须请求头**：所有后台菜单与接口请求必须携带 `Referer: https://camel-admintest5.elelive.cn/main`。
-- **互斥与强制登出**：运营后台账号存在会话互斥，每次自动化巡检必须通过账号池（`admin_test`）独占租约，并在 `finally` 执行 `GET /logout` 强制登出校验；若登出失败，账号池自动将该槽位标记 `QUARANTINED` 隔离。
+2026-12-14 使用 Test5 已授权角色读取动态导航，本次可见 17 个域、69 个菜单。`admin-66-menus` 是兼容旧套件的标识。菜单可见数取决于角色和版本，不能拿标识里的数量当验收条件。
 
-## 2. 17 个业务域 × 69 个菜单完整清单
-1. **UGC管理（7）**：订阅记录(`/ee/ugc_management/SubAuthorRecord/index`)、文章购买记录(`BuyArticleRecord`)、文章统计(`ArticleStats`)、创作者统计(`AuthorStats`)、文章列表(`Article`)、文章分类(`ArticleKind`)、创作者列表(`Author`)
-2. **活动管理（1）**：充值赠币活动(`ee/activity/RechargeActivity/index`)
-3. **消息管理（1）**：推送消息(`/ee/msg_management/PushMsg/index`)
-4. **联赛及球队管理（2）**：热门联赛(`ee/sports_live/HotCompetitionGroup/index`)、屏蔽赛事视频(`ee/sports_live/BlockCompetition/index`)
-5. **商城（2）**：购买记录(`ee/sports_live/GoodsBuyRecord/index`)、商品管理(`ee/sports_live/Goods/index`)
-6. **装扮管理（2）**：勋章(`ee/sports_live/DressUp/medal`)、头像框(`ee/sports_live/DressUp/avatar_frame`)
-7. **内容管理（4）**：客服地址管理(`/admin/CsAddress/index`)、FAQ管理(`/ee/sports_live/faq/index`)、资讯分类(`ee/sports_live/NewsKind/index`)、资讯列表(`ee/sports_live/News/index`)
-8. **直播管理（8）**：在播管理(`/router/livevideo/playing`)、直播间封面审核(`cover`)、OBS断流白名单(`/router/obs/whitelist`)、录制配置(`recordConfig`)、主播公告管理(`ee/account/AnchorNotice/index`)、LIVE房直播记录(`record`)、赛程白名单(`ee/sports_live/MatchWhitelist/index`)、开播记录(`ee/studio/OpenShowRecord/index`)
-9. **体育直播（9）**：弹幕白名单(`ChatWhiteUsers`)、热门搜索(`/ee/sports_live/HotSearch/index`)、自动封禁敏感词(`ForbidSensitiveWords`)、敏感词管理(`SensitiveWords`)、禁言管理(`ForbiddenUsers`)、运营用户配置(`CamelAdmin`)、Banner展位管理(`ee/index/WebBanner/index`)、赛事推流记录(`MatchStreamingRecord`)、昵称敏感词(`NameSensitiveWords`)
-10. **赛事预测（6）**：赛事预测列表(`/admin/MatchForecastList/index`)、用户参与记录(`MatchForecastUserList`)、奖励发放记录(`MatchForecastRewardList`)、风控设置(`MatchForecastList/config`)、用户统计(`MatchForecastUserStat`)、每日统计(`MatchForecastDailyStat`)
-11. **广告管理（5）**：广告商管理(`/admin/AdAdvertiser/index`)、广告白名单(`AdWhiteUser`)、广告位管理(`AdPosition`)、广告素材管理(`AdMaterial`)、广告活动管理(`AdActivity`)
-12. **赛事管理（1）**：赛事回放管理(`ee/sports_live/MatchReplay/index`)
-13. **银钻任务（3）**：任务内容(`ee/task/TaskContent/index`)、邀请好友记录(`InviteRecord`)、任务完成记录(`TaskRecord`)
-14. **财务管理（7）**：充值订单管理(`/finance/order/index`)、充值渠道管理(`/ee/payment/PaymentContent/index`)、绿钻流水(`RedDiamondLog`)、提现管理(`WithdrawOrder`)、骆驼币流水(`GoldDiamondLog`)、银钻流水(`SilverDiamondLog`)、用户账户(`SilverDiamondAccount`)
-15. **用户管理（4）**：举报记录(`/ee/account/ReportUsers/index`)、屏蔽记录(`BlockSpeakRecord`)、意见反馈(`Feedback`)、用户列表(`/router/user/list`)
-16. **风控管理（1）**：聊天文案百名单(`ee/account/ChatWhiteText/index`) — **[P3 已记录文案错别字：`百名单` 应为 `白名单`]**
-17. **系统管理（6）**：token管理(`ee/token/index`)、日志管理(`/router/system/log`)、账号管理(`account`)、角色管理(`role`)、菜单管理(`menu`)、版本更新(`version`)
+[完整路径与场景映射](06_admin_konfi_lookup.md) 保留了每个菜单的原文。风控域的“聊天文案百名单”是导航原文，检索时也支持“白名单”。需要用界面与版本确认缺陷是否仍在。
+
+实测读取了导航并抽查 10 个页面。离线测试另用模拟导航覆盖完整路径清单。巡检仅访问当前角色导航与已核路径的交集，取不到导航时停止。未核路径和超出上限的菜单计入跳过项，需复核后再纳入。页面可达性不能代替列表查询、操作权限和跨端结果。
+
+## 会话边界
+
+1. 使用后台专用测试账号池的独占租约，检查当前角色和允许环境。用户端、管理后台、Konfi 保持独立会话。
+2. 从已授权的登录流程进入管理主页，菜单请求核对来源页 `/main`。识别跳到登录页、无权限、被其他会话替换以及空业务数据。
+3. 只读核对已存在的状态。HTTP 200 与表格框架只证明能打开页面。列表查询、实体归属、权限和前台可见性需要各自的证据。
+4. 在清理阶段登出并复核受保护导航，释放租约。登出或租约校验异常时隔离该测试身份，避免后续测试复用污染状态。
+
+本轮抽查了资讯、FAQ、广告活动、热门联赛、屏蔽赛事视频、回放、UGC 文章、Banner、意见反馈和热门搜索十个页面。抽查后确认登出、受保护导航重定向和租约释放，没有验证全部菜单的查询与变更能力。
+
+## 以资讯为例
+
+从用户端可见记录获取资讯 ID、分组、语种、站点和采样时间。后台按授权查询同一条记录，找到相同 ID 后才核对标题、分类、发布时段、审核和展示状态。未查到后台记录时输出阻塞，不能以首行同名标题代替。PC、H5、APP 的可见结果分别留证，不能用接口间一致直接判三端通过。

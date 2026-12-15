@@ -23,19 +23,43 @@ from app.models.project import Project
 _OPENAPI_PATHS: int | None = None
 
 
-def read_project_context(db: Session, *, project_id: int, **_: Any) -> dict[str, Any]:
+def read_project_context(
+    db: Session, *, project_id: int, business_query: str = "", **_: Any,
+) -> dict[str, Any]:
     project = db.get(Project, int(project_id))
     if project is None:
         raise PermissionError("项目不存在或无权限")
     env_count = db.scalar(
         select(func.count()).select_from(Environment).where(Environment.project_id == int(project_id))
     )
-    return {
+    result: dict[str, Any] = {
         "project_id": int(project_id),
         "name": project.name,
         "status": project.status,
         "environments": int(env_count or 0),
     }
+    if business_query.strip():
+        from app.models.qa_agent import QaAgentPack
+        from app.qa_agent.business_knowledge import load_pack_knowledge_context
+        from app.qa_agent.pack_loader import discover_packs
+
+        # Never infer the product from a project name, a client-supplied path,
+        # or the fact that a pack is installed for some other project.
+        slugs = list(db.scalars(select(QaAgentPack.slug).where(
+            QaAgentPack.project_id == int(project_id), QaAgentPack.is_active.is_(True),
+        ).limit(2)))
+        if len(slugs) == 1:
+            pack = discover_packs().get(slugs[0])
+            if pack:
+                context = load_pack_knowledge_context(
+                    pack, query=business_query[:600], max_chars=1450, scenarios_only=True,
+                )
+                if context:
+                    result["pack_slug"] = pack.slug
+                    result["business_context"] = context
+        elif len(slugs) > 1:
+            result["business_context_status"] = "multiple_active_packs"
+    return result
 
 
 def read_openapi(

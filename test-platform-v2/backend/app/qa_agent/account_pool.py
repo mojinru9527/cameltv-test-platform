@@ -34,7 +34,7 @@ def _lease_dict(row: QaAgentAccountLease) -> dict[str, Any]:
         "status": row.status,
         "holder_run_id": row.holder_run_id,
         "fencing_token": row.fencing_token,
-        "leased_until": _as_utc(row.leased_until).isoformat() if row.leased_until else None,
+        "leased_until": deadline.isoformat() if (deadline := _as_utc(row.leased_until)) is not None else None,
         "last_logout_verified": row.last_logout_verified,
         "quarantine_reason": row.quarantine_reason,
     }

@@ -93,7 +93,10 @@ class ToolSpec:
 
 
 TOOL_INPUT_SCHEMAS: dict[str, dict[str, Any]] = {
-    "read_project_context": {"type": "object", "properties": {}, "additionalProperties": False},
+    "read_project_context": {
+        "type": "object", "properties": {"business_query": {"type": "string", "maxLength": 600}},
+        "additionalProperties": False,
+    },
     "read_openapi": {"type": "object", "properties": {}, "additionalProperties": False},
     "read_run_evidence": {
         "type": "object",
@@ -301,6 +304,8 @@ class BoundToolRegistry(ToolRegistry):
         try:
             jsonschema.validate(dict(kwargs), dict(spec.input_schema))
         except jsonschema.ValidationError as exc:
+            if "business_query" in kwargs:
+                raise ToolSchemaError("项目上下文参数无效，查询限 600 字符") from exc
             raise ToolSchemaError(f"参数 schema 校验失败: {exc.message}") from exc
         project_id = kwargs.get("project_id")
         if project_id is not None and int(project_id) != self._project_id:
@@ -342,6 +347,8 @@ class BoundToolRegistry(ToolRegistry):
             for key, value in list(kwargs.items())[:10]
         }
         evidence_refs: list[str] = []
+        if "business_query" in summary:
+            summary["business_query"] = "[redacted]"
         result_summary: dict[str, Any] = {}
         if isinstance(result, Mapping):
             result_summary = {

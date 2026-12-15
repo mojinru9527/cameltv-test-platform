@@ -1,0 +1,50 @@
+suite_id: live-basketball-hot
+name: 篮球进行中与热门联赛、主客队对账
+description: >
+  核对同一站点当次响应。按比赛 ID 去重，分别统计联赛、主客队与重叠命中。
+  空组或缺目录时阻塞。命中不代表推荐排序正确。
+category: cross_end
+risk_level: L0
+environment: test
+tags: [read-only, basketball, hot, live-group]
+steps:
+  - id: LIVING
+    title: 获取进行中分组
+    kind: http
+    method: GET
+    url: "${env.api_url}/basketball-service/ee/sports_live/home_match"
+    save_response_body: false
+    continue_on_fail: false
+    assertions:
+      - {kind: status_in, expected: [200], oracle_ref: "CT-LIVE-GROUP 传输"}
+      - {kind: json_path_eq, path: status, expected: 200, oracle_ref: "CT-LIVE-GROUP 业务码"}
+      - {kind: json_path_exists, path: data.living_group, oracle_ref: "CT-LIVE-GROUP 结构"}
+  - id: LEAGUE
+    title: 获取该球种热门联赛目录
+    kind: http
+    method: GET
+    url: "${env.api_url}/basketball-service/ee/sports_live/list_competition"
+    save_response_body: false
+    continue_on_fail: false
+    assertions:
+      - {kind: status_in, expected: [200], oracle_ref: "CT-LIVE-GROUP 传输"}
+      - {kind: json_path_eq, path: status, expected: 200, oracle_ref: "CT-LIVE-GROUP 业务码"}
+      - {kind: json_path_exists, path: data.hotRecords, oracle_ref: "CT-LIVE-GROUP 结构"}
+  - id: TEAM
+    title: 获取该球种热门球队目录
+    kind: http
+    method: GET
+    url: "${env.api_url}/basketball-service/ee/sports_live/hot_team"
+    save_response_body: false
+    continue_on_fail: false
+    assertions:
+      - {kind: status_in, expected: [200], oracle_ref: "CT-LIVE-GROUP 传输"}
+      - {kind: json_path_eq, path: status, expected: 200, oracle_ref: "CT-LIVE-GROUP 业务码"}
+      - {kind: json_path_exists, path: data, oracle_ref: "CT-LIVE-GROUP 结构"}
+  - id: COMPARE
+    title: 按篮球比赛、联赛和主客队标识核对
+    kind: cross_end_check
+    platform: cross_end
+    oracle_ref: "CT-LIVE-GROUP 只比较声明的同类标识"
+    patrol_config:
+      dataset_relations: [basketball-leagues, basketball-teams]

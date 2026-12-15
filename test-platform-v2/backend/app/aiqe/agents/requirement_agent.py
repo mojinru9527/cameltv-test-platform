@@ -28,9 +28,9 @@ class RequirementAgent(BaseAgent):
         '"risks": [str]}。每条验收标准必须给出 source_ref（需求原文片段/章节），不得编造。'
     )
 
-    def gather_tool_evidence(self, executor: Any) -> dict[str, Any]:
+    def gather_tool_evidence(self, executor: Any, *, query: str = "") -> dict[str, Any]:
         return {
-            "project": executor.safe_call("read_project_context"),
+            "project": executor.safe_call("read_project_context", business_query=query),
             "requirements": executor.safe_call("read_requirements"),
         }
 

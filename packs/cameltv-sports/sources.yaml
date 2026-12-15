@@ -1,3 +1,66 @@
+## Only these method/path pairs may be joined. Row and reference IDs have distinct roles.
+dataset_relations:
+  football-leagues:
+    subject_api: GET /camel-service/ee/sports_live/home_match
+    subject_path: data.living_group
+    subject_rows: match
+    reference_api: GET /camel-service/ee/sports_live/grouped_hot_competition
+    reference_path: data.list
+    reference_rows: competitions
+    roles: {league: [competition_id, "group:competition.id"]}
+  football-teams:
+    subject_api: GET /camel-service/ee/sports_live/home_match
+    subject_path: data.living_group
+    subject_rows: match
+    reference_api: GET /camel-service/ee/sports_live/hot_team
+    reference_path: data
+    roles: {home: [home_team_id, home_team.id], away: [away_team_id, away_team.id]}
+  basketball-leagues:
+    subject_api: GET /basketball-service/ee/sports_live/home_match
+    subject_path: data.living_group
+    subject_rows: match
+    reference_api: GET /basketball-service/ee/sports_live/list_competition
+    reference_path: data.hotRecords
+    roles: {league: [competition_id, "group:competition.id"]}
+  basketball-teams:
+    subject_api: GET /basketball-service/ee/sports_live/home_match
+    subject_path: data.living_group
+    subject_rows: match
+    reference_api: GET /basketball-service/ee/sports_live/hot_team
+    reference_path: data
+    roles: {home: [home_team_id, home_team.id], away: [away_team_id, away_team.id]}
+## Observed Test5 envelopes for interpreting read results. No additional endpoint permissions.
+response_checks:
+  "GET /account-service/ee/client/general": {status: 200}
+  "GET /basketball-service/ee/sports_live/home_match": {status: 200}
+  "GET /basketball-service/ee/sports_live/hot_team": {status: 200}
+  "GET /basketball-service/ee/sports_live/list_competition": {status: 200}
+  "GET /camel-service/ee/article/home": {status: 200}
+  "GET /camel-service/ee/article/kind_list": {status: 200}
+  "GET /camel-service/ee/article/match": {status: 200}
+  "GET /camel-service/ee/article/refund_activity_state": {status: 200}
+  "GET /camel-service/ee/faq/list": {status: 200}
+  "GET /camel-service/ee/forecast/queryOddsSummaryByMatchId": {status: 200}
+  "GET /camel-service/ee/news/get_visible": {status: 200}
+  "GET /camel-service/ee/news_kind/list": {status: 200}
+  "GET /camel-service/ee/replay/list": {status: 200}
+  "GET /camel-service/ee/sports_live/block_competitions": {status: 200}
+  "GET /camel-service/ee/sports_live/football/match/analysis": {status: 200}
+  "GET /camel-service/ee/sports_live/football/match/detail_live": {status: 200}
+  "GET /camel-service/ee/sports_live/football/match/lineup": {status: 200}
+  "GET /camel-service/ee/sports_live/grouped_hot_competition": {status: 200}
+  "GET /camel-service/ee/sports_live/home_match": {status: 200}
+  "GET /camel-service/ee/sports_live/hot_match": {status: 200}
+  "GET /camel-service/ee/sports_live/hot_team": {status: 200}
+  "GET /camel-service/ee/sports_live/list_competition": {status: 200}
+  "GET /camel-service/ee/sports_live/player/hot-players": {status: 200}
+  "POST /account-service/ee/ads/activity/get": {status: 200}
+  "POST /camel-service/ee/news/list_visible": {status: 200}
+  "POST /camel-service/ee/search/hot": {status: 200}
+  "POST /camel-service/ee/search/query": {status: 200}
+  "POST /ee/sports_live/News/query": {status: 200}
+  "POST /konfi-service/web/getDataById": {status: 200}
+  "GET /camel-service/ee/sports_live/loadAnchorsByMatchId": {code: 0, success: true}
 openapi_files:
   - "../../tests/api-testing/specs/cameltv-openapi.yaml"
 swagger_urls:
@@ -8,27 +71,28 @@ knowledge_docs:
   - "knowledge/02_sports_core_and_routes.md"
   - "knowledge/03_ugc_live_ads_and_user_flows.md"
   - "knowledge/04_admin_console_17_domains_69_menus.md"
-  - "../../doc/camel1tv-线上站点探索报告与测试方案.md"
-  - "../../doc/测试平台全功能验收文档-环境链接与账号汇总.md"
+  - "knowledge/05_evidence_and_contracts.md"
+  - "knowledge/06_admin_konfi_lookup.md"
+  - "knowledge/07_cross_device_playbook.md"
 business_rules:
   - id: RULE-LIVE-MATCH-GROUPS
     title: 首页赛事分组与进行中状态机
-    detail: /camel-service/ee/sports_live/home_match 与 /basketball-service/ee/sports_live/home_match 均返回 living_group(进行中) 与 hot_group(热门联赛)；status_id 在 2~7 表示进行中。
+    detail: 足球与篮球都有 living_group 和 hot_group。2~7 是足球选样条件，篮球按本球种分节及实际分组核验，不用足球状态映射。
   - id: RULE-HOT-CROSSCHECK
     title: 热门联赛与热门球队交叉核验口径
-    detail: 核验进行中比赛是否含热门联赛/热门球队时，需联查 home_match(living_group) + grouped_hot_competition + hot_team，按 competition.id 与主客队 team id/name 做真实交集比对。
+    detail: 足球用 home_match(living_group)、grouped_hot_competition 和 hot_team，按联赛与主客队 ID 求交。名称只用于辅助排查，是否进入热门赛事还要核展示开关。
   - id: RULE-BASKETBALL-SERVICE
     title: 篮球板块独立微服务路由
-    detail: 篮球赛事首页与列表走独立微服务前缀 /basketball-service/ee/sports_live/home_match（非 /camel-service/），数据结构与足球完全同构。
+    detail: 篮球首页用 /basketball-service/ee/sports_live/home_match，顶层分组与足球相似，分节、比赛状态、技术统计和详情路由独立。
   - id: RULE-MATCH-SLUG-ROUTE
     title: 比赛详情页 SEO Slug 路由规范
     detail: 用户端比赛详情页路由必须携带主客队 slug（/football/match-{home}-vs-{away}/{matchId} 或 /animation/{matchId}），直接访问裸 /football/match/{id} 会返回 404 属设计如此。
   - id: RULE-LINEUP-EMPTY-NORMAL
     title: 赛前未公布阵容返回 data=null 属正常空态
-    detail: football/match/lineup 与 team_stats/list 在部分中小联赛或赛前阶段返回 HTTP 200 且 data=null 属正常空态，不应误判为接口故障。
+    detail: 先核对业务码、比赛身份、赛段和覆盖标记。赛前确未公布时可验证空态，data=null 本身不能证明正常，已发布路径需要有名单的样本。
   - id: RULE-ADS-POST-CONTRACT
     title: 广告活动接口须用 POST 请求
-    detail: /account-service/ee/ads/activity/get 实网确认为 POST 接口（GET 会返回业务码 400），验证广告素材可达性须走 POST。
+    detail: 广告活动用 POST /account-service/ee/ads/activity/get，传测试 deviceId 请求头、展示平台、球种和页面，核对业务 status 与广告位数据。
   - id: RULE-ADMIN-TYPO-KNOWN
     title: 运营后台已知 P3 菜单错别字
     detail: 风控管理域下菜单名称「聊天文案百名单」存在错别字（应为「白名单」），路径 ee/account/ChatWhiteText/index 正常返回 HTTP 200。
@@ -46,4 +110,4 @@ business_rules:
     detail: 测试后台账号具有会话互斥特性，请求必须携带 Referer=/main，且每次巡检结束后必须执行 finally 登出。
   - id: RULE-MATCH-DATE
     title: 赛事跨午夜业务日期容错
-    detail: 赛事列表接口按 YYYYMMDD 传参，上海时间午夜前后允许 ±1 天业务日期回退。
+    detail: 赛程按 YYYYMMDD 传参，固定时区。仅动态选样可显式记录邻日回退，针对指定日期的断言禁止换日。

@@ -25,7 +25,9 @@ def _digest(arguments: dict[str, Any]) -> dict[str, Any]:
     """参数摘要：只保留长度受限的可读值，避免把 Secret/大对象落库。"""
     summary: dict[str, Any] = {}
     for key, value in arguments.items():
-        if isinstance(value, str):
+        if key == "business_query":
+            summary[key] = "[redacted]"
+        elif isinstance(value, str):
             summary[key] = value[:MAX_SUMMARY_CHARS]
         elif isinstance(value, (int, float, bool)) or value is None:
             summary[key] = value

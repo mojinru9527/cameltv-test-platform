@@ -40,6 +40,7 @@ export interface QaPackSummary {
   suite_count: number
   suites: QaSuiteSummary[]
   db_bound: boolean
+  is_active?: boolean
 }
 
 export interface QaPackNotifications {
@@ -52,6 +53,31 @@ export interface QaPackNotifications {
   notify_on_fail_only: boolean
 }
 
+export interface QaKnowledgeRef {
+  id: string
+  title: string
+  oracle_layer?: 'REQ' | 'STD' | 'PATTERN'
+  scope?: 'review' | 'read_only'
+  refs?: string[]
+}
+
+export interface QaBusinessRule extends QaKnowledgeRef {
+  detail: string
+  keywords?: string[]
+  keyword_pairs?: [string, string][]
+  precondition?: string
+  negative?: string
+  boundary?: string
+  cross_end?: string
+  apis?: string[]
+  admin?: string[]
+  konfi?: string[]
+  related_suites?: string[]
+  dispatch_terms?: string[]
+  exclude_terms?: string[]
+  case_refs?: string[]
+}
+
 export interface QaPackDetail extends QaPackSummary {
   auth_profiles: Array<{ name: string; kind: string; login_url: string; logout_url: string; cleanup_required: boolean; secret_ref: string }>
   resolvers: Array<{ name: string; kind: string; url: string; bind_fields: Record<string, string> }>
@@ -60,7 +86,7 @@ export interface QaPackDetail extends QaPackSummary {
     swagger_urls: string[]
     lanhu_project: string
     knowledge_docs: string[]
-    business_rules: Array<{ id: string; title: string; detail: string }>
+    business_rules: QaBusinessRule[]
   }
   notifications?: QaPackNotifications
   suite_details: Record<string, QaSuiteSummary & { yaml: string; steps: Array<{ id: string; title: string; kind: string; platform: string; risk_level: string }> }>
@@ -435,6 +461,9 @@ export function triggerQaSchedule(scheduleId: string): Promise<{ schedule: QaSch
 
 export interface QaNlPlan {
   intent: string
+  coverage?: 'review' | 'partial' | 'planned'
+  plan_key?: string
+  knowledge_refs?: QaKnowledgeRef[]
   summary: string
   plan_steps: string[]
   selected_suite_ids: string[]
@@ -448,11 +477,12 @@ export interface QaNlPlan {
 
 export function nlDispatchQa(payload: {
   pack_slug: string
+  expected_plan_key?: string
   instruction: string
   execute?: boolean
   human_confirmed?: boolean
   async_mode?: boolean
-}): Promise<{ plan: QaNlPlan; executed: boolean; requires_confirm: boolean; runs: QaRunRecord[] }> {
+}): Promise<{ plan: QaNlPlan; executed: boolean; requires_confirm: boolean; plan_changed?: boolean; runs: QaRunRecord[] }> {
   return client.post('/qa-agent/nl-dispatch', payload)
 }
 
@@ -503,14 +533,14 @@ export function trialQaStep(slug: string, suiteId: string, stepId: string): Prom
 export function upsertQaBusinessRule(
   slug: string,
   payload: { rule_id?: string; title: string; detail: string },
-): Promise<Array<{ id: string; title: string; detail: string }>> {
+): Promise<QaBusinessRule[]> {
   return client.post(`/qa-agent/packs/${encodeURIComponent(slug)}/business-rules`, payload)
 }
 
 export function deleteQaBusinessRule(
   slug: string,
   ruleId: string,
-): Promise<Array<{ id: string; title: string; detail: string }>> {
+): Promise<QaBusinessRule[]> {
   return client.delete(`/qa-agent/packs/${encodeURIComponent(slug)}/business-rules/${encodeURIComponent(ruleId)}`)
 }
 
@@ -551,10 +581,12 @@ export interface QaRequirementTestPoint {
   expected: string
   requires_auth: boolean
   selected: boolean
+  review_only?: boolean
 }
 
 export interface QaRequirementPlan {
   pack_slug: string
+  knowledge_refs?: QaKnowledgeRef[]
   display_name: string
   requirement_summary: string
   risk_level: string

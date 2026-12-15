@@ -1,8 +1,7 @@
 suite_id: sports-extended-27
-name: 体育全场景 27 项扩充回归（联赛/球队/球员/赛季/FAQ/篮球/搜索）
+name: 体育扩充回归（联赛、球队、球员、赛季、FAQ、篮球、搜索）
 description: >
-  完整承接二版已验证的公开只读、上下文扩展、篮球切换与导航检查（B01–B15 + 核心 S 项），
-  彻底替代原 sports_qa_public.py / sports_qa_context.py / sports_qa_navigation.py 的硬编码 Python 脚本。
+  按当前步骤运行公开只读查询与页面检查。套件 ID 延续旧编号，核心冒烟由 smoke-core 单独执行。
 category: regression
 risk_level: L0
 environment: test

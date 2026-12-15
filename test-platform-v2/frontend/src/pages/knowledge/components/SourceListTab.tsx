@@ -40,6 +40,7 @@ const TYPES = [
   { v: 'defect', l: '缺陷' },
   { v: 'execution', l: '执行失败' },
   { v: 'manual', l: '手动' },
+  { v: 'qa_scenario', l: '业务场景' },
 ]
 const TYPE_LABEL: Record<string, string> = Object.fromEntries(TYPES.map((t) => [t.v, t.l]))
 const PAGE_SIZE = 20

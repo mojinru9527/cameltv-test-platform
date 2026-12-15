@@ -11,7 +11,7 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from sqlalchemy import delete, select
+from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
 from app.models.knowledge import KnowledgeChunk, KnowledgeVector
@@ -42,9 +42,10 @@ class VectorStore(ABC):
 
     @abstractmethod
     def search(
-        self, db: Session, *, project_id: int, query_vec, top_k: int = 8, chunk_type: str | None = None
+        self, db: Session, *, project_id: int, query_vec, top_k: int = 8, chunk_type: str | None = None,
+        eligible: Select | None = None,
     ) -> list[VectorSearchResult]:
-        """向量检索：项目内全部 chunk（不按 status 过滤，与 keyword 召回一致），按余弦降序返回 top_k。"""
+        """在项目范围和可选的切片集合内，按余弦降序返回 top_k。"""
 
 
 class SqliteVectorStore(VectorStore):
@@ -76,7 +77,8 @@ class SqliteVectorStore(VectorStore):
         return res.rowcount or 0
 
     def search(
-        self, db: Session, *, project_id: int, query_vec, top_k: int = 8, chunk_type: str | None = None
+        self, db: Session, *, project_id: int, query_vec, top_k: int = 8, chunk_type: str | None = None,
+        eligible: Select | None = None,
     ) -> list[VectorSearchResult]:
         import numpy as np
 
@@ -85,10 +87,13 @@ class SqliteVectorStore(VectorStore):
             .join(KnowledgeChunk, KnowledgeChunk.id == KnowledgeVector.chunk_id)
             .where(
                 KnowledgeVector.project_id == project_id,
+                KnowledgeChunk.project_id == project_id,
             )
         )
         if chunk_type:
             q = q.where(KnowledgeChunk.chunk_type == chunk_type)
+        if eligible is not None:
+            q = q.where(KnowledgeChunk.id.in_(eligible))
         rows = db.execute(q).all()
         if not rows:
             return []

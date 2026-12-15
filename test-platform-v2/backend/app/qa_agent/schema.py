@@ -19,6 +19,7 @@ AssertionKind = Literal[
     "status_in",
     "json_path_eq",
     "json_path_exists",
+    "json_path_is_object",
     "json_path_not_empty",
     "json_path_in",
     "body_not_truncated",
@@ -114,7 +115,53 @@ class ResolverSpec(BaseModel):
     static_values: dict[str, Any] = Field(default_factory=dict)
 
 
+class BusinessScenario(BaseModel):
+    """Curated planning input. No credentials, executable steps or grants."""
+
+    model_config = {"extra": "forbid", "str_strip_whitespace": True, "str_min_length": 1}
+
+    id: str = Field(pattern=r"^[A-Z0-9-]{2,64}$")
+    title: str
+    oracle_layer: Literal["REQ", "STD", "PATTERN"]
+    scope: Literal["read_only", "review"]
+    keywords: list[str] = Field(min_length=1)
+    exclude_terms: list[str] = Field(default_factory=list)
+    keyword_pairs: list[tuple[str, str]] = Field(default_factory=list)
+    precondition: str
+    detail: str
+    negative: str
+    boundary: str
+    cross_end: str
+    refs: list[str] = Field(min_length=1)
+    case_refs: list[str] = Field(default_factory=list)
+    apis: list[str] = Field(default_factory=list)
+    admin: list[str] = Field(default_factory=list)
+    konfi: list[str] = Field(default_factory=list)
+    related_suites: list[str] = Field(default_factory=list)
+    primary_intent_only: bool = False
+    dispatch_terms: list[str] = Field(default_factory=list)
+    suite_variants: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class DatasetRelation(BaseModel):
+    """An explicit join of public entity rows to one reference catalogue."""
+
+    model_config = {"extra": "forbid", "str_strip_whitespace": True, "str_min_length": 1}
+
+    subject_api: str
+    subject_path: str
+    subject_rows: str | None = None
+    subject_id: str = "id"
+    reference_api: str
+    reference_path: str
+    reference_rows: str | None = None
+    reference_id: str = "id"
+    roles: dict[str, list[str]] = Field(min_length=1)
+
+
 class SourceConfig(BaseModel):
+    dataset_relations: dict[str, DatasetRelation] = Field(default_factory=dict)
+    response_checks: dict[str, dict[str, int | bool | str]] = Field(default_factory=dict)
     openapi_files: list[str] = Field(default_factory=list)
     swagger_urls: list[str] = Field(default_factory=list)
     lanhu_project: str = ""
@@ -156,17 +203,20 @@ class PatrolConfig(BaseModel):
     # admin_menu_patrol
     admin_base_url: str = ""
     nav_api_url: str = ""
+    require_live_nav: bool = False
     menus: list[AdminMenuItem] = Field(default_factory=list)
     max_menus: int = Field(default=100, ge=1, le=200)
     # matrix_patrol
     sites: list[MatrixSiteItem] = Field(default_factory=list)
     rtl_locales: list[str] = Field(default_factory=lambda: ["ar"])
+    check_html_lang: bool = False
     check_undefined_iframe: bool = True
     check_browser_sample: bool = False
     # ads_compliance
     ads_api_url: str = ""
     ads_api_method: str = "POST"
     ads_api_body: dict[str, Any] = Field(default_factory=dict)
+    ads_test_device_id: bool = False
     page_urls: list[str] = Field(default_factory=list)
     forbidden_domains: list[str] = Field(default_factory=list)
     critical_selectors: list[str] = Field(default_factory=list)
@@ -175,6 +225,7 @@ class PatrolConfig(BaseModel):
     entity_type: str = ""
     sources: dict[str, dict[str, str]] = Field(default_factory=dict)
     field_mappings: list[dict[str, str]] = Field(default_factory=list)
+    dataset_relations: list[str] = Field(default_factory=list)
 
 
 class StepSpec(BaseModel):
@@ -190,6 +241,9 @@ class StepSpec(BaseModel):
     headers: dict[str, str] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
     json_body: dict[str, Any] | None = None
+    form_body: dict[str, Any] | None = None
+    save_response_body: bool = True
+    requires_observations: list[str] = Field(default_factory=list)
     extract: dict[str, str] = Field(default_factory=dict)
     assertions: list[AssertionSpec] = Field(default_factory=list)
     viewport: dict[str, int] | None = None
@@ -200,6 +254,12 @@ class StepSpec(BaseModel):
     oracle_ref: str = ""
     timeout_seconds: int = Field(default=30, ge=3, le=300)
     continue_on_fail: bool = True
+
+    @model_validator(mode="after")
+    def _validate_body(self) -> StepSpec:
+        if self.form_body is not None and (self.json_body is not None or self.kind != "http"):
+            raise ValueError("form_body is only valid for an HTTP step without json_body")
+        return self
 
 
 class SuiteSpec(BaseModel):
@@ -215,7 +275,7 @@ class SuiteSpec(BaseModel):
     teardown_steps: list[StepSpec] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _validate_unique_step_ids(self) -> "SuiteSpec":
+    def _validate_unique_step_ids(self) -> SuiteSpec:
         ids = [s.id for s in self.steps]
         if len(ids) != len(set(ids)):
             raise ValueError("Suite step ids must be unique")

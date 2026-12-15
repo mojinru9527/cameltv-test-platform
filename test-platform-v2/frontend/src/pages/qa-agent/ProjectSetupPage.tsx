@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import BusinessRuleList from './BusinessRuleList'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
@@ -363,15 +364,7 @@ export default function ProjectSetupPage() {
                         {detail.target_boundary.allowed_origins.map((o) => <Badge key={o} variant="outline">{o}</Badge>)}
                       </div>
                     </div>
-                    <div>
-                      <p className="font-semibold mb-1">业务规则 / Oracle（已注入给 AI Agent）：</p>
-                      <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
-                        {detail.sources.business_rules.map((r) => (
-                          <li key={r.id}><strong className="text-foreground">{r.title}</strong>：{r.detail}</li>
-                        ))}
-                        {detail.sources.business_rules.length === 0 && <li>暂无额外业务规则</li>}
-                      </ul>
-                    </div>
+                    <BusinessRuleList key={detail.slug} rules={detail.sources.business_rules} />
                   </>
                 )}
               </CardContent>

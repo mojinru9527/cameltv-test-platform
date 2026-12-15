@@ -1,0 +1,1485 @@
+{
+  "sampled": "2026-12-14 00:05–00:20 +08:00",
+  "scope": "Test5 样本，数量和状态分布仅用作定位线索。public-home 仅观察公开首页。无业务写入。",
+  "queries": {
+    "ads": {
+      "method": "POST",
+      "path": "/account-service/ee/ads/activity/get",
+      "http": 200,
+      "status": 400,
+      "trace": true,
+      "request_note": "未传 deviceId 的对照。另见 H:ad-pair"
+    },
+    "article/home": {
+      "method": "GET",
+      "path": "/camel-service/ee/article/home",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["page","size","total","records"],
+      "sizes": {
+        "records": 0
+      }
+    },
+    "article/kind_list": {
+      "method": "GET",
+      "path": "/camel-service/ee/article/kind_list",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "length": 6,
+      "item_fields": ["id","name"]
+    },
+    "article/match": {
+      "method": "GET",
+      "path": "/camel-service/ee/article/match",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["page","size","total","records"],
+      "sizes": {
+        "records": 0
+      }
+    },
+    "article/refund_activity_state": {
+      "method": "GET",
+      "path": "/camel-service/ee/article/refund_activity_state",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["state"]
+    },
+    "basket_competition": {
+      "method": "GET",
+      "path": "/basketball-service/ee/sports_live/list_competition",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["hotRecords","records"],
+      "sizes": {
+        "hotRecords": 30,
+        "records": 134
+      }
+    },
+    "basket_team": {
+      "method": "GET",
+      "path": "/basketball-service/ee/sports_live/hot_team",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "length": 100,
+      "item_fields": ["id","name","logo","name_en"]
+    },
+    "basketball": {
+      "method": "GET",
+      "path": "/basketball-service/ee/sports_live/home_match",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["today","obs_group","living_group","hot_group","category_group","country_group","other_group"],
+      "sizes": {
+        "hot_group": 19,
+        "living_group": 51
+      },
+      "living_status_histogram": {
+        "2": 26,
+        "4": 9,
+        "5": 7,
+        "6": 26,
+        "7": 1,
+        "8": 6
+      }
+    },
+    "block_competitions": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/block_competitions",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "length": 8
+    },
+    "faq/list": {
+      "method": "GET",
+      "path": "/camel-service/ee/faq/list",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["records","total","size","current","orders","optimizeCountSql","searchCount","pages"],
+      "sizes": {
+        "records": 3
+      }
+    },
+    "football": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/home_match",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["today","obs_group","living_group","hot_group","category_group","country_group","other_group"],
+      "sizes": {
+        "hot_group": 19,
+        "living_group": 72
+      },
+      "living_status_histogram": {
+        "2": 100,
+        "3": 59,
+        "4": 55,
+        "5": 3
+      }
+    },
+    "football/match/analysis": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/football/match/analysis",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["code","results","success"]
+    },
+    "football/match/detail_live": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/football/match/detail_live",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["id","incidents","score","stats","tlive","matchHalfAdsEndTime"]
+    },
+    "football/match/lineup": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/football/match/lineup",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["code","results","success"]
+    },
+    "general": {
+      "method": "GET",
+      "path": "/account-service/ee/client/general",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["ip","region"]
+    },
+    "grouped_hot_competition": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/grouped_hot_competition",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["list"],
+      "sizes": {
+        "list": 7
+      }
+    },
+    "hot_match": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/hot_match",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["page","size","total","results"],
+      "sizes": {
+        "results": 3
+      }
+    },
+    "hot_team": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/hot_team",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "length": 90,
+      "item_fields": ["id","name","logo","country_logo","name_en"]
+    },
+    "konfi-topic": {
+      "method": "POST",
+      "path": "/konfi-service/web/getDataById",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "length": 1,
+      "item_fields": ["text_bn","formKey","text_en","icon","url","text_hi","text_id","id","key","text_ar"]
+    },
+    "list_competition": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/list_competition",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["hotRecords","records"],
+      "sizes": {
+        "hotRecords": 65,
+        "records": 269
+      }
+    },
+    "loadAnchorsByMatchId": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/loadAnchorsByMatchId",
+      "http": 200,
+      "code": 0,
+      "trace": false,
+      "success": true,
+      "detail_fields": ["anchorIds","streams","robot"]
+    },
+    "news": {
+      "method": "POST",
+      "path": "/camel-service/ee/news/list_visible",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["records","total","size","current","orders","optimizeCountSql","searchCount","pages"],
+      "sizes": {
+        "records": 10
+      },
+      "record_sample_fields": ["id","groupId","sport_live_news_title","sportType","kindId","audit_status","language","top","publishTime"]
+    },
+    "news_kind/list": {
+      "method": "GET",
+      "path": "/camel-service/ee/news_kind/list",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "length": 14,
+      "item_fields": [
+        "id",
+        "innerName",
+        "enName",
+        "arName",
+        "hiName",
+        "bnName",
+        "idName",
+        "esName",
+        "ptBrName",
+        "ptPtName",
+        "trName",
+        "ruName",
+        "weight"
+      ]
+    },
+    "odds": {
+      "method": "GET",
+      "path": "/camel-service/ee/forecast/queryOddsSummaryByMatchId",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["matchId","eu","asia","bs"]
+    },
+    "player/hot-players": {
+      "method": "GET",
+      "path": "/camel-service/ee/sports_live/player/hot-players",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "length": 41,
+      "item_fields": ["playerId","name","logo","notes","weight"]
+    },
+    "replay/list": {
+      "method": "GET",
+      "path": "/camel-service/ee/replay/list",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["page","size","total","records"],
+      "sizes": {
+        "records": 3
+      }
+    },
+    "search/hot": {
+      "method": "POST",
+      "path": "/camel-service/ee/search/hot",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["records"],
+      "sizes": {
+        "records": 10
+      }
+    },
+    "search/query": {
+      "method": "POST",
+      "path": "/camel-service/ee/search/query",
+      "http": 200,
+      "status": 200,
+      "trace": true,
+      "data_fields": ["team"]
+    }
+  },
+  "controls": {
+    "ads": {
+      "path": "/account-service/ee/ads/activity/get",
+      "method": "POST",
+      "http": 200,
+      "input_dimensions": ["displayPlatform","sportType","displayPage"],
+      "missing_device_header": 400,
+      "with_test_device_header": 200,
+      "success_fields": ["adPagePositionData","displayPage","region","language","popUnderDisplayCount","popUnderCoolDownMinDuration","popUnderCoolDownMaxDuration"],
+      "api_recheck": {
+        "sampled": "2026-12-14 09:57 +08:00",
+        "request": "PC / INDEX / football",
+        "passed_api_assertions": 4,
+        "checked_assets": 0,
+        "outcome": "BLOCKED",
+        "scope": "仅广告接口与素材检查，未检查页面"
+      }
+    },
+    "news": {
+      "path": "/camel-service/ee/news/list_visible",
+      "method": "POST",
+      "http": 200,
+      "content": "application/json",
+      "samples": [
+        {
+          "body": {
+            "page": 2,
+            "size": 3,
+            "sportType": 1
+          },
+          "status": 200,
+          "current": 2,
+          "size": 3,
+          "records": 3
+        },
+        {
+          "body": {
+            "current": 2,
+            "size": 3,
+            "sportType": 1
+          },
+          "status": 200,
+          "current": 1,
+          "size": 3
+        },
+        {
+          "body": {
+            "pageNum": 2,
+            "pageSize": 3,
+            "sportType": 1
+          },
+          "status": 200,
+          "current": 1,
+          "size": 10
+        }
+      ],
+      "query_parameters_only": 400
+    },
+    "admin_news": {
+      "sampled": "2026-12-14 09:50 +08:00",
+      "path": "/ee/sports_live/News/query",
+      "method": "POST",
+      "request_fields": ["page","limit","news_id"],
+      "api_identifiers_distinct": true,
+      "controls": {
+        "form": {
+          "http": 200,
+          "envelope": ["traceId","timestamp","status","data","msg"],
+          "status": 200,
+          "data_shape": "dict",
+          "data_keys": ["records","total","size","current","orders","optimizeCountSql","hitCount","searchCount","pages"],
+          "n": 1,
+          "fields": ["audit_status","groupId","id","kindId","language","news_id","nodes","publishTime","sportType","sport_live_news_show","sport_live_news_title","top"],
+          "first_matches": {
+            "audit_status": true,
+            "groupId": true,
+            "id": true,
+            "kindId": true,
+            "language": true,
+            "news_id": true,
+            "nodes": true,
+            "publishTime": true,
+            "sportType": true,
+            "sport_live_news_show": true,
+            "sport_live_news_title": true,
+            "top": true
+          },
+          "same_news_id": 1
+        },
+        "json": {
+          "http": 200,
+          "envelope": ["traceId","timestamp","status","data","msg"],
+          "status": 200,
+          "data_shape": "dict",
+          "data_keys": ["records","total","size","current","orders","optimizeCountSql","hitCount","searchCount","pages"],
+          "n": 10,
+          "fields": ["audit_status","groupId","id","kindId","language","news_id","nodes","publishTime","sportType","sport_live_news_show","sport_live_news_title","top"],
+          "first_matches": {
+            "audit_status": true,
+            "groupId": false,
+            "id": false,
+            "kindId": false,
+            "language": true,
+            "news_id": false,
+            "nodes": false,
+            "publishTime": false,
+            "sportType": false,
+            "sport_live_news_show": true,
+            "sport_live_news_title": false,
+            "top": true
+          },
+          "same_news_id": 0
+        }
+      }
+    },
+    "news_visible": {
+      "sampled": "2026-12-14 09:52–09:56 +08:00",
+      "site": "G3 Test5 /q/news",
+      "sample": "首条可见详情链接，独立 Chromium 上下文，未操作业务数据",
+      "pc_links": 15,
+      "mobile_viewport_links": 15,
+      "common_news_keys": 15,
+      "checked_fields": ["pc_h5_key","pc_admin_key","pc_api_key","record_id","language","translation_group","pc_title","mobile_title","admin_title"],
+      "steps": [
+        {
+          "id": "CE01",
+          "outcome": "PASS"
+        },
+        {
+          "id": "CE01-H5",
+          "outcome": "PASS"
+        },
+        {
+          "id": "CE02",
+          "outcome": "PASS"
+        },
+        {
+          "id": "CE02-API",
+          "outcome": "PASS"
+        },
+        {
+          "id": "CE03",
+          "outcome": "PASS"
+        }
+      ],
+      "outcome": "PASS",
+      "runner_closed_borrowed_cookie": false,
+      "outer_logout_http": 302,
+      "protected_nav_after_outer_logout": 302,
+      "lease_released": true,
+      "exclusions": ["原生端","用户端视频播放","发布延时","不同语言的翻译一致性","发布时间字段语义","所有资讯"]
+    },
+    "catalogue_joins": {
+      "football": {
+        "suite": "live-football-hot",
+        "outcome": "PASS",
+        "observations": {
+          "outcome": "PASS",
+          "relations": ["football-leagues","football-teams"],
+          "raw_rows": 1,
+          "left_count": 1,
+          "duplicates": 0,
+          "reference_counts": {
+            "football-leagues": 65,
+            "football-teams": 90
+          },
+          "role_counts": {
+            "league": 0,
+            "home": 0,
+            "away": 0
+          },
+          "combinations": {
+            "none": 1
+          },
+          "matched_count": 0,
+          "has_match": false,
+          "examples_limited": false,
+          "scope": "仅核对本次响应内的已声明字段，命中与否均不代表推荐排序正确。",
+          "observed_at": {
+            "GET /camel-service/ee/sports_live/home_match": "2026-12-14T06:37:07.945818+00:00",
+            "GET /camel-service/ee/sports_live/grouped_hot_competition": "2026-12-14T06:37:08.039066+00:00",
+            "GET /camel-service/ee/sports_live/hot_team": "2026-12-14T06:37:09.164490+00:00"
+          }
+        },
+        "steps": {
+          "LIVING": "PASS",
+          "LEAGUE": "PASS",
+          "TEAM": "PASS",
+          "COMPARE": "PASS"
+        }
+      },
+      "basketball": {
+        "suite": "live-basketball-hot",
+        "outcome": "PARTIAL",
+        "observations": {
+          "outcome": "BLOCKED",
+          "reason": "目标分组为空，只能核实空态，缺少可对照的实体",
+          "has_match": null,
+          "left_count": 0,
+          "observed_at": {
+            "GET /basketball-service/ee/sports_live/home_match": "2026-12-14T06:37:09.255258+00:00",
+            "GET /basketball-service/ee/sports_live/list_competition": "2026-12-14T06:37:09.322217+00:00",
+            "GET /basketball-service/ee/sports_live/hot_team": "2026-12-14T06:37:09.384715+00:00"
+          }
+        },
+        "steps": {
+          "LIVING": "PASS",
+          "LEAGUE": "PASS",
+          "TEAM": "PASS",
+          "COMPARE": "BLOCKED"
+        }
+      }
+    },
+    "locale_matrix": {
+      "sampled": "2026-12-14T14:41:48+08:00",
+      "environment": "Test5",
+      "scope": "29 declared site-language pairs. Independent sessions, per-site node and locale. GET only. Same origin redirects, three hop limit. No script execution.",
+      "columns": ["site_key","locale","path_status_chain","html_lang","html_dir","issue"],
+      "rows": [
+        [
+          "camel(tv)",
+          "en",
+          "/en 307 → / 200",
+          "en",
+          "ltr",
+          null
+        ],
+        [
+          "camel(tv)",
+          "ar",
+          "/ar 200",
+          "ar",
+          "rtl",
+          null
+        ],
+        [
+          "camel(tv)",
+          "es",
+          "/es 200",
+          "es",
+          "ltr",
+          null
+        ],
+        [
+          "camel(tv)",
+          "id",
+          "/id 200",
+          "id",
+          "ltr",
+          null
+        ],
+        [
+          "camel(tv)",
+          "pt-BR",
+          "/pt-BR 200",
+          "pt-BR",
+          "ltr",
+          null
+        ],
+        [
+          "camel(tv)",
+          "pt-PT",
+          "/pt-PT 200",
+          "pt-PT",
+          "ltr",
+          null
+        ],
+        [
+          "camel(tv)",
+          "tr",
+          "/tr 200",
+          "tr",
+          "ltr",
+          null
+        ],
+        [
+          "camel(tv)",
+          "bn",
+          "/bn 200",
+          "bn",
+          "ltr",
+          null
+        ],
+        [
+          "camel(tv)",
+          "hi",
+          "/hi 200",
+          "hi",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g2(score)",
+          "id",
+          "/id 200",
+          "id",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g2(score)",
+          "en",
+          "/en 307 → / 200",
+          "en",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g2(score)",
+          "ar",
+          "/ar 200",
+          "ar",
+          "rtl",
+          null
+        ],
+        [
+          "camel2(camel2)",
+          "id",
+          "/id 200",
+          "id",
+          "ltr",
+          null
+        ],
+        [
+          "camel2(camel2)",
+          "en",
+          "/en 307 → / 200",
+          "en",
+          "ltr",
+          null
+        ],
+        [
+          "camel2(camel2)",
+          "es",
+          "/es 200",
+          "es",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g5(goals365)",
+          "id",
+          "/id 200",
+          "id",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g5(goals365)",
+          "en",
+          "/en 307 → / 200",
+          "en",
+          "ltr",
+          null
+        ],
+        [
+          "camel3(to)",
+          "en",
+          "/en 307 → / 200",
+          "en",
+          "ltr",
+          null
+        ],
+        [
+          "camel3(to)",
+          "ar",
+          "/ar 200",
+          "ar",
+          "rtl",
+          null
+        ],
+        [
+          "camel3(to)",
+          "es",
+          "/es 200",
+          "es",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g6(camello)",
+          "es",
+          "/es 200",
+          "es",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g6(camello)",
+          "pt-BR",
+          "/pt-BR 200",
+          "pt-BR",
+          "ltr",
+          null
+        ],
+        [
+          "camel1_g6(camello)",
+          "en",
+          "/en 307 → /es/en 404",
+          null,
+          null,
+          "http_404"
+        ],
+        [
+          "bball.is",
+          "en",
+          "/en 307 → / 200",
+          "en",
+          "ltr",
+          null
+        ],
+        [
+          "bball.is",
+          "es",
+          "/es 404",
+          null,
+          null,
+          "http_404"
+        ],
+        [
+          "camel1_id(camelscore.id)",
+          "id",
+          "/id 308",
+          null,
+          null,
+          "missing_location"
+        ],
+        [
+          "camel1_id(camelscore.id)",
+          "en",
+          "/en 404",
+          null,
+          null,
+          "http_404"
+        ],
+        [
+          "camel.is",
+          "en",
+          "/en 307 → / 200",
+          "en",
+          "ltr",
+          null
+        ],
+        [
+          "camel.is",
+          "ar",
+          "/ar 200",
+          "ar",
+          "rtl",
+          null
+        ]
+      ]
+    },
+    "football_smoke": {
+      "sampled": "2026-12-14T14:49:40+08:00",
+      "web_links": 19,
+      "calls": {
+        "no_day": {
+          "http": 200,
+          "status": 200,
+          "data": true,
+          "trace": true,
+          "live": 1,
+          "eligible": 1,
+          "linked": 1,
+          "today_like_request": true
+        },
+        "valid": {
+          "http": 200,
+          "status": 200,
+          "data": true,
+          "trace": true,
+          "live": 1,
+          "eligible": 1,
+          "linked": 1,
+          "today_like_request": true
+        },
+        "invalid": {
+          "http": 200,
+          "status": 400,
+          "data": false,
+          "trace": true,
+          "live": 0,
+          "eligible": 0,
+          "linked": 0,
+          "today_like_request": false
+        }
+      },
+      "detail": {
+        "http": 200,
+        "status": 200,
+        "id_match": true,
+        "type_match": true,
+        "trace": true
+      },
+      "suite": {
+        "sampled": "2026-12-14T14:54:54+08:00",
+        "steps": [
+          {
+            "id": "R01",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 0,
+            "failed": []
+          },
+          {
+            "id": "S01",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 4,
+            "failed": []
+          },
+          {
+            "id": "S02",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 3,
+            "failed": []
+          },
+          {
+            "id": "S03",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 5,
+            "failed": []
+          },
+          {
+            "id": "S04",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 3,
+            "failed": []
+          },
+          {
+            "id": "S05",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 3,
+            "failed": []
+          },
+          {
+            "id": "S06",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 2,
+            "failed": []
+          },
+          {
+            "id": "S07-DETAIL",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 3,
+            "failed": []
+          },
+          {
+            "id": "S07",
+            "outcome": "PASS",
+            "code": "",
+            "assertions": 3,
+            "failed": []
+          }
+        ],
+        "status": "PASS"
+      }
+    }
+  },
+  "entrypoints": {
+    "bball1": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "camel_is": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g2_score": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g3/ar": {
+      "dir": ["rtl"],
+      "http": 200,
+      "lang": ["ar"],
+      "location_path": ""
+    },
+    "g3/basketball": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g3/match-replay": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g3/match-replay/basketball": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g3/my/faq": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g3/q/news": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g3/tips": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g3_tv": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g4_camel2": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g5_goals365": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "g6_camello": {
+      "dir": [],
+      "http": 307,
+      "lang": [],
+      "location_path": "/es"
+    },
+    "public-home": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    },
+    "score_id": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["id"],
+      "location_path": ""
+    },
+    "to_camel3": {
+      "dir": ["ltr"],
+      "http": 200,
+      "lang": ["en"],
+      "location_path": ""
+    }
+  },
+  "browser": {
+    "pc": {
+      "status": 200,
+      "lang": "en",
+      "dir": "ltr",
+      "links": 778,
+      "visible": ["Football","Basketball","Match Replays"],
+      "football_links": 291,
+      "basketball_links": 0,
+      "login": false,
+      "faq_landed": false
+    },
+    "h5": {
+      "status": 200,
+      "lang": "en",
+      "dir": "ltr",
+      "links": 579,
+      "visible": ["Football","Basketball","Home","News","My","Match Replays"],
+      "football_links": 289,
+      "basketball_links": 0,
+      "login": false,
+      "faq_landed": false
+    },
+    "ar": {
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "links": 572,
+      "visible": ["Football","Basketball","Match Replays"],
+      "football_links": 291,
+      "basketball_links": 0,
+      "login": false,
+      "faq_landed": false
+    },
+    "basket": {
+      "status": 200,
+      "lang": "en",
+      "dir": "ltr",
+      "links": 615,
+      "visible": ["Football","Basketball","Match Replays"],
+      "football_links": 0,
+      "basketball_links": 204,
+      "login": false,
+      "faq_landed": false
+    },
+    "news": {
+      "status": 200,
+      "lang": "en",
+      "dir": "ltr",
+      "links": 32,
+      "visible": [],
+      "football_links": 0,
+      "basketball_links": 0,
+      "login": false,
+      "faq_landed": false
+    },
+    "faq": {
+      "status": 200,
+      "lang": "en",
+      "dir": "ltr",
+      "links": 12,
+      "visible": [],
+      "football_links": 0,
+      "basketball_links": 0,
+      "login": false,
+      "faq_landed": false
+    }
+  },
+  "openapi_camel_service": {
+    "hash": "3ac57546cd9645528270203de84003dd720ed3bf3acd3899ca25472094107781",
+    "live": 203,
+    "orig": 197,
+    "only_live": [
+      ["GET","/camel-service/admin/init"],
+      ["GET","/camel-service/ee/sports_live/football/season/match/v2"],
+      ["GET","/camel-service/nami/video/push/stream/list"],
+      ["POST","/camel-service/admin/createMatchReplay"],
+      ["POST","/camel-service/admin/delMatchReplay"],
+      ["POST","/camel-service/admin/repairStaleFootballMatches"],
+      ["POST","/camel-service/admin/updateMatchReplay"]
+    ],
+    "only_orig": [
+      ["POST","/camel-service/ee/search/synonyms/cou"]
+    ]
+  },
+  "admin": {
+    "nav": [
+      ["UGC管理","订阅记录","/ee/ugc_management/SubAuthorRecord/index"],
+      ["UGC管理","文章购买记录","/ee/ugc_management/BuyArticleRecord/index"],
+      ["UGC管理","文章统计","/ee/ugc_management/ArticleStats/index"],
+      ["UGC管理","创作者统计","/ee/ugc_management/AuthorStats/index"],
+      ["UGC管理","文章列表","/ee/ugc_management/Article/index"],
+      ["UGC管理","文章分类","/ee/ugc_management/ArticleKind/index"],
+      ["UGC管理","创作者列表","/ee/ugc_management/Author/index"],
+      ["活动管理","充值赠币活动","/ee/activity/RechargeActivity/index"],
+      ["消息管理","推送消息","/ee/msg_management/PushMsg/index"],
+      ["联赛及球队管理","热门联赛","/ee/sports_live/HotCompetitionGroup/index"],
+      ["联赛及球队管理","屏蔽赛事视频","/ee/sports_live/BlockCompetition/index"],
+      ["商城","购买记录","/ee/sports_live/GoodsBuyRecord/index"],
+      ["商城","商品管理","/ee/sports_live/Goods/index"],
+      ["装扮管理","勋章","/ee/sports_live/DressUp/medal"],
+      ["装扮管理","头像框","/ee/sports_live/DressUp/avatar_frame"],
+      ["内容管理","客服地址管理","/admin/CsAddress/index"],
+      ["内容管理","FAQ管理","/ee/sports_live/faq/index"],
+      ["内容管理","资讯分类","/ee/sports_live/NewsKind/index"],
+      ["内容管理","资讯列表","/ee/sports_live/News/index"],
+      ["直播管理","在播管理","/router/livevideo/playing"],
+      ["直播管理","直播间封面审核","/router/livevideo/cover"],
+      ["直播管理","OBS断流白名单","/router/obs/whitelist"],
+      ["直播管理","录制配置","/router/livevideo/recordConfig"],
+      ["直播管理","主播公告管理","/ee/account/AnchorNotice/index"],
+      ["直播管理","LIVE房直播记录","/router/livevideo/record"],
+      ["直播管理","赛程白名单","/ee/sports_live/MatchWhitelist/index"],
+      ["直播管理","开播记录","/ee/studio/OpenShowRecord/index"],
+      ["体育直播","弹幕白名单","/ee/account/ChatWhiteUsers/index"],
+      ["体育直播","热门搜索","/ee/sports_live/HotSearch/index"],
+      ["体育直播","自动封禁敏感词管理","/ee/account/ForbidSensitiveWords/index"],
+      ["体育直播","敏感词管理","/ee/account/SensitiveWords/index"],
+      ["体育直播","禁言管理","/ee/account/ForbiddenUsers/index"],
+      ["体育直播","运营用户配置","/ee/account/CamelAdmin/index"],
+      ["体育直播","Banner展位管理","/ee/index/WebBanner/index"],
+      ["体育直播","赛事推流记录","/ee/sports_live/MatchStreamingRecord/index"],
+      ["体育直播","昵称敏感词管理","/ee/account/NameSensitiveWords/index"],
+      ["赛事预测","赛事预测列表","/admin/MatchForecastList/index"],
+      ["赛事预测","用户参与记录","/admin/MatchForecastUserList/index"],
+      ["赛事预测","奖励发放记录","/admin/MatchForecastRewardList/index"],
+      ["赛事预测","赛事预测风控设置","/admin/MatchForecastList/config"],
+      ["赛事预测","用户统计","/admin/MatchForecastUserStat/index"],
+      ["赛事预测","每日统计","/admin/MatchForecastDailyStat/index"],
+      ["广告管理","广告商管理","/admin/AdAdvertiser/index"],
+      ["广告管理","广告白名单","/admin/AdWhiteUser/index"],
+      ["广告管理","广告位管理","/admin/AdPosition/index"],
+      ["广告管理","广告素材管理","/admin/AdMaterial/index"],
+      ["广告管理","广告活动管理","/admin/AdActivity/index"],
+      ["赛事管理","赛事回放管理","/ee/sports_live/MatchReplay/index"],
+      ["银钻任务","任务内容","/ee/task/TaskContent/index"],
+      ["银钻任务","邀请好友记录","/ee/task/InviteRecord/index"],
+      ["银钻任务","任务完成记录","/ee/task/TaskRecord/index"],
+      ["财务管理","充值订单管理","/finance/order/index"],
+      ["财务管理","充值渠道管理","/ee/payment/PaymentContent/index"],
+      ["财务管理","绿钻流水","/ee/finance/RedDiamondLog/index"],
+      ["财务管理","提现管理","/ee/finance/WithdrawOrder/index"],
+      ["财务管理","骆驼币流水","/ee/finance/GoldDiamondLog/index"],
+      ["财务管理","银钻流水","/ee/finance/SilverDiamondLog/index"],
+      ["财务管理","用户账户","/ee/finance/SilverDiamondAccount/index"],
+      ["用户管理","举报记录","/ee/account/ReportUsers/index"],
+      ["用户管理","屏蔽记录","/ee/account/BlockSpeakRecord/index"],
+      ["用户管理","意见反馈","/ee/account/Feedback/index"],
+      ["用户管理","用户列表","/router/user/list"],
+      ["风控管理","聊天文案百名单","/ee/account/ChatWhiteText/index"],
+      ["系统管理","token管理","/ee/token/index"],
+      ["系统管理","日志管理","/router/system/log"],
+      ["系统管理","账号管理","/router/system/account"],
+      ["系统管理","角色管理","/router/system/role"],
+      ["系统管理","菜单管理","/router/system/menu"],
+      ["系统管理","版本更新","/router/system/version"]
+    ],
+    "pages_checked": ["/ee/sports_live/News/index","/ee/sports_live/faq/index","/admin/AdActivity/index","/ee/sports_live/HotCompetitionGroup/index","/ee/sports_live/BlockCompetition/index","/ee/sports_live/MatchReplay/index","/ee/ugc_management/Article/index","/ee/index/WebBanner/index","/ee/account/Feedback/index","/ee/sports_live/HotSearch/index"],
+    "page_checks": {
+      "http": 200,
+      "table_ui": true,
+      "login_form": false
+    },
+    "logout_redirect": 302,
+    "after_logout_nav": 302,
+    "lease_released": true,
+    "form_names": {
+      "/ee/sports_live/News/index": ["audit_status","createBy","kindId","language","news_id","nodes","sportType","sport_live_news_show","sport_live_news_title","top"],
+      "/ee/sports_live/faq/index": [],
+      "/admin/AdActivity/index": ["adMaterialId","adPositionId","advertiserId","displayPage","displayPlatform","id","rSubType","searchByWeight","status"],
+      "/ee/sports_live/HotCompetitionGroup/index": ["arName","competitionId","enName","id","sportType","weight"],
+      "/ee/sports_live/BlockCompetition/index": ["id","nodes"],
+      "/ee/sports_live/MatchReplay/index": [
+        "arTitle",
+        "awayTeamName",
+        "bnTitle",
+        "enTitle",
+        "enabled",
+        "esTitle",
+        "groupName",
+        "hiTitle",
+        "homeTeamName",
+        "idTitle",
+        "innerName",
+        "leagueName",
+        "matchType",
+        "playUrl",
+        "ptBrTitle",
+        "ptPtTitle",
+        "roundName",
+        "seasonEndTime",
+        "seasonStartTime",
+        "teamName",
+        "trTitle",
+        "weight"
+      ],
+      "/ee/ugc_management/Article/index": ["auditStatus","authorId","id","kindId","matchId","show","top","unlockWay"],
+      "/ee/index/WebBanner/index": ["channels","displayType","jumpContent","jumpMbContent","jumpType","nodes","orderNum","rSubType","rType"],
+      "/ee/account/Feedback/index": ["createTime1","createTime2","type"],
+      "/ee/sports_live/HotSearch/index": ["arName","enName","hiName","id","jumpType","sportType","url","weight"]
+    },
+    "form_names_scope": "2026-12-14 09:50 +08:00。仅记录 HTML 表单字段名，可能含编辑项，不据此推断查询条件。"
+  },
+  "konfi_history": [
+    ["/体育直播/直播间消息","sport_live_msg_conf"],
+    ["/体育直播/客服地址","sport_live_cs_url"],
+    ["/体育直播/历史联赛(仅查看)","sports_live_competition"],
+    ["/体育直播/热门联赛","sports_live_hot_competition"],
+    ["/体育直播/资讯","sport_live_news"],
+    ["/体育直播/球队列表(仅查看)","sports_live_team"],
+    ["/体育直播/ins中转页面","sport_live_ins"],
+    ["/体育直播/推赛事流用户","sports_live_fbstream_user"],
+    ["/体育直播/联赛简介","sports_live_competition_info"],
+    ["/体育直播/赛事分类","sports_live_competition_type"],
+    ["/体育直播/联赛聚合页","sports_live_competition_agg_page"],
+    ["/体育直播/热门球队","sports_live_hot_team"],
+    ["/体育直播/屏蔽联赛配置","sports_live_block_competition_match"],
+    ["/体育直播/友情链接","sports_live_friends_link"],
+    ["/体育直播/球队简介","sports_live_team_info"],
+    ["/体育直播/球队多语言配置","sports_live_team_multi_lang"],
+    ["/体育直播/联赛多语言配置","sports_live_competition_multi_lang"],
+    ["/体育直播/球员资料描述","sports_live_player_describe"],
+    ["/体育直播/热门球员","sports_live_hot_player"],
+    ["/体育直播/直播间关注配置","sport_live_follow_conf"],
+    ["/体育直播/ugc白名单","ugc_white"],
+    ["/体育直播/世界杯telegram配置","sport_live_worldcup_telegram"],
+    ["/体育直播/配置参数","sport_live_setting"],
+    ["/体育直播/Script脚本","sport_live_ad_scripts"],
+    ["/体育直播/广告-Popunder地区次数配置","ads_popunder_region_count_config"],
+    ["/体育直播/全局点击 Script Ad","global_click_script_ad"],
+    ["/赛事管理/赛事回放管理","sports_match_replay"]
+  ],
+  "history_sources": {
+    "ad-pair": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#controls/ads",
+    "admin": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#admin",
+    "db": "docs/aiqe/v1.6/Product-E2E-Test5.md",
+    "favorite": "test-platform-v2/work-logs/evidence/batch-122/cases/userend/personal-center.json",
+    "feedback": "test-platform-v2/work-logs/evidence/batch-122/cases/userend/personal-center.json",
+    "konfi": "test-platform-v2/work-logs/evidence/batch-110/konfi-inventory-sports.json",
+    "logs": "docs/测试平台全功能验收文档-环境链接与账号汇总.md",
+    "mirrors": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#entrypoints",
+    "navigation": "test-platform-v2/work-logs/evidence/batch-122/cases/userend/home.json",
+    "policy": "packs/cameltv-sports/project.yaml",
+    "recall": "test-platform-v2/work-logs/evidence/batch-122/cases/userend/chat.json",
+    "runs": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#historical_run_sample",
+    "site": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#browser",
+    "news-pair": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#controls/admin_news",
+    "news-visible": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#controls/news_visible",
+    "join-sample": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#controls/catalogue_joins",
+    "locale-matrix": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#controls/locale_matrix",
+    "football-smoke": "packs/cameltv-sports/knowledge/evidence/test5-20261214.json#controls/football_smoke"
+  },
+  "historical_run_sample": {
+    "environment": "test",
+    "pack": "cameltv-sports",
+    "source": "local qa_agent_runs",
+    "cutoff_utc_exclusive": "2026-12-14T01:00:00Z",
+    "total": 120,
+    "modes": {
+      "suite": {
+        "PASS": 7,
+        "BLOCKED": 1,
+        "FAIL": 3
+      },
+      "explore": {
+        "FAIL": 2
+      },
+      "patrol": {
+        "BLOCKED": 2,
+        "PASS": 2
+      },
+      "nl_dispatch": {
+        "PASS": 6
+      },
+      "react_agent": {
+        "PASS": 4,
+        "FAIL": 3
+      },
+      "schedule": {
+        "PASS": 75,
+        "FAIL": 13,
+        "PARTIAL": 2
+      }
+    },
+    "errors_by_step": {
+      "AUTH_UNAVAILABLE": 4,
+      "MATRIX_PATROL_FAILED": 14,
+      "EXPLORE_ANOMALY": 5,
+      "ASSERTION_FAILED": 3,
+      "CROSS_END_UNVERIFIABLE": 2,
+      "BROWSER_ERROR": 1,
+      "AGENT_FAIL": 7,
+      "DYNAMIC_DATA_UNAVAILABLE": 1
+    },
+    "react_pass_final_tool_error": 2,
+    "analysis": {
+      "window_utc": ["2026-12-10 02:04:01.827996","2026-12-14 00:17:33.599397"],
+      "time_unit": "seconds",
+      "modes": {
+        "explore": {
+          "n": 2,
+          "outcomes": {
+            "FAIL": 2
+          },
+          "elapsed_s": {
+            "n": 2,
+            "median": 30.97,
+            "p95": 40.82,
+            "total": 61.9
+          }
+        },
+        "nl_dispatch": {
+          "n": 6,
+          "outcomes": {
+            "PASS": 6
+          },
+          "elapsed_s": {
+            "n": 6,
+            "median": 7.62,
+            "p95": 12.95,
+            "total": 49.9
+          }
+        },
+        "patrol": {
+          "n": 4,
+          "outcomes": {
+            "BLOCKED": 2,
+            "PASS": 2
+          },
+          "elapsed_s": {
+            "n": 4,
+            "median": 1.69,
+            "p95": 11.08,
+            "total": 14.5
+          }
+        },
+        "react_agent": {
+          "n": 7,
+          "outcomes": {
+            "PASS": 4,
+            "FAIL": 3
+          },
+          "elapsed_s": {
+            "n": 7,
+            "median": 43.83,
+            "p95": 50.3,
+            "total": 281.1
+          }
+        },
+        "schedule": {
+          "n": 90,
+          "outcomes": {
+            "PASS": 75,
+            "FAIL": 13,
+            "PARTIAL": 2
+          },
+          "elapsed_s": {
+            "n": 90,
+            "median": 5.99,
+            "p95": 14.7,
+            "total": 647.1
+          }
+        },
+        "suite": {
+          "n": 11,
+          "outcomes": {
+            "PASS": 7,
+            "BLOCKED": 1,
+            "FAIL": 3
+          },
+          "elapsed_s": {
+            "n": 11,
+            "median": 8.24,
+            "p95": 13.76,
+            "total": 82.5
+          }
+        }
+      },
+      "suites": {
+        "multi-site-i18n": {
+          "n": 14,
+          "outcomes": {
+            "FAIL": 14
+          },
+          "elapsed_s": {
+            "n": 14,
+            "median": 10.57,
+            "p95": 18.49,
+            "total": 149.5
+          }
+        },
+        "smoke-core": {
+          "n": 81,
+          "outcomes": {
+            "PASS": 79,
+            "PARTIAL": 2
+          },
+          "elapsed_s": {
+            "n": 81,
+            "median": 5.86,
+            "p95": 9.53,
+            "total": 537.1
+          }
+        },
+        "admin-66-menus": {
+          "n": 5,
+          "outcomes": {
+            "BLOCKED": 3,
+            "PASS": 2
+          },
+          "elapsed_s": {
+            "n": 5,
+            "median": 0.01,
+            "p95": 11.08,
+            "total": 18
+          }
+        },
+        "cross-end-sync": {
+          "n": 1,
+          "outcomes": {
+            "FAIL": 1
+          },
+          "elapsed_s": {
+            "n": 1,
+            "median": 0.08,
+            "p95": 0.08,
+            "total": 0.1
+          }
+        },
+        "ads-compliance": {
+          "n": 2,
+          "outcomes": {
+            "PASS": 2
+          },
+          "elapsed_s": {
+            "n": 2,
+            "median": 2.54,
+            "p95": 3.37,
+            "total": 5.1
+          }
+        },
+        "sports-extended-27": {
+          "n": 5,
+          "outcomes": {
+            "PASS": 5
+          },
+          "elapsed_s": {
+            "n": 5,
+            "median": 11.2,
+            "p95": 13.76,
+            "total": 54
+          }
+        }
+      },
+      "actions": {
+        "call_readonly_api": 8,
+        "inspect_cached_data": 6,
+        "cross_check_datasets": 2,
+        "finish": 2,
+        "inspect_live_page": 4,
+        "browser_execute_flow": 3,
+        "run_declarative_suite": 3,
+        "error": 5,
+        "search_knowledge_and_requirements": 5,
+        "search_api_catalog": 19,
+        "call_authenticated_api": 2
+      },
+      "first_observation_turn": [
+        1,
+        1,
+        6,
+        5,
+        5,
+        4,
+        6
+      ],
+      "repeat_lookups_exact": 0,
+      "matrix": {
+        "checks": 406,
+        "failures": 56,
+        "by_site": [
+          {
+            "site": "bball.is",
+            "locale": "es",
+            "issue": "http_404",
+            "n": 14
+          },
+          {
+            "site": "camel1_g6(camello)",
+            "locale": "en",
+            "issue": "http_404",
+            "n": 14
+          },
+          {
+            "site": "camel1_id(camelscore.id)",
+            "locale": "en",
+            "issue": "http_404",
+            "n": 14
+          },
+          {
+            "site": "camel1_id(camelscore.id)",
+            "locale": "id",
+            "issue": "redirect_loop",
+            "n": 14
+          }
+        ]
+      }
+    }
+  }
+}

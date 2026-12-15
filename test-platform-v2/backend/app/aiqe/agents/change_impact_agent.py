@@ -80,7 +80,7 @@ class ChangeImpactAgent(BaseAgent):
         self._expected = compute_impact(files)
         return self.run(str({"files": files, "rule_baseline": self._expected}))
 
-    def gather_tool_evidence(self, executor: Any) -> dict[str, Any]:
+    def gather_tool_evidence(self, executor: Any, *, query: str = "") -> dict[str, Any]:
         references = executor.references or {}
         evidence: dict[str, Any] = {
             "requirements": executor.safe_call("read_requirements"),

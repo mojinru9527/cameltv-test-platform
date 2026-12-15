@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import yaml
 
 from app.qa_agent.schema import (
     AuthProfile,
+    BusinessScenario,
     EnvironmentProfile,
     ProjectPackConfig,
     ResolverSpec,
@@ -54,6 +56,42 @@ def _load_yaml_file(path: Path) -> dict[str, Any]:
     return data
 
 
+@lru_cache(maxsize=32)
+def _scenario_bundle(text: str) -> tuple[BusinessScenario, ...]:
+    # Content-keyed so replacing a file never leaves an old rule in memory.
+    raw = yaml.safe_load(text)
+    if not isinstance(raw, dict) or not isinstance(raw.get("business_rules"), list):
+        raise ValueError("Expected business_rules list in knowledge/rules")
+    return tuple(BusinessScenario.model_validate(item) for item in raw["business_rules"])
+
+
+def _load_sources(pack_dir: Path) -> SourceConfig:
+    sources = SourceConfig.model_validate(_load_yaml_file(pack_dir / "sources.yaml"))
+    root = pack_dir / "knowledge"
+    if not (root / "rules").resolve().is_relative_to(pack_dir.resolve()):
+        raise ValueError("Business scenarios must remain inside the pack")
+    seen = {r.get("id") for r in sources.business_rules}
+    by_id: dict[str, dict[str, Any]] = {}
+    for path in sorted((root / "rules").glob("*.yaml")):
+        if path.is_symlink():
+            raise ValueError("Business scenarios must be local files")
+        for rule in _scenario_bundle(path.read_text(encoding="utf-8")):
+            if rule.id in seen:
+                raise ValueError(f"Duplicate business rule {rule.id} in {path.name}")
+            seen.add(rule.id)
+            by_id[rule.id] = rule.model_dump(exclude_defaults=True)
+            sources.business_rules.append(by_id[rule.id])
+    links = pack_dir / "knowledge" / "case_links.json"
+    if links.is_file() and not links.is_symlink():
+        for ref, rule_id in json.loads(links.read_text(encoding="utf-8")).items():
+            if rule_id not in by_id or not re.fullmatch(
+                r"(?:C:[\w/-]+#[\w-]+|[LV]:TC\d+-[\w-]+|F:FINAL-[\w-]+)", ref,
+            ):
+                raise ValueError(f"Invalid business case link {ref} -> {rule_id}")
+            by_id[rule_id].setdefault("case_refs", []).append(ref)
+    return sources
+
+
 def load_pack_from_dir(pack_dir: Path) -> ProjectPackConfig:
     """Load one standardized Project Pack directory into a validated ProjectPackConfig."""
     project_raw = _load_yaml_file(pack_dir / "project.yaml")
@@ -62,7 +100,6 @@ def load_pack_from_dir(pack_dir: Path) -> ProjectPackConfig:
 
     auth_raw = _load_yaml_file(pack_dir / "auth.yaml")
     resolvers_raw = _load_yaml_file(pack_dir / "resolvers.yaml")
-    sources_raw = _load_yaml_file(pack_dir / "sources.yaml")
 
     environments: dict[str, EnvironmentProfile] = {}
     for env_key, env_val in (project_raw.get("environments") or {}).items():
@@ -100,7 +137,7 @@ def load_pack_from_dir(pack_dir: Path) -> ProjectPackConfig:
         risk_policy=RiskPolicyConfig.model_validate(project_raw.get("risk_policy") or {}),
         auth_profiles=auth_profiles,
         resolvers=resolvers,
-        sources=SourceConfig.model_validate(sources_raw or {}),
+        sources=_load_sources(pack_dir),
         suites=suites,
         pack_dir=str(pack_dir),
     )

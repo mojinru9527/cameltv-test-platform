@@ -20,19 +20,23 @@ import json
 import os
 import re
 import time
+import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.aiqe.services.evidence_redactor import redact
+from app.qa_agent.admin_navigation import check_page, select_visible_menus
+from app.qa_agent.dataset_relations import compare_catalogues
 from app.qa_agent.pack_loader import interpolate, json_path_get, stable_digest
 from app.qa_agent.risk_policy import normalize_origin
 from app.qa_agent.schema import (
-    AdminMenuItem,
     AssertionSpec,
     AuthProfile,
     ProjectPackConfig,
@@ -43,7 +47,8 @@ from app.qa_agent.schema import (
 
 _UNDEFINED_IFRAME_RE = re.compile(r"""<iframe[^>]+src=["']https?://undefined/""", re.IGNORECASE)
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
-_HTML_DIR_RE = re.compile(r"""<html[^>]*\bdir=["']([^"']+)["']""", re.IGNORECASE)
+_HTML_DIR_RE = re.compile(r"""<html\b[^>]*\sdir\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_HTML_LANG_RE = re.compile(r"""<html\b[^>]*\slang\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
 
 def default_artifacts_root() -> Path:
@@ -129,17 +134,23 @@ def _evaluate_assertion(
         passed = status_code in expected_list
     elif kind == "json_path_eq":
         actual = json_path_get(body_json, spec.path)
-        passed = actual == spec.expected
+        passed = type(actual) is type(spec.expected) and actual == spec.expected
     elif kind == "json_path_in":
         actual = json_path_get(body_json, spec.path)
         expected_list = spec.expected if isinstance(spec.expected, list) else [spec.expected]
         passed = actual in expected_list
     elif kind == "json_path_exists":
-        actual = json_path_get(body_json, spec.path)
-        passed = actual is not None
+        value = json_path_get(body_json, spec.path)
+        passed = value is not None
+        actual = type(value).__name__ if passed else None
+    elif kind == "json_path_is_object":
+        value = json_path_get(body_json, spec.path)
+        actual = type(value).__name__
+        passed = isinstance(value, dict)
     elif kind == "json_path_not_empty":
-        actual = json_path_get(body_json, spec.path)
-        passed = bool(actual)
+        value = json_path_get(body_json, spec.path)
+        passed = bool(value.strip()) if isinstance(value, str) else bool(value)
+        actual = "nonempty" if passed else "empty"
     elif kind == "body_not_truncated":
         actual = not body_truncated
         passed = not body_truncated
@@ -286,11 +297,27 @@ def _default_browser_visit(
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         context = browser.new_context(
-            viewport=viewport or {"width": 1440, "height": 900},
+            viewport={"width": (viewport or {}).get("width", 1440), "height": (viewport or {}).get("height", 900)},
             extra_http_headers=headers or {},
             service_workers="block",
         )
         page = context.new_page()
+        # Passive link sampling only needs the document and its presentation.
+        # Do not navigate the sampled URL or trigger page-side writes/analytics.
+        if any(a.get("type") == "read_link" for a in actions):
+            origin = normalize_origin(url)
+
+            def passive_read(route: Any) -> None:
+                req = route.request
+                if (
+                    req.method == "GET" and normalize_origin(req.url) == origin
+                    and req.resource_type in {"document", "stylesheet", "font", "image"}
+                ):
+                    route.continue_()
+                else:
+                    route.abort()
+
+            context.route("**/*", passive_read)
         page.on("console", lambda msg: obs["console_errors"].append(msg.text[:300]) if msg.type == "error" else None)
         page.on(
             "response",
@@ -335,6 +362,22 @@ def _default_browser_visit(
                     page.wait_for_selector(sel, timeout=min(10000, timeout_ms))
                 elif act_type == "wait_ms":
                     page.wait_for_timeout(int(action.get("ms") or 500))
+                elif act_type in {"read_link", "observe_link"} and sel:
+                    # Compare the link's last path component, never its rank,
+                    # query string or a title shared by two different entries.
+                    obs["link"] = page.locator(sel).evaluate_all(
+                        """(elements, wanted) => {
+                            for (const a of elements) {
+                                if (a.tagName !== 'A' || a.origin !== location.origin ||
+                                    !a.getClientRects().length || getComputedStyle(a).visibility !== 'visible') continue;
+                                const key = a.pathname.split('/').filter(Boolean).pop() || '';
+                                const title = (a.innerText || '').trim().split('\\n')[0].trim();
+                                if (key && title && (wanted === null || wanted === key)) return {key, title};
+                            }
+                            return null;
+                        }""",
+                        action.get("key"),
+                    )
 
             obs["final_url"] = page.url
             obs["title"] = page.title()
@@ -464,6 +507,11 @@ class DeclarativeScenarioRunner:
         env_profile = pack.environments.get(env_name)
         env_vars = env_profile.model_dump() if env_profile else {}
         runtime_vars: dict[str, Any] = {**suite.variables, **(extra_vars or {})}
+        # A bound business ID is only evidence when observed in this run. Never
+        # satisfy a required observation from suite defaults or caller input.
+        observed = {key for step in suite.steps for key in step.requires_observations}
+        for key in observed:
+            runtime_vars.pop(key, None)
         secrets: list[str] = []
         recorder = ArtifactRecorder(run_id, self._artifacts_root, secrets=secrets)
         allowed_origins = {normalize_origin(o) for o in pack.target_boundary.allowed_origins if normalize_origin(o)}
@@ -473,6 +521,8 @@ class DeclarativeScenarioRunner:
                     allowed_origins.add(normalize_origin(u))
 
         cases: list[dict[str, Any]] = []
+        # Separate from interpolation variables. A caller cannot supply a cached response.
+        datasets: dict[str, tuple[Any, str]] = {}
         auth_sessions: dict[str, dict[str, Any]] = {}
         cancelled = False
         total_steps = len(suite.steps)
@@ -501,7 +551,14 @@ class DeclarativeScenarioRunner:
                     allowed_origins=allowed_origins,
                     auth_sessions=auth_sessions,
                     is_prod=bool(env_profile and env_profile.is_production),
+                    datasets=datasets,
                 )
+                if result["outcome"] != "PASS" and observed:
+                    outputs = set(step.extract)
+                    if step.kind == "resolve" and step.resolver_name in pack.resolvers:
+                        outputs.update(pack.resolvers[step.resolver_name].bind_fields)
+                    for key in outputs & observed:
+                        runtime_vars.pop(key, None)
                 cases.append(result)
                 if on_step_progress:
                     shot_art = next(
@@ -548,12 +605,15 @@ class DeclarativeScenarioRunner:
         teardown_verified = (
             all(tr.get("outcome") == "PASS" for tr in teardown_results) if teardown_results else True
         )
+        auth_cleanup_verified = all(item.get("logout_verified") is True for item in cleanup_summary)
         if cancelled:
             overall = "CANCELED"
         elif total == 0:
             overall = "BLOCKED"
-        elif failed > 0:
+        elif failed > 0 or not teardown_verified:
             overall = "FAIL"
+        elif not auth_cleanup_verified:
+            overall = "BLOCKED"
         elif blocked > 0:
             overall = "PARTIAL" if passed > 0 else "BLOCKED"
         else:
@@ -573,6 +633,11 @@ class DeclarativeScenarioRunner:
                 "environment": env_name,
                 "vars_bound": sorted(runtime_vars.keys()),
                 "auth_cleanup": cleanup_summary,
+                "cleanup_errors": [
+                    key for key, ok in (
+                        ("TEARDOWN_NOT_VERIFIED", teardown_verified), ("LOGOUT_NOT_VERIFIED", auth_cleanup_verified)
+                    ) if not ok
+                ],
                 "teardown_count": len(teardown_results),
                 "teardown_verified": teardown_verified,
                 "teardown_results": teardown_results,
@@ -614,8 +679,8 @@ class DeclarativeScenarioRunner:
                             secrets.extend([v for v in (ucode, scode) if len(v) >= 4])
                             login_hdrs = {"Referer": f"{admin_url}/main", "User-Agent": "Mozilla/5.0"}
                             with self._http_client_factory(20) as client:
-                                client.get(f"{admin_url}/login", headers=login_hdrs)
-                                resp = client.post(f"{admin_url}/login", data={"userCode": ucode, "smsCode": scode}, headers=login_hdrs)
+                                client.get(f"{admin_url}/login", headers=login_hdrs, follow_redirects=False)
+                                resp = client.post(f"{admin_url}/login", data={"userCode": ucode, "smsCode": scode}, headers=login_hdrs, follow_redirects=False)
                                 try:
                                     ljson = resp.json()
                                 except ValueError:
@@ -650,9 +715,9 @@ class DeclarativeScenarioRunner:
         login_url = interpolate(profile.login_url, env_vars=env_vars, runtime_vars=runtime_vars)
         payload = interpolate(profile.payload_template, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets)
         with self._http_client_factory(20) as client:
-            resp = client.request(profile.method.upper(), login_url, headers=headers, json=payload if payload else None)
+            resp = client.request(profile.method.upper(), login_url, headers=headers, json=payload if payload else None, follow_redirects=False)
             recorder.save_json(f"auth_{profile_name}", "login.json", "auth", {"url": login_url, "status": resp.status_code})
-            if resp.status_code >= 400:
+            if not resp.is_success:
                 raise PermissionError(f"AUTH_LOGIN_FAILED: HTTP {resp.status_code} at {login_url}")
             token = ""
             try:
@@ -685,20 +750,45 @@ class DeclarativeScenarioRunner:
         results: list[dict[str, Any]] = []
         for name, state in auth_sessions.items():
             profile: AuthProfile = state["profile"]
-            if not profile.cleanup_required or not state.get("logged_in") or not profile.logout_url:
+            if not profile.cleanup_required or not state.get("logged_in"):
                 continue
-            logout_url = interpolate(profile.logout_url, env_vars=env_vars, runtime_vars=runtime_vars)
+            record: dict[str, Any] = {"profile": name, "logout_verified": False}
+            results.append(record)
             try:
+                logout_url = interpolate(profile.logout_url, env_vars=env_vars, runtime_vars=runtime_vars)
+                verify_url = interpolate(profile.verify_url, env_vars=env_vars, runtime_vars=runtime_vars)
+                auth_url = env_vars.get("admin_url") if profile.kind == "cookie_state" else interpolate(
+                    profile.login_url, env_vars=env_vars, runtime_vars=runtime_vars,
+                )
+                origin = normalize_origin(str(auth_url or ""))
+                if not origin or normalize_origin(logout_url) != origin or (
+                    verify_url and normalize_origin(verify_url) != origin
+                ):
+                    record["error"] = "LOGOUT_ENDPOINT_UNAVAILABLE"
+                    continue
+                headers = state.get("headers") or {}
                 with self._http_client_factory(15) as client:
-                    if profile.kind == "cookie_state":
-                        resp = client.get(logout_url, headers=state.get("headers") or {})
-                    else:
-                        resp = client.post(logout_url, headers=state.get("headers") or {})
-                verified = resp.status_code < 400
-                recorder.save_json(f"cleanup_{name}", "logout.json", "auth_cleanup", {"url": logout_url, "status": resp.status_code, "verified": verified})
-                results.append({"profile": name, "logout_verified": verified, "status_code": resp.status_code})
+                    method = "GET" if profile.kind == "cookie_state" else "POST"
+                    resp = client.request(method, logout_url, headers=headers, follow_redirects=False)
+                    record["status_code"] = resp.status_code
+                    if verify_url and (resp.is_success or resp.is_redirect):
+                        # Re-probe the protected route with the original session, not an
+                        # anonymous session produced by the logout response's Set-Cookie.
+                        client.cookies.clear()
+                        after = client.get(verify_url, headers=headers, follow_redirects=False)
+                        record["verify_status_code"] = after.status_code
+                        location = urljoin(verify_url, after.headers.get("location", ""))
+                        record["logout_verified"] = after.status_code in (401, 403) or (
+                            after.is_redirect and normalize_origin(location) == origin
+                            and urlsplit(location).path.rstrip("/").endswith("/login")
+                        )
+                    elif not verify_url:
+                        record["logout_verified"] = resp.is_success and (
+                            resp.status_code == 204 or check_page(resp)[0] == "PASS"
+                        )
+                recorder.save_json(f"cleanup_{name}", "logout.json", "auth_cleanup", record)
             except Exception as exc:
-                results.append({"profile": name, "logout_verified": False, "error": str(exc)})
+                record.update(logout_verified=False, error=type(exc).__name__)
         return results
 
     def _execute_step(
@@ -713,8 +803,20 @@ class DeclarativeScenarioRunner:
         allowed_origins: set[str],
         auth_sessions: dict[str, dict[str, Any]],
         is_prod: bool,
+        datasets: dict[str, tuple[Any, str]] | None = None,
     ) -> dict[str, Any]:
         started = time.perf_counter()
+        missing = [key for key in step.requires_observations
+                   if runtime_vars.get(key) is None or not str(runtime_vars[key]).strip()]
+        # A field comparison can still report the independent pairs that were
+        # observed. Missing sides are marked UNVERIFIABLE by the comparator.
+        if missing and not (step.kind == "cross_end_check" and step.patrol_config and step.patrol_config.field_mappings):
+            return {
+                "case_id": step.id, "title": step.title, "kind": step.kind, "platform": step.platform,
+                "outcome": "BLOCKED", "error_code": "OBSERVATION_REQUIRED",
+                "reasons": ["缺少本轮前置取样 " + "、".join(missing)],
+                "assertions": [], "artifact_ids": [], "duration_ms": 0,
+            }
         try:
             auth_headers = self._ensure_auth(
                 pack,
@@ -742,15 +844,19 @@ class DeclarativeScenarioRunner:
         if step.kind == "resolve":
             out = self._run_resolve(pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder)
         elif step.kind == "http":
-            out = self._run_http(pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder, allowed_origins)
+            out = self._run_http(
+                pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder, allowed_origins, datasets,
+            )
         elif step.kind == "browser":
             out = self._run_browser(pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder, allowed_origins)
         elif step.kind == "admin_menu_patrol":
-            out = self._run_admin_menu_patrol(pack, step, env_vars, runtime_vars, auth_headers, recorder)
+            out = self._run_admin_menu_patrol(pack, step, env_vars, runtime_vars, auth_headers, recorder, allowed_origins)
         elif step.kind == "matrix_patrol":
-            out = self._run_matrix_patrol(pack, step, env_vars, runtime_vars, auth_headers, recorder, is_prod)
+            out = self._run_matrix_patrol(pack, step, env_vars, runtime_vars, recorder, is_prod, allowed_origins)
         elif step.kind == "ads_compliance":
             out = self._run_ads_compliance(pack, step, env_vars, runtime_vars, auth_headers, recorder, allowed_origins)
+        elif step.kind == "cross_end_check" and step.patrol_config and step.patrol_config.dataset_relations:
+            out = self._run_dataset_check(pack, step, datasets or {}, recorder)
         elif step.kind == "cross_end_check":
             out = self._run_cross_end_check(step, runtime_vars, recorder)
         else:
@@ -800,13 +906,19 @@ class DeclarativeScenarioRunner:
                 params[spec.date_param] = (now_local + timedelta(days=offset)).strftime(spec.date_format)
             try:
                 with self._http_client_factory(step.timeout_seconds) as client:
-                    resp = client.request(spec.method.upper(), url, params=params, headers=headers)
-                if resp.status_code >= 400:
+                    resp = client.request(spec.method.upper(), url, params=params, headers=headers, follow_redirects=False)
+                if not resp.is_success:
                     last_error = f"HTTP {resp.status_code} from {url}"
                     continue
                 if len(resp.content) > pack.target_boundary.max_response_bytes:
                     return {"outcome": "BLOCKED", "error_code": "RESPONSE_TRUNCATED", "reasons": ["Resolver response exceeded budget"], "assertions": [], "artifact_ids": []}
                 payload = resp.json()
+                envelope = pack.sources.response_checks.get(f"{spec.method.upper()} {urlsplit(url).path}")
+                if envelope and (not isinstance(payload, dict) or not all(
+                    type(payload.get(k)) is type(v) and payload.get(k) == v for k, v in envelope.items()
+                )):
+                    last_error = "Resolver response did not satisfy the expected business status"
+                    continue
                 raw_items = json_path_get(payload, spec.items_path)
                 candidates = _collect_nested_items(raw_items, spec.nested_list_key)
                 matched = [c for c in candidates if _matches_filters(c, spec.filters)]
@@ -833,10 +945,12 @@ class DeclarativeScenarioRunner:
         auth_headers: dict[str, str],
         recorder: ArtifactRecorder,
         allowed_origins: set[str],
+        datasets: dict[str, tuple[Any, str]] | None = None,
     ) -> dict[str, Any]:
         url = interpolate(step.url, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets)
         params = interpolate(step.params, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets)
         body = interpolate(step.json_body, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets) if step.json_body is not None else None
+        form = interpolate(step.form_body, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets)
         headers = {**pack.target_boundary.default_headers, **step.headers, **auth_headers}
         headers = interpolate(headers, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets)
         art_ids: list[str] = []
@@ -844,7 +958,11 @@ class DeclarativeScenarioRunner:
         t0 = time.perf_counter()
         try:
             with self._http_client_factory(step.timeout_seconds) as client:
-                resp = client.request(step.method.upper(), url, params=params or None, json=body, headers=headers)
+                payload = {"data": form} if form is not None else {"json": body}
+                resp = client.request(
+                    step.method.upper(), url, params=params or None, headers=headers,
+                    follow_redirects=False, **payload,
+                )
         except Exception as exc:
             art = recorder.save_json(step.id, "http_error.json", "http_error", {"url": url, "method": step.method, "error": str(exc)})
             return {"outcome": "BLOCKED", "error_code": "NETWORK_ERROR", "reasons": [str(exc)], "assertions": [], "artifact_ids": [art["id"]]}
@@ -857,8 +975,13 @@ class DeclarativeScenarioRunner:
         except ValueError:
             body_json = None
 
-        req_art = recorder.save_json(step.id, "request.json", "http_request", {"method": step.method, "url": url, "params": params, "headers": headers, "json": body})
-        resp_art = recorder.save_json(step.id, "response.json", "http_response", {"status_code": resp.status_code, "latency_ms": latency_ms, "truncated": truncated, "body": body_json if body_json is not None else raw_text[:4000]})
+        req_art = recorder.save_json(step.id, "request.json", "http_request", {
+            "method": step.method, "url": url, "params": params, "headers": headers, **payload,
+        })
+        resp_art = recorder.save_json(step.id, "response.json", "http_response", {
+            "status_code": resp.status_code, "latency_ms": latency_ms, "truncated": truncated,
+            "body": (body_json if body_json is not None else raw_text[:4000]) if step.save_response_body else None,
+        })
         art_ids.extend([req_art["id"], resp_art["id"]])
 
         extracted: dict[str, Any] = {}
@@ -887,6 +1010,19 @@ class DeclarativeScenarioRunner:
             for a in step.assertions
         ]
         failed_asserts = [a for a in assertions if a["status"] != "PASS"]
+        request_key = f"{step.method.upper()} {urlsplit(url).path}"
+        if datasets is not None and any(
+            request_key in (rel.subject_api, rel.reference_api) for rel in pack.sources.dataset_relations.values()
+        ):
+            datasets.pop(request_key, None)
+            expected = pack.sources.response_checks.get(request_key)
+            if (
+                not failed_asserts and resp.is_success and isinstance(body_json, dict)
+                and normalize_origin(url) == normalize_origin(env_vars.get("api_url") or "")
+                and not (urlsplit(url).query or params or body or form or step.headers or step.auth_profile)
+                and expected and all(type(body_json.get(k)) is type(v) and body_json.get(k) == v for k, v in expected.items())
+            ):
+                datasets[request_key] = (body_json, datetime.now(UTC).isoformat())
         return {
             "outcome": "FAIL" if failed_asserts else "PASS",
             "error_code": "ASSERTION_FAILED" if failed_asserts else "",
@@ -941,6 +1077,15 @@ class DeclarativeScenarioRunner:
         obs_art = recorder.save_json(step.id, "browser_obs.json", "browser_observation", obs)
         art_ids.append(obs_art["id"])
 
+        # observe_link records an optional sample during a normal browser
+        # health check. read_link is a separate, passive, required probe.
+        link_actions = {a.get("type") for a in step.actions} & {"read_link", "observe_link"}
+        has_link = bool(obs.get("link")) and normalize_origin(obs.get("final_url") or "") == normalize_origin(url)
+        if link_actions and has_link:
+            for var_key, path in step.extract.items():
+                if path in {"link.key", "link.title"}:
+                    runtime_vars[var_key] = json_path_get(obs, path)
+
         assertions = [
             _evaluate_assertion(
                 a.model_copy(
@@ -957,6 +1102,12 @@ class DeclarativeScenarioRunner:
             for a in step.assertions
         ]
         failed_asserts = [a for a in assertions if a["status"] != "PASS"]
+        if not failed_asserts and "read_link" in link_actions and not has_link:
+            return {
+                "outcome": "BLOCKED", "error_code": "LINK_SAMPLE_UNAVAILABLE",
+                "reasons": ["未取得同源可见目标链接，不能比较同一对象"],
+                "assertions": assertions, "artifact_ids": art_ids,
+            }
         return {
             "outcome": "FAIL" if failed_asserts else "PASS",
             "error_code": "BROWSER_ASSERTION_FAILED" if failed_asserts else "",
@@ -974,129 +1125,88 @@ class DeclarativeScenarioRunner:
         runtime_vars: dict[str, Any],
         auth_headers: dict[str, str],
         recorder: ArtifactRecorder,
+        allowed_origins: set[str],
     ) -> dict[str, Any]:
         cfg = step.patrol_config
         if not cfg or (not cfg.menus and not cfg.nav_api_url):
             return {"outcome": "BLOCKED", "error_code": "EMPTY_PATROL_CONFIG", "reasons": ["No admin menus configured"], "assertions": [], "artifact_ids": []}
         base_url = interpolate(cfg.admin_base_url or env_vars.get("admin_url", ""), env_vars=env_vars, runtime_vars=runtime_vars).rstrip("/")
-        menus = list(cfg.menus[: cfg.max_menus])
+        origin = normalize_origin(base_url)
+        if not origin or origin not in allowed_origins or (
+            cfg.require_live_nav and origin != normalize_origin(str(env_vars.get("admin_url") or ""))
+        ):
+            return {"outcome": "BLOCKED", "error_code": "ADMIN_ORIGIN_UNAVAILABLE",
+                    "reasons": ["后台来源不在允许范围内"], "assertions": [], "artifact_ids": []}
+        headers = {**pack.target_boundary.default_headers, **auth_headers}
         menu_results: list[dict[str, Any]] = []
-        failed_items: list[str] = []
-
+        reasons: list[str] = []
+        source = "static"
+        menus = list(cfg.menus[: cfg.max_menus])
+        discovered = len(cfg.menus)
         with self._http_client_factory(step.timeout_seconds) as client:
-            if cfg.nav_api_url:
+            if cfg.nav_api_url or cfg.require_live_nav:
                 nav_url = interpolate(cfg.nav_api_url, env_vars=env_vars, runtime_vars=runtime_vars)
-                try:
-                    nav_resp = client.get(nav_url, headers={**pack.target_boundary.default_headers, **auth_headers})
-                    if nav_resp.status_code == 200:
-                        nav_json = nav_resp.json()
-                        discovered: list[Any] = []
-
-                        def _walk(node: Any, parent: str = "") -> None:
-                            if isinstance(node, list):
-                                for it in node:
-                                    _walk(it, parent)
-                            elif isinstance(node, dict):
-                                if "items" in node and isinstance(node["items"], list) and "title" not in node:
-                                    _walk(node["items"], parent)
-                                    return
-                                if "data" in node and isinstance(node["data"], (list, dict)) and "title" not in node:
-                                    _walk(node["data"], parent)
-                                    return
-                                title = str(node.get("title") or node.get("name") or "").strip()
-                                href = str(node.get("href") or node.get("url") or node.get("path") or "").strip()
-                                children = node.get("children") or node.get("child") or []
-                                if href and href not in {"#", "javascript:;", "javascript:void(0)"}:
-                                    discovered.append(
-                                        AdminMenuItem(
-                                            domain_id=parent[:12] or "NAV",
-                                            domain_name=parent or "Root",
-                                            menu_name=title or href,
-                                            path=href,
-                                        )
-                                    )
-                                if isinstance(children, list) and children:
-                                    _walk(children, title or parent)
-
-                        _walk(nav_json)
-                        valid_discovered = [d for d in discovered if d is not None]
-                        if valid_discovered:
-                            menus = valid_discovered[: cfg.max_menus]
-                except Exception:
-                    pass
+                source, menus, discovered = "navigation", [], 0
+                if normalize_origin(nav_url) == origin:
+                    try:
+                        nav_resp = client.get(nav_url, headers=headers, follow_redirects=False)
+                        if nav_resp.status_code == 200 and check_page(nav_resp)[0] == "PASS":
+                            menus, discovered = select_visible_menus(nav_resp.json(), cfg)
+                    except (httpx.HTTPError, ValueError, RecursionError):
+                        reasons.append("读取角色导航失败")
+                if not discovered:
+                    reasons.append("当前角色导航不可用或为空，未使用静态清单兜底")
+            skipped = discovered - len(menus)
+            if skipped:
+                reasons.append(f"{skipped} 个菜单路径未核验或超过巡检上限")
             for item in menus:
-                probe_path = item.api_probe or item.path
-                target_url = probe_path if probe_path.startswith(("http://", "https://")) else f"{base_url}/{probe_path.lstrip('/')}"
-                entry: dict[str, Any] = {
-                    "domain_id": item.domain_id,
-                    "domain_name": item.domain_name,
-                    "menu_name": item.menu_name,
-                    "target_url": target_url,
-                    "status": "PASS",
-                    "http_status": 0,
-                    "business_code": None,
-                    "error": "",
-                }
-                try:
-                    method = (item.api_method or "GET").upper()
-                    resp = client.request(
-                        method,
-                        target_url,
-                        headers={**pack.target_boundary.default_headers, **auth_headers},
-                        json=item.api_body if method == "POST" and item.api_body is not None else None,
-                    )
-                    entry["http_status"] = resp.status_code
-                    if resp.status_code >= 400:
-                        entry["status"] = "FAIL"
-                        entry["error"] = f"HTTP {resp.status_code}"
-                    else:
-                        try:
-                            j = resp.json()
-                            bcode = j.get("code") if isinstance(j, dict) else None
-                            entry["business_code"] = bcode
-                            if bcode is not None and str(bcode) not in {"0", "200", "20000", "ok", "OK"}:
-                                entry["status"] = "FAIL"
-                                entry["error"] = f"Business code={bcode} msg={j.get('msg', '')}"
-                        except ValueError:
-                            if not resp.text.strip():
-                                entry["status"] = "FAIL"
-                                entry["error"] = "Empty response body"
-                except Exception as exc:
-                    entry["status"] = "FAIL"
-                    entry["error"] = str(exc)
+                probe = item.path if cfg.require_live_nav else item.api_probe or item.path
+                target = probe if probe.startswith(("http://", "https://")) else f"{base_url}/{probe.lstrip('/')}"
+                method = "GET" if cfg.require_live_nav else item.api_method.upper()
+                status, error, code = "BLOCKED", "Unapproved origin", None
+                http_status = 0
+                if normalize_origin(target) == origin:
+                    try:
+                        resp = client.request(
+                            method, target, headers=headers, follow_redirects=False,
+                            json=item.api_body if method == "POST" else None,
+                        )
+                        http_status = resp.status_code
+                        status, error, code = check_page(resp)
+                    except httpx.HTTPError as exc:
+                        status, error = "FAIL", type(exc).__name__
+                if status != "PASS":
+                    reasons.append(f"[{item.domain_id} {item.menu_name}] {error}")
+                menu_results.append({
+                    "domain_id": item.domain_id, "domain_name": item.domain_name,
+                    "menu_name": item.menu_name, "target_url": target.split("?", 1)[0],
+                    "status": status, "http_status": http_status, "business_code": code, "error": error,
+                })
 
-                if entry["status"] != "PASS":
-                    failed_items.append(f"[{item.domain_id} {item.menu_name}] {entry['error']}")
-                menu_results.append(entry)
-
-        art = recorder.save_json(
-            step.id,
-            "admin_menu_patrol.json",
-            "patrol_report",
-            {
-                "total_menus": len(menu_results),
-                "passed_menus": sum(1 for m in menu_results if m["status"] == "PASS"),
-                "failed_menus": len(failed_items),
-                "items": menu_results,
-            },
-        )
+        failed = sum(m["status"] == "FAIL" for m in menu_results)
+        blocked = sum(m["status"] == "BLOCKED" for m in menu_results)
+        passed = len(menu_results) - failed - blocked
+        detail = {
+            "menu_source": source, "discovered_menus": discovered, "skipped_menus": skipped,
+            "total_menus": len(menu_results), "passed_menus": passed, "failed_menus": failed,
+            "blocked_menus": blocked, "items": menu_results,
+        }
+        art = recorder.save_json(step.id, "admin_menu_patrol.json", "patrol_report", detail)
+        outcome, error_code = "PASS", ""
+        if failed:
+            outcome, error_code = "FAIL", "ADMIN_PATROL_FAILED"
+        elif not discovered:
+            outcome, error_code = "BLOCKED", "ADMIN_NAV_UNAVAILABLE"
+        elif blocked or skipped:
+            outcome, error_code = "BLOCKED", "ADMIN_PATROL_INCOMPLETE"
         return {
-            "outcome": "FAIL" if failed_items else "PASS",
-            "error_code": "ADMIN_PATROL_FAILED" if failed_items else "",
-            "reasons": failed_items[:20],
-            "assertions": [
-                {
-                    "kind": "no_http_errors",
-                    "path": "admin_menus",
-                    "expected": f"{len(menu_results)}/{len(menu_results)} PASS",
-                    "actual": f"{len(menu_results) - len(failed_items)}/{len(menu_results)} PASS",
-                    "status": "FAIL" if failed_items else "PASS",
-                    "error": "; ".join(failed_items[:5]),
-                    "oracle_ref": step.oracle_ref,
-                }
-            ],
-            "artifact_ids": [art["id"]],
-            "detail": {"total_menus": len(menu_results), "failed_menus": len(failed_items), "items": menu_results},
+            "outcome": outcome, "error_code": error_code, "reasons": reasons[:20],
+            "assertions": [{
+                "kind": "no_http_errors", "path": "admin_menus",
+                "expected": "all visible approved pages accessible", "actual": f"{passed}/{discovered} PASS",
+                "status": outcome, "error": "; ".join(reasons[:5]), "oracle_ref": step.oracle_ref,
+            }],
+            "artifact_ids": [art["id"]], "detail": detail,
         }
 
     def _run_matrix_patrol(
@@ -1105,67 +1215,78 @@ class DeclarativeScenarioRunner:
         step: StepSpec,
         env_vars: dict[str, Any],
         runtime_vars: dict[str, Any],
-        auth_headers: dict[str, str],
         recorder: ArtifactRecorder,
         is_prod: bool,
+        allowed_origins: set[str],
     ) -> dict[str, Any]:
         cfg = step.patrol_config
-        if not cfg or not cfg.sites:
-            return {"outcome": "BLOCKED", "error_code": "EMPTY_MATRIX_CONFIG", "reasons": ["No matrix sites configured"], "assertions": [], "artifact_ids": []}
+        if not cfg or not cfg.sites or not all(s.locales for s in cfg.sites):
+            return {"outcome": "BLOCKED", "error_code": "EMPTY_MATRIX_CONFIG", "reasons": ["No matrix sites or locales configured"], "assertions": [], "artifact_ids": []}
         rtl_set = {loc.lower() for loc in cfg.rtl_locales}
         matrix_rows: list[dict[str, Any]] = []
         failures: list[str] = []
 
-        with self._http_client_factory(step.timeout_seconds) as client:
-            for site in cfg.sites:
-                base = (site.prod_url if is_prod and site.prod_url else site.test_url).rstrip("/")
-                base = interpolate(base, env_vars=env_vars, runtime_vars=runtime_vars)
-                for locale in site.locales:
-                    target_url = base if locale == site.default_locale and base.endswith(f"/{locale}") else (
-                        f"{base}/{locale}" if locale and not base.endswith(f"/{locale}") else base
-                    )
-                    row: dict[str, Any] = {
-                        "node": site.node,
-                        "site_key": site.site_key,
-                        "locale": locale,
-                        "url": target_url,
-                        "http_status": 0,
-                        "title": "",
-                        "rtl_ok": True,
-                        "undefined_iframe": False,
-                        "status": "PASS",
-                        "error": "",
-                    }
-                    try:
-                        resp = client.get(target_url, headers={**pack.target_boundary.default_headers, **auth_headers, "Accept-Language": locale})
-                        row["http_status"] = resp.status_code
+        for site in cfg.sites:
+            base = site.prod_url if is_prod and site.prod_url else site.test_url
+            base = interpolate(base, env_vars=env_vars, runtime_vars=runtime_vars).rstrip("/")
+            origin = normalize_origin(base)
+            for locale in site.locales:
+                url = f"{base}/{locale}" if locale and not base.endswith(f"/{locale}") else base
+                row: dict[str, Any] = {
+                    "node": site.node, "site_key": site.site_key, "locale": locale,
+                    "url": url.split("?", 1)[0], "http_status": 0, "chain": [],
+                    "title": "", "html_lang": "", "html_dir": "", "rtl_ok": True,
+                    "undefined_iframe": False, "status": "PASS", "error": "",
+                }
+                errors: list[str] = []
+                headers = {**pack.target_boundary.default_headers, "node": site.node, "Accept-Language": locale}
+                try:
+                    # A public locale probe must not inherit authentication or a previous language cookie.
+                    with self._http_client_factory(step.timeout_seconds) as client:
+                        for hop in range(4):
+                            if not origin or origin not in allowed_origins or normalize_origin(url) != origin:
+                                errors.append("Out-of-scope site or cross-origin redirect")
+                                break
+                            resp = client.get(url, headers=headers, follow_redirects=False)
+                            row["http_status"] = resp.status_code
+                            row["chain"].append({"path": resp.url.path[:200], "status": resp.status_code})
+                            if not resp.is_redirect:
+                                if resp.status_code != 200:
+                                    errors.append(f"HTTP {resp.status_code}")
+                                break
+                            location = resp.headers.get("location", "").strip()
+                            if not location:
+                                errors.append(f"HTTP {resp.status_code} missing Location")
+                                break
+                            if hop >= 3:
+                                errors.append("Redirect limit exceeded")
+                                break
+                            url = str(resp.url.join(location))
+                    if not errors:
                         html = resp.text[:300000]
-                        title_m = _TITLE_RE.search(html)
-                        row["title"] = title_m.group(1).strip()[:120] if title_m else ""
-                        if resp.status_code >= 400:
-                            row["status"] = "FAIL"
-                            row["error"] = f"HTTP {resp.status_code}"
-                        elif not html.strip():
-                            row["status"] = "FAIL"
-                            row["error"] = "Empty HTML response"
+                        title = _TITLE_RE.search(html)
+                        row["title"] = title.group(1).strip()[:120] if title else ""
+                        lang = _HTML_LANG_RE.search(html)
+                        direction = _HTML_DIR_RE.search(html)
+                        row["html_lang"] = lang.group(1).strip()[:32] if lang else ""
+                        row["html_dir"] = direction.group(1).strip().lower()[:10] if direction else ""
+                        if not html.strip():
+                            errors.append("Empty HTML response")
+                        if cfg.check_html_lang and row["html_lang"].lower() != locale.lower():
+                            errors.append(f"Expected lang={locale}, got {row['html_lang'] or 'missing'}")
                         if cfg.check_undefined_iframe and _UNDEFINED_IFRAME_RE.search(html):
                             row["undefined_iframe"] = True
-                            row["status"] = "FAIL"
-                            row["error"] = (row["error"] + "; " if row["error"] else "") + "Detected broken https://undefined/ iframe"
-                        if locale.lower() in rtl_set:
-                            dir_m = _HTML_DIR_RE.search(html)
-                            dir_val = (dir_m.group(1).strip().lower() if dir_m else "")
-                            if dir_val != "rtl":
-                                row["rtl_ok"] = False
-                                row["status"] = "FAIL"
-                                row["error"] = (row["error"] + "; " if row["error"] else "") + f"Expected dir='rtl' for {locale}, got '{dir_val or 'missing'}'"
-                    except Exception as exc:
-                        row["status"] = "FAIL"
-                        row["error"] = str(exc)
-
-                    if row["status"] != "PASS":
-                        failures.append(f"[{site.site_key}/{locale}] {row['error']}")
-                    matrix_rows.append(row)
+                            errors.append("Detected broken https://undefined/ iframe")
+                        if locale.lower() in rtl_set and row["html_dir"] != "rtl":
+                            row["rtl_ok"] = False
+                            errors.append(f"Expected dir='rtl' for {locale}, got '{row['html_dir'] or 'missing'}'")
+                except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
+                    errors.append(type(exc).__name__)
+                if errors:
+                    row["status"] = "FAIL"
+                    row["error"] = "; ".join(errors)
+                    failures.append(f"[{site.site_key}/{locale}] {row['error']}")
+                matrix_rows.append(row)
 
         art = recorder.save_json(
             step.id,
@@ -1215,33 +1336,54 @@ class DeclarativeScenarioRunner:
         forbidden_hits: list[str] = []
         occluded_hits: list[str] = []
         art_ids: list[str] = []
+        api_assertions: list[dict[str, Any]] = []
+        checked_assets = 0
+        skipped_assets = 0
 
         # 1. Check ad config API & asset reachability
         if cfg.ads_api_url:
             ads_url = interpolate(cfg.ads_api_url, env_vars=env_vars, runtime_vars=runtime_vars)
+            api_headers = {**pack.target_boundary.default_headers, **auth_headers}
+            if cfg.ads_test_device_id:
+                api_headers["deviceId"] = str(uuid.uuid4())
             try:
                 with self._http_client_factory(step.timeout_seconds) as client:
                     resp = client.request(
                         (cfg.ads_api_method or "POST").upper(),
                         ads_url,
-                        headers={**pack.target_boundary.default_headers, **auth_headers},
+                        headers=api_headers,
                         json=cfg.ads_api_body or {},
+                        follow_redirects=False,
                     )
-                    if resp.status_code >= 400:
+                    try:
+                        data = resp.json() if len(resp.content) <= pack.target_boundary.max_response_bytes else None
+                    except ValueError:
+                        data = None
+                    api_assertions = [
+                        _evaluate_assertion(a, status_code=resp.status_code, body_json=data)
+                        for a in step.assertions
+                    ]
+                    if not resp.is_success:
                         findings.append({"type": "ADS_API_ERROR", "url": ads_url, "status": resp.status_code})
-                    else:
-                        body_text = resp.text
+                    elif data is None:
+                        findings.append({"type": "ADS_API_INVALID_PAYLOAD", "url": ads_url})
+                    elif all(a["status"] == "PASS" for a in api_assertions):
+                        body_text = json.dumps(data, ensure_ascii=False)
                         urls = set(re.findall(r"https?://[^\s\"'<>]+", body_text))
                         for u in sorted(urls):
                             if any(dom.lower() in u.lower() for dom in cfg.forbidden_domains):
-                                forbidden_hits.append(u)
+                                forbidden_hits.append(normalize_origin(u))
                             if cfg.check_asset_urls and re.search(r"\.(png|jpg|jpeg|webp|gif|svg)(\?|$)", u, re.I):
+                                if normalize_origin(u) not in allowed_origins or checked_assets >= 30:
+                                    skipped_assets += 1
+                                    continue
                                 try:
-                                    aresp = client.head(u, timeout=8)
-                                    if aresp.status_code >= 400:
-                                        broken_assets.append(f"{u} (HTTP {aresp.status_code})")
+                                    checked_assets += 1
+                                    aresp = client.head(u, timeout=8, follow_redirects=False)
+                                    if not aresp.is_success:
+                                        broken_assets.append(f"{u.split('?')[0]} (HTTP {aresp.status_code})")
                                 except Exception as exc:
-                                    broken_assets.append(f"{u} ({exc})")
+                                    broken_assets.append(f"{u.split('?')[0]} ({type(exc).__name__})")
             except Exception as exc:
                 findings.append({"type": "ADS_API_EXCEPTION", "url": ads_url, "error": str(exc)})
 
@@ -1265,7 +1407,9 @@ class DeclarativeScenarioRunner:
                     shot = recorder.save_bytes(step.id, "ads_page.png", "screenshot", "image/png", png)
                     art_ids.append(shot["id"])
                 if obs.get("forbidden_popups"):
-                    forbidden_hits.extend(obs["forbidden_popups"])
+                        forbidden_hits.extend(normalize_origin(u) or u.split("?")[0] for u in obs["forbidden_popups"])
+                if not 200 <= (obs.get("http_status") or 0) < 300:
+                    findings.append({"type": "ADS_PAGE_UNAVAILABLE", "page": purl})
                 if obs.get("undefined_iframes"):
                     findings.append({"type": "UNDEFINED_IFRAME", "page": purl, "iframes": obs["undefined_iframes"]})
                 if obs.get("occluded_selectors"):
@@ -1273,11 +1417,15 @@ class DeclarativeScenarioRunner:
             except Exception as exc:
                 findings.append({"type": "BROWSER_PATROL_ERROR", "page": purl, "error": str(exc)})
 
+        assets_incomplete = cfg.check_asset_urls and (not checked_assets or skipped_assets > 0)
         report_art = recorder.save_json(
             step.id,
             "ads_compliance.json",
             "ads_compliance",
             {
+                "api_assertions": api_assertions,
+                "checked_assets": checked_assets,
+                "skipped_assets": skipped_assets,
                 "broken_assets": broken_assets,
                 "forbidden_hits": forbidden_hits,
                 "occluded_hits": occluded_hits,
@@ -1287,12 +1435,13 @@ class DeclarativeScenarioRunner:
         art_ids.append(report_art["id"])
 
         assertions = [
+            *api_assertions,
             {
                 "kind": "assets_reachable",
                 "path": "ads.assets",
                 "expected": [],
                 "actual": broken_assets,
-                "status": "FAIL" if broken_assets else "PASS",
+                "status": "FAIL" if broken_assets else ("BLOCKED" if assets_incomplete else "PASS"),
                 "error": f"Broken ad assets: {broken_assets[:5]}" if broken_assets else "",
                 "oracle_ref": step.oracle_ref,
             },
@@ -1315,7 +1464,28 @@ class DeclarativeScenarioRunner:
                 "oracle_ref": step.oracle_ref,
             },
         ]
-        reasons = [a["error"] for a in assertions if a["status"] != "PASS"] + [str(f) for f in findings]
+        if not cfg.check_asset_urls:
+            assertions = [a for a in assertions if a["kind"] != "assets_reachable"]
+        if not cfg.page_urls:
+            assertions = [
+                a for a in assertions
+                if a["kind"] != "no_element_occlusion" and (a["kind"] != "no_popup_domains" or forbidden_hits)
+            ]
+        if not assertions and not findings:
+            return {
+                "outcome": "BLOCKED", "error_code": "NO_ADS_OBSERVATION",
+                "reasons": ["缺少可执行的广告检查"], "assertions": [], "artifact_ids": art_ids,
+            }
+        reasons = [a["error"] for a in assertions if a["status"] == "FAIL"] + [str(f) for f in findings]
+        if not reasons and assets_incomplete:
+            return {
+                "outcome": "BLOCKED", "error_code": "ADS_ASSET_SAMPLE_INCOMPLETE",
+                "reasons": [f"可核对素材 {checked_assets} 个，范围外或超出采样上限 {skipped_assets} 个。无法证明素材全部可达。"],
+                "assertions": assertions, "artifact_ids": art_ids,
+                "detail": {"checked_assets": checked_assets, "skipped_assets": skipped_assets,
+                           "broken_assets": broken_assets, "forbidden_hits": forbidden_hits,
+                           "occluded_hits": occluded_hits, "findings": findings},
+            }
         return {
             "outcome": "FAIL" if reasons else "PASS",
             "error_code": "ADS_COMPLIANCE_VIOLATION" if reasons else "",
@@ -1323,6 +1493,32 @@ class DeclarativeScenarioRunner:
             "assertions": assertions,
             "artifact_ids": art_ids,
             "detail": {"broken_assets": broken_assets, "forbidden_hits": forbidden_hits, "occluded_hits": occluded_hits, "findings": findings},
+        }
+
+    def _run_dataset_check(
+        self, pack: ProjectPackConfig, step: StepSpec, datasets: dict[str, tuple[Any, str]],
+        recorder: ArtifactRecorder,
+    ) -> dict[str, Any]:
+        names = step.patrol_config.dataset_relations if step.patrol_config else []
+        known = pack.sources.dataset_relations
+        if set(names) - known.keys():
+            return {"outcome": "BLOCKED", "error_code": "UNKNOWN_DATASET_RELATION",
+                    "reasons": ["缺少已声明的关联关系"], "assertions": [], "artifact_ids": []}
+        details = compare_catalogues(
+            {name: known[name] for name in names}, {api: row[0] for api, row in datasets.items()},
+        )
+        details["observed_at"] = {api: row[1] for api, row in datasets.items()}
+        artifact = recorder.save_json(step.id, "comparison.json", "cross_end_consistency", details)
+        status = details["outcome"]
+        reason = details.get("reason", "")
+        return {
+            "outcome": status, "error_code": "" if status == "PASS" else f"DATASET_{status}",
+            "reasons": [reason] if reason else [], "detail": details, "artifact_ids": [artifact["id"]],
+            "assertions": [{
+                "kind": "dataset_join", "path": ",".join(names), "expected": "同类型标识可核对",
+                "actual": details.get("role_counts"), "status": status, "error": reason,
+                "oracle_ref": step.oracle_ref,
+            }],
         }
 
     def _run_cross_end_check(
@@ -1345,13 +1541,19 @@ class DeclarativeScenarioRunner:
             left_val = runtime_vars.get(left_key)
             right_val = runtime_vars.get(right_key)
             norm = mapping.get("normalize", "strip_lower")
-            if left_val is None or right_val is None:
+            if (
+                not left_key or not right_key or left_key == right_key
+                or left_val is None or right_val is None
+                or not str(left_val).strip() or not str(right_val).strip()
+            ):
                 unverifiable = True
                 status = "UNVERIFIABLE"
             else:
                 l_str, r_str = str(left_val), str(right_val)
                 if norm == "strip_lower":
                     match = l_str.strip().lower() == r_str.strip().lower()
+                elif norm == "whitespace":
+                    match = " ".join(l_str.split()) == " ".join(r_str.split())
                 elif norm == "contains":
                     match = l_str.strip().lower() in r_str.strip().lower() or r_str.strip().lower() in l_str.strip().lower()
                 else:
@@ -1378,7 +1580,7 @@ class DeclarativeScenarioRunner:
                     "path": c["field"],
                     "expected": c["left"],
                     "actual": c["right"],
-                    "status": "PASS" if c["status"] == "CONSISTENT" else "FAIL",
+                    "status": {"CONSISTENT": "PASS", "INCONSISTENT": "FAIL", "UNVERIFIABLE": "BLOCKED"}[c["status"]],
                     "error": "" if c["status"] == "CONSISTENT" else f"Cross-end mismatch ({c['status']})",
                     "oracle_ref": step.oracle_ref,
                 }

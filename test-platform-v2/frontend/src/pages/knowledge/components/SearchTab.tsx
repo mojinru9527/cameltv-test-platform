@@ -30,6 +30,7 @@ const MODES = [
 ]
 
 const CHUNK_LABEL: Record<string, string> = {
+  business_scenario: '业务场景',
   requirement_rule: '需求',
   api_schema: '接口',
   test_case: '用例',
