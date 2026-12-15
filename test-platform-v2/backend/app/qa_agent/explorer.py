@@ -11,8 +11,9 @@ import base64
 import json
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from sqlalchemy.orm import Session
@@ -74,7 +75,10 @@ def _default_explore_page(
     timeout_ms = timeout_seconds * 1000
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
-        context = browser.new_context(viewport=viewport, service_workers="block")
+        context = browser.new_context(
+            viewport={"width": viewport.get("width", 1440), "height": viewport.get("height", 900)},
+            service_workers="block",
+        )
         page = context.new_page()
         page.on("console", lambda m: obs["console_errors"].append(m.text[:300]) if m.type == "error" else None)
         page.on(
@@ -225,7 +229,7 @@ def _ask_vlm_next_step(
             images=images,
         )
         parsed = ai_client.parse_json_object(resp["content"])
-        valid_urls = {l["url"] for l in unvisited_links}
+        valid_urls = {link["url"] for link in unvisited_links}
         picked = str(parsed.get("next_url") or "")
         if picked not in valid_urls:
             picked = fallback_next
@@ -347,7 +351,7 @@ def run_exploratory_session(
             shot = recorder.save_bytes(case_id, "explore.png", "screenshot", "image/png", png)
             art_ids.append(shot["id"])
 
-        unvisited = [l for l in obs.get("candidate_links", []) if l["url"] not in visited]
+        unvisited = [link for link in obs.get("candidate_links", []) if link["url"] not in visited]
         vlm = _ask_vlm_next_step(db, project_id, obs, unvisited, png)
         if vlm.get("vlm_used"):
             vlm_used_any = True

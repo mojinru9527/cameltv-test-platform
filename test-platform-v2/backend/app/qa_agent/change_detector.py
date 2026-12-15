@@ -11,8 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.api_asset import ApiEndpoint
-from app.models.lanhu_evidence import LanhuEvidencePage, LanhuOcrBlock
 from app.models.requirement import RequirementDocument
+from app.qa_agent.business_knowledge import excerpt, query_terms
+from app.qa_agent.project_knowledge import lanhu_hits, requirement_hits
+from app.services.knowledge.sanitize import sanitize
 
 _SIDE_EFFECT_HINT_RE = re.compile(
     r"\b(save|create|add|update|edit|delete|remove|pay|charge|withdraw|refund|audit|publish|submit|bind|unbind|logout|login|sync|refresh)\b",
@@ -149,55 +151,43 @@ def load_lanhu_and_requirement_context(
     requirement_id: int | None = None,
     lanhu_job_id: int | None = None,
     max_chars: int = 12000,
+    query: str = "",
 ) -> dict[str, Any]:
     """Gather project RequirementDocument & LanhuEvidencePage OCR excerpts for AI test compilation."""
     snippets: list[dict[str, Any]] = []
     total_chars = 0
+    terms = query_terms(query)
 
-    req_stmt = select(RequirementDocument).where(RequirementDocument.project_id == int(project_id))
-    if requirement_id:
-        req_stmt = req_stmt.where(RequirementDocument.id == int(requirement_id))
-    req_stmt = req_stmt.order_by(RequirementDocument.id.desc()).limit(5)
-    for doc in db.scalars(req_stmt):
-        text = str(getattr(doc, "content", "") or getattr(doc, "parsed_content", "") or "")[:3000]
-        if text and total_chars < max_chars:
-            snippets.append(
-                {
-                    "source_ref": f"requirement:{doc.id}",
-                    "title": str(getattr(doc, "title", "") or getattr(doc, "filename", "") or f"Requirement #{doc.id}"),
-                    "excerpt": text,
-                }
-            )
-            total_chars += len(text)
+    def add(ref: str, title: str, text: str, budget: int) -> None:
+        nonlocal total_chars
+        remaining = min(max_chars - total_chars, budget)
+        if not text or remaining <= 0:
+            return
+        snippet = excerpt(text, terms, remaining)
+        if snippet:
+            snippets.append({"source_ref": ref, "title": sanitize(title)[:160], "excerpt": snippet})
+            total_chars += len(snippet)
 
-    if lanhu_job_id:
-        pages = list(
-            db.scalars(
-                select(LanhuEvidencePage)
-                .where(LanhuEvidencePage.job_id == int(lanhu_job_id))
-                .order_by(LanhuEvidencePage.id.asc())
-                .limit(10)
-            )
-        )
-        for page in pages:
-            blocks = list(
-                db.scalars(
-                    select(LanhuOcrBlock)
-                    .where(LanhuOcrBlock.page_id == page.id)
-                    .order_by(LanhuOcrBlock.id.asc())
-                    .limit(40)
-                )
-            )
-            joined = "\n".join(str(getattr(b, "text", "") or "") for b in blocks if getattr(b, "text", ""))[:2000]
-            if joined and total_chars < max_chars:
-                snippets.append(
-                    {
-                        "source_ref": f"lanhu_page:{page.id}",
-                        "title": str(getattr(page, "page_name", "") or f"Lanhu Page #{page.id}"),
-                        "excerpt": joined,
-                    }
-                )
-                total_chars += len(joined)
+    if requirement_id is not None:
+        doc = db.scalar(select(RequirementDocument).where(
+            RequirementDocument.project_id == project_id, RequirementDocument.id == requirement_id,
+        ))
+        if doc:
+            add(f"requirement:{doc.id}", doc.title, doc.content, 3000)
+    elif query.strip() and lanhu_job_id is None:
+        for hit in requirement_hits(db, project_id, query, 3):
+            add(hit["source_ref"], hit["title"], hit["excerpt"], 450)
+    elif lanhu_job_id is None:
+        docs = select(RequirementDocument).where(
+            RequirementDocument.project_id == project_id,
+        ).order_by(RequirementDocument.id.desc()).limit(5)
+        for doc in db.scalars(docs):
+            add(f"requirement:{doc.id}", doc.title, doc.content, 3000)
+
+    if lanhu_job_id is not None or (requirement_id is None and query.strip()):
+        explicit = lanhu_job_id is not None
+        for hit in lanhu_hits(db, project_id, query, 10 if explicit else 3, job_id=lanhu_job_id):
+            add(hit["source_ref"], hit["page"] or hit["name"], hit["excerpt"], 2000 if explicit else 450)
 
     return {"snippets": snippets, "total_chars": total_chars}
 

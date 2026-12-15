@@ -3,7 +3,7 @@
 - 关键词：SQLite LIKE（CJK 二元组保召回 + Python 侧计分；FTS5 为后续优化）。
 - 向量：委托 vector_store（NumPy 余弦），query 侧经 embedding_service 加检索前缀嵌入。
 - 融合：Reciprocal Rank Fusion（对量纲鲁棒，无需归一两路分数）。
-- 治理：仅项目内切片，**不按 status 过滤**（含 deprecated/archived 切片，满足全状态检索；keyword 与 vector 召回行为一致）。
+- 知识中心默认检索项目内所有状态。规划器可提供限定切片的子查询，在两路召回取前 K 条之前生效。
 
 mode: "hybrid"（默认）| "keyword" | "vector"，便于对比与降级（模型不可用时可纯关键词）。
 """
@@ -14,7 +14,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 
-from sqlalchemy import or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.knowledge import KnowledgeChunk, KnowledgeSource
@@ -72,7 +72,8 @@ def _tokenize(query: str) -> list[str]:
 
 
 def _keyword_search(
-    db: Session, project_id: int, query: str, limit: int, chunk_type: str | None = None
+    db: Session, project_id: int, query: str, limit: int, chunk_type: str | None = None,
+    eligible: Select | None = None,
 ) -> list[int]:
     """LIKE 召回 + Python 计分，返回按相关度降序的 chunk_id 列表。"""
     terms = _tokenize(query)
@@ -85,6 +86,8 @@ def _keyword_search(
     )
     if chunk_type:
         base = base.where(KnowledgeChunk.chunk_type == chunk_type)
+    if eligible is not None:
+        base = base.where(KnowledgeChunk.id.in_(eligible))
     conds = []
     for t in terms:
         like = f"%{t}%"
@@ -113,14 +116,15 @@ def _keyword_search(
 
 
 def _vector_search(
-    db: Session, project_id: int, query: str, limit: int, chunk_type: str | None = None
+    db: Session, project_id: int, query: str, limit: int, chunk_type: str | None = None,
+    eligible: Select | None = None,
 ) -> list[int]:
     """向量召回，返回按余弦降序的 chunk_id 列表（模型不可用时返回空，自动降级为纯关键词）。"""
     qv = embedding_service.embed_query(query)
     if qv is None:
         return []
     results = get_vector_store().search(
-        db, project_id=project_id, query_vec=qv, top_k=limit, chunk_type=chunk_type
+        db, project_id=project_id, query_vec=qv, top_k=limit, chunk_type=chunk_type, eligible=eligible,
     )
     return [r.chunk_id for r in results]
 
@@ -192,6 +196,7 @@ def hybrid_search(
     top_k: int = 8,
     chunk_type: str | None = None,
     mode: str = "hybrid",
+    eligible: Select | None = None,
 ) -> list[SearchHit]:
     """检索入口。query 先脱敏（避免把敏感串带入检索日志/嵌入）。"""
     query = sanitize((query or "").strip())
@@ -203,16 +208,16 @@ def hybrid_search(
     if mode == "keyword":
         ranked = [
             (cid, 1.0 / (_RRF_K + i + 1))
-            for i, cid in enumerate(_keyword_search(db, project_id, query, cand, chunk_type))
+            for i, cid in enumerate(_keyword_search(db, project_id, query, cand, chunk_type, eligible))
         ]
     elif mode == "vector":
         ranked = [
             (cid, 1.0 / (_RRF_K + i + 1))
-            for i, cid in enumerate(_vector_search(db, project_id, query, cand, chunk_type))
+            for i, cid in enumerate(_vector_search(db, project_id, query, cand, chunk_type, eligible))
         ]
     else:  # hybrid
-        kw = _keyword_search(db, project_id, query, cand, chunk_type)
-        vec = _vector_search(db, project_id, query, cand, chunk_type)
+        kw = _keyword_search(db, project_id, query, cand, chunk_type, eligible)
+        vec = _vector_search(db, project_id, query, cand, chunk_type, eligible)
         ranked = _rrf_fuse([kw, vec])
 
     return _hydrate(db, ranked[:top_k], query)

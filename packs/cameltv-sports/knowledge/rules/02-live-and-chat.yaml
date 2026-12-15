@@ -1,0 +1,137 @@
+business_rules:
+  - id: CT-STREAM
+    title: "直播起播、切流与动画降级"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["直播", "起播", "黑屏", "卡顿", "切流", "切换线路", "断流", "清晰度", "弱网", "动画直播", "HLS", "直播源", "多主播", "备用流", "streams", "首帧", "换线路", "一直转圈", "缓冲", "不能播放", "视频加载", "看不了直播", "画质", "线路切换", "buffering", "playback", "stream", "人工推流", "开赛倒计时", "开赛时间倒计时", "自动跳转", "主播推流", "直播结束", "直播入口", "有声无画", "有画无声", "画面静止", "加载不出视频", "清晰度切换", "高清线路", "画面不动", "音画不同步", "观赛路径", "全程观赛"]
+    keyword_pairs: [["视频","声音"], ["视频","转圈"], ["画面","卡住"], ["播放","切换"], ["高清","声音"], ["封面","声音"], ["画面","声音"], ["高清","卡住"]]
+    precondition: "选择可看且确有视频的比赛，记录 matchId、流类型、授权态和候选线路数。需登录时先核对已解除遮罩。"
+    detail: "起播需有首帧和播放时钟推进，暂停和恢复按时钟验；切换时保持同场且记录生效线路与恢复首帧。视频、动画和无源分开判。"
+    negative: "封面、加载条、仅听到声音、登录遮罩或仅有动画不能证明视频起播。未拿到第二路时切流阻塞。"
+    boundary: "一条流、两条流、主路失效、后台回前台与弱网分别留证。未约定恢复时限时记录实测耗时，不硬编码 SLA。"
+    cross_end: "同一 matchId 对齐主播列表与播放视图。PC、H5、Android、iOS 各自观察首帧、播放器时间线与错误，保留脱敏 trace 摘要。"
+    refs: ["P:视频直播", "P:动画直播", "T:loadAnchorsByMatchId"]
+    apis: ["GET /camel-service/ee/sports_live/loadAnchorsByMatchId", "GET /camel-service/ee/sports_live/football/match/detail_live"]
+    admin: ["在播管理", "赛事推流记录", "OBS断流白名单"]
+    konfi: ["sports_live_fbstream_user"]
+
+  - id: CT-BLOCK-VIDEO
+    title: "屏蔽赛事视频与赛程例外"
+    oracle_layer: PATTERN
+    scope: read_only
+    keywords: ["屏蔽赛事", "屏蔽联赛", "屏蔽视频", "无视频", "赛事白名单", "赛程白名单", "黑名单", "禁播", "is_blocked", "block_competitions", "视频被屏蔽", "无直播源", "地区限制"]
+    precondition: "选已屏蔽和正常的对照联赛，记录配置生效窗口、站点、地区和球种。白名单优先级需业务确认。"
+    detail: "将屏蔽列表、单场标记、真实入口和视频可用性分别核对，区分版权限制、暂无源与数据异常。"
+    negative: "不可仅依据按钮消失断言流已被屏蔽。不能用直连受限媒体代替用户入口验证，不能把动画或比分可见当作违规。"
+    boundary: "屏蔽生效前后、相邻站点与白名单冲突分别记录；未能核实配置时只报告现象。"
+    cross_end: "关联 competitionId、matchId、node 和 region，比对运营规则、Konfi、列表和详情。记录缓存时间，冲突时标记待核。"
+    refs: ["A:4.2.0", "T:block_competitions", "P:赛况"]
+    apis: ["GET /camel-service/ee/sports_live/block_competitions", "GET /camel-service/ee/sports_live/home_match", "GET /camel-service/ee/sports_live/loadAnchorsByMatchId"]
+    admin: ["屏蔽赛事视频", "赛程白名单"]
+    konfi: ["sports_live_block_competition_match"]
+
+  - id: CT-COMMENTARY
+    title: "真人主播音轨与首次提示"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["解说", "主播声音", "讲解", "讲解声音", "音轨", "静音", "麦克风", "解说声音", "真人主播", "audio", "伴音", "原声", "解说员", "换语言", "commentary"]
+    precondition: "选择具备真人讲解音轨和仅比赛原声的两个样本。区分首次访问、再次访问与浏览器自动播放限制。"
+    detail: "仅存在真人主播音频流时展示控制，默认开启。关闭后不再播放讲解，提示可点击消失或 5 秒后消失，首次引导不重复。"
+    negative: "单独关闭讲解不可等同整个视频静音。无讲解流不应出现可误操作的开关。"
+    boundary: "切换主播、重新进房、首访后 5 秒和系统静音分别检查，无法取得音频证据则待核。"
+    cross_end: "同场桌面和手机分别记录音轨、控件可见性、讲解和现场声。全屏和系统播放策略按设备列证。"
+    refs: ["P:视频直播", "U:7.1.0"]
+    apis: ["GET /camel-service/ee/sports_live/loadAnchorsByMatchId"]
+    admin: ["在播管理", "开播记录"]
+
+  - id: CT-REPLAY
+    dispatch_terms: ["回放", "录像", "录播", "回看", "replay"]
+    title: "回放列表、详情、进度和推荐"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["比赛回放", "录像", "重播", "回放管理", "更多回放", "回看", "进度条", "拖动进度", "replay", "More Replays", "播放暂停", "续播", "断点续播", "录像回看", "watch history", "resume", "回放", "回放列表", "回放详情"]
+    precondition: "选一个确有录像的已结束场次，保留 replayId、sport、标题与海报。回放 ID 和比赛 ID 分开取。"
+    detail: "足球与篮球列表按球种过滤。详情能播放、暂停、拖动、静音和进出全屏；验证时长和进度实际变化。更多回放按随机集合验证。"
+    negative: "录像链接存在不等于可播放，已下线资源不应误入另一球种或当直播。推荐位不能硬比每次顺序。"
+    boundary: "没有回放、少于十条、暂停拖至末尾、旋转屏幕及刷新后检查。需求中随机十条需满足样本充足前提。"
+    cross_end: "按后台回放管理、Konfi、API 的 records.id 和页面路由关联同一录像。记录首帧与 seek 结果，不记录签名播放地址。"
+    refs: ["P:赛事回放详情_mb_", "P:篮球相关调整", "T:replay/list", "P:赛事回放详情_pc_"]
+    apis: ["GET /camel-service/ee/replay/list", "GET /camel-service/ee/replay/get", "GET /camel-service/ee/replay/more"]
+    admin: ["赛事回放管理"]
+    konfi: ["sports_match_replay"]
+    related_suites: ["sports-channels-and-basketball"]
+
+  - id: CT-CHAT-RECALL
+    title: "弹幕撤回、全屏与切流后防重现"
+    oracle_layer: PATTERN
+    scope: review
+    keywords: ["弹幕", "撤回", "删除消息", "撤销消息", "自动封禁", "敏感词", "违禁词", "全屏", "切流后", "历史消息", "残影", "del_BARRAGE", "msgId", "barrage", "撤销弹幕", "撤掉", "删掉", "历史弹幕", "敏感字", "消息残留", "danmaku", "deleted message"]
+    keyword_pairs: [["撤回","消息"], ["删除","弹幕"], ["聊天","敏感词"]]
+    precondition: "使用已授权测试回放或隔离夹具，以同场两位观察者、已登录视频播放态和一条对照消息为前提。记录 matchId、roomId、msgId 与事件顺序。"
+    detail: "撤回事件按 msgId 同时清除聊天列表与视频叠层；另一条同文消息保留。重连、历史补拉、切到备用流再返回后均不复现，原全屏状态不被打断。"
+    negative: "仅动画页、登录遮罩、仅检查发送方、只看一次截图或按文本删整组均不足。发送接口不作为可回滚探针。"
+    boundary: "重复事件、先撤回后到达、分页交界、横竖屏切换、后台恢复逐项检查。缺双流、第二端或设备时对应项阻塞。"
+    cross_end: "PC 普通/全屏、H5 竖/横屏、Android Chrome 和 iOS Safari 真机分开；对照只读历史、客户端事件和同窗服务日志，只留消息别名与时间线。"
+    refs: ["P:聊天室", "H:recall", "A:6.2.0"]
+    apis: ["POST /account-service/ee/client/getHistoryMessage"]
+    admin: ["自动封禁敏感词管理", "敏感词管理", "弹幕白名单", "聊天文案百名单"]
+    konfi: ["sport_live_msg_conf"]
+
+  - id: CT-CHAT-MUTE
+    title: "禁言权限、到期与用户资料卡"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["禁言", "解禁", "被禁言", "房管", "用户资料卡", "禁言时长", "管理权限", "聊天权限", "mute", "禁言到期", "禁言用户", "发不了言", "敏感词过滤", "发言过滤"]
+    precondition: "区分有禁言权限的操作者、普通用户、被禁言用户及操作者本人。用既有状态和历史记录作只读核验。"
+    detail: "只有具备权限且目标非本人时才有禁言入口；核对头像、昵称与默认 6 小时选项。现有禁言到期后检查解除状态。"
+    negative: "普通用户和查看自己时不应出现权限入口。被禁言时的发送提示不能替代服务器状态对照。"
+    boundary: "到期前后、刷新和重新入房比较剩余时间。无受控账号时不真实处罚，不发探测弹幕。"
+    cross_end: "同一账号在 PC、H5 的资料卡与后台禁言记录比对用户别名、范围和截止时刻。勿把个人屏蔽当全局禁言。"
+    refs: ["P:聊天室", "P:用户资料卡", "U:7.2.0"]
+    apis: ["GET /account-service/ee/client/getForbiddenUser"]
+    admin: ["禁言管理", "运营用户配置", "弹幕白名单"]
+
+  - id: CT-CHAT-BLOCK
+    title: "个人屏蔽、举报与后台记录范围"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["屏蔽用户", "屏蔽记录", "拉黑", "举报", "举报记录", "用户屏蔽", "资料卡", "report", "block_speak", "黑名单", "举报用户", "屏蔽后", "屏蔽用户后"]
+    precondition: "准备两个观察者与同一目标用户的已有屏蔽或举报记录，区分本人、他人、管理员。"
+    detail: "核对资料卡入口和记录所属账号、目标及时间。个人屏蔽、举报待处理与运营禁言是三种状态，分别观察。"
+    negative: "不能把举报成功提示当禁言已生效。另一观察者未屏蔽时不应被当成相同账号检查。"
+    boundary: "同名用户、重复记录、解除后重进与历史消息可见性需明确版本口径。没有既有记录不创建真实举报。"
+    cross_end: "按观察者和目标用户别名联查屏蔽列表、后台屏蔽记录及举报记录。界面与日志禁止披露原始内容及身份。"
+    refs: ["P:用户资料卡", "A:6.2.0", "A:6.3.0"]
+    apis: ["POST /account-service/ee/block_speak/list"]
+    admin: ["屏蔽记录", "举报记录"]
+
+  - id: CT-ROOM-MESSAGE
+    title: "直播公告、特殊推送与跳转"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["直播公告", "主播公告", "推送消息", "特殊推送", "聊天室公告", "直播间消息", "置顶消息", "站内消息", "房间通知", "push", "房间公告", "房间信息", "发送消息", "聊天室发送", "聊天消息", "发送弹幕", "消息展示", "聊天窗口", "未登录发言", "聊天室发言"]
+    keyword_pairs: [["公告", "进房"], ["公告", "进直播间"]]
+    precondition: "锁定比赛、主播、消息类型、目标站点和渠道，区分置顶公告、运营特殊推送和普通弹幕。"
+    detail: "核对公告归属与展示位置，特殊推送按目标渠道和有效时段核对展示、收起及关联内容。普通聊天不应伪装成运营通知。"
+    negative: "切换房间后上一场公告不残留。非目标渠道、未开始和过期信息均作为反例，外部链接只观察。"
+    boundary: "重连、重复推送、长文案、RTL、缺目标内容和比赛结束时复查，消息展示次数以业务契约为准。"
+    cross_end: "运营推送和主播公告分别查配置来源。PC、H5 与 APP 使用 matchId、主播别名、消息别名和时间窗核对。"
+    refs: ["P:聊天室", "U:11.2.0", "A:7.3.0"]
+    apis: ["POST /account-service/ee/client/web/getAnchorNoticeMapper", "POST /account-service/ee/client/getHistoryMessage"]
+    admin: ["推送消息", "主播公告管理"]
+    konfi: ["sport_live_msg_conf", "sport_live_follow_conf"]
+
+  - id: CT-SHARE
+    keyword_pairs: [["分享","游客"], ["分享","落地"], ["转发","链接"]]
+    title: "分享比赛与落地页环境"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["分享链接", "分享比赛", "复制链接", "落地页", "深链", "分享出去", "share", "deep link", "详情分享", "分享篮球", "分享足球", "转发给", "分享给", "分享卡片", "站外分享", "转发链接", "邀请打开", "第三方社媒", "社交媒体分享"]
+    precondition: "从比赛详情取得页面当前真实 href，固定 matchId、语言与源站，记录是否有剪贴板权限。"
+    detail: "分享生成的是本场赛事 H5 详情地址，复制提示和生成目标分别验。允许域内用独立匿名上下文核实同一场次和可见状态。"
+    negative: "不发送到外部服务，Test5 指向生产或未知主机只记录并停止。无复制权限时提示不能伪装成功。"
+    boundary: "长队名、特殊字符、语言前缀、已完场和用户未登录分别核验。链接落地和有资格看视频是两个结论。"
+    cross_end: "比较 PC 与 H5 目标的实体、域名和语言。APP 深链需真实设备，外部社交平台送达不属于此项。"
+    refs: ["P:赛况", "H:site"]
+    apis: ["GET /camel-service/ee/sports_live/football/match/detail_live"]
+    konfi: ["sport_live_ins", "sports_live_friends_link"]

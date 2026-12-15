@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import BusinessRuleList from './BusinessRuleList'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
 import {
@@ -245,22 +246,11 @@ export default function AssetsPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-start">
             <Card className="lg:col-span-5 min-w-0">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">已确认业务规则与接口契约</CardTitle>
-                <CardDescription className="text-xs">统一聚合业务 Oracle 规则、OpenAPI 契约与跨端一致性套件。</CardDescription>
+                <CardTitle className="text-sm">业务规则与接口契约</CardTitle>
+                <CardDescription className="text-xs">展开查看场景依据、反例和多端核对方法。</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
-                <div>
-                  <p className="font-semibold mb-1">业务 Oracle 规则（{packDetail?.sources.business_rules.length ?? 0}）</p>
-                  <ul className="space-y-1">
-                    {(packDetail?.sources.business_rules ?? []).map((r) => (
-                      <li key={r.id} className="rounded border bg-muted/20 p-2">
-                        <span className="font-medium">{r.title}</span>
-                        <p className="text-muted-foreground">{r.detail}</p>
-                      </li>
-                    ))}
-                    {(packDetail?.sources.business_rules.length ?? 0) === 0 && <li className="text-muted-foreground">暂无业务规则</li>}
-                  </ul>
-                </div>
+                <BusinessRuleList key={packDetail?.slug} rules={packDetail?.sources.business_rules ?? []} />
                 <div>
                   <p className="font-semibold mb-1">项目 OpenAPI 契约端点（{sources.endpoints.length}）</p>
                   <div className="max-h-48 overflow-auto space-y-1">
@@ -278,7 +268,7 @@ export default function AssetsPage() {
             <Card className="lg:col-span-7 min-w-0">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">按模块分组的声明式场景（支持单步试跑）</CardTitle>
-                <CardDescription className="text-xs">点击任意步骤右侧「单步试跑」可立即在测试环境独立验证该检查点。</CardDescription>
+                <CardDescription className="text-xs">单步试跑会执行必要的前置步骤。只读跨端核对会从头取样到所选检查点，写操作仍需通过审批。</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {Object.values(packDetail?.suite_details ?? {}).map((suite) => (
@@ -361,6 +351,7 @@ export default function AssetsPage() {
               </CardHeader>
               <CardContent>
                 <textarea
+                  aria-label="声明式套件 YAML"
                   rows={22}
                   spellCheck={false}
                   className="w-full rounded-md border bg-muted/20 p-3 font-mono text-xs leading-relaxed"

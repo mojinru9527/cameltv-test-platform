@@ -1,0 +1,116 @@
+business_rules:
+  - id: CT-STANDINGS
+    title: "联赛与球队积分榜、分区和主客场筛选"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["积分榜", "积分排名", "主客场排名", "主场榜", "客场榜", "晋级区", "附加赛", "分区排名", "东西部", "胜率榜", "Standings", "playoffs", "联赛排名", "球队排名"]
+    precondition: "固定球种、联赛、赛季、阶段、分组和球队。分别选一个有排名和未开赛无排名的赛季。"
+    detail: "核对足球 All、Home、Away 下场次、胜平负、进失球与积分。篮球只按当前赛制核对分区、胜负和胜率，保留晋级标识。球队页指向同一赛季的本队行。"
+    negative: "不可用足球积分算法校验篮球。积分扣减、并列名次和季后赛资格须有该联赛规则，不能直接按积分重排。"
+    boundary: "多小组、升降级边界、同分、赛季更替、缺一场及筛选后空态。首屏没有本队时先验证分页。"
+    cross_end: "PC 与 H5 从联赛页点到球队再返回，检查所选赛季、榜单维度和高亮球队，跨语言按 teamId 找行。"
+    refs: ["P:排名", "P:排名_1", "P:联赛详情页", "U:5.0.0"]
+    apis: ["GET /camel-service/ee/sports_live/football/season/recent/table/detail"]
+    admin: ["热门联赛"]
+    konfi: ["sports_live_competition"]
+
+  - id: CT-SEASON-STATS
+    title: "球队榜、球员榜与赛季累计、场均口径"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["射手榜", "助攻榜", "排行榜", "场均", "赛季累计", "球员榜", "球队榜", "进球榜", "总上场时间", "per game", "技术统计排行", "联赛数据", "赛季数据", "球队数据", "合并数据", "球员数据与球队数据", "联赛高阶数据", "高阶统计"]
+    precondition: "确认联赛、赛季、对象类型、统计项、总计或场均和小数显示规则。选一位赛季中发生转会的球员作对照。"
+    detail: "Teams 与 Players 切换后表头和对象需同步。按有效场次、时间和统计维度核对已有累计、场均与榜单值。标注当前筛选是否按原队拆分。"
+    negative: "排名序号不能当统计量，球员联赛总计不能当单支球队贡献。未明确分母或统计缺失时不作精确比例断言。"
+    boundary: "覆盖零出场、只替补、两队同名、百分比舍入、无该维度与并列。切换球种后清除旧表头和旧排序。"
+    cross_end: "用 competitionId、seasonId、playerId 或 teamId 关联联赛榜、球队页、球员资料与 API，保留单位和筛选截图。"
+    refs: ["P:数据_2", "P:数据_3", "P:数据统计", "U:5.0.0", "P:篮球相关调整"]
+    apis: ["GET /camel-service/ee/sports_live/football/season/recent/team/stat", "GET /camel-service/ee/sports_live/football/season/recent/player/stat", "GET /camel-service/ee/sports_live/football/season/recent/shooter/stat"]
+    admin: ["热门联赛"]
+    konfi: ["sports_live_hot_player"]
+
+  - id: CT-BOX-SCORE
+    keyword_pairs: [["技术统计","加时"], ["得分","一节"], ["单场","球员"]]
+    title: "篮球单场球员技术统计和正负值"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["正负值", "助失比", "球员得分", "三分命中率", "球员数据统计", "篮板", "助攻失误比", "单场技术统计", "boxscore", "A/T", "plus minus", "Box Score", "box-score", "球员技术统计表", "单场球员数据", "技术统计", "单节得分", "投篮命中", "上场分钟", "罚球命中", "每节得分"]
+    precondition: "锁定篮球 matchId、双方球队、球员、赛节和采样窗口。首页只用于找比赛，单场统计必须另取该场明细。"
+    detail: "核球员与球队归属，分开得分、篮板、助攻、失误、犯规和正负值。助失比取同一人助攻与失误，正负值反映在场期间本方与对方得分差。"
+    negative: "全场比分差不能当个人正负值。首发、替补、未出战和没有统计源四种情况分开。"
+    boundary: "失误为零、上场时间零、全场结束后的数据修订、多次加时、负数和小屏横向滚动。分母为零不显示无穷值。"
+    cross_end: "PC/H5 对照同场球员行和列标题，用 ID 与赛节定位。缺技术统计接口或样本时只记录已确认的首页与页面状态。"
+    refs: ["P:球员数据统计", "P:篮球相关调整", "P:赛况_篮球_", "T:basketball"]
+    apis: ["GET /basketball-service/ee/sports_live/home_match"]
+
+  - id: CT-TRANSFER
+    title: "转会与交易记录的方向、赛季和传闻标识"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["球员交易", "球员转会", "交易类型", "交易金额", "转入", "转出", "租借", "自由转会", "转会历史", "转会传闻", "transfer history", "转会", "转队", "转会窗", "所属俱乐部", "transfer", "rumours", "交易列表", "交易记录", "交易页", "交易 Tab", "交易筛选"]
+    keyword_pairs: [["转会","传闻"], ["转会","交易"], ["球员","原队"], ["联赛","交易"], ["球队","交易"]]
+    precondition: "先统一球种、赛季、球员和生效日期。选有明确原队与新队的已确认记录，另列传闻。"
+    detail: "核对联赛交易页、球队转会页和个人历史的方向、球员、日期与类型，注明金额单位和是否披露。历史比赛中的归属按该场事实核对。"
+    negative: "同名球员、转会传闻与正式记录不可合并。未披露费用不能显示为零价成交。"
+    boundary: "赛季中转会、租借回归、当日多条交易、缺原球队标识、跨币种和多年无记录分别核对。"
+    cross_end: "用 playerId、原队及目标 teamId、记录日期串联三页，切语言后同一笔交易的方向保持一致。"
+    refs: ["P:交易", "P:交易_1", "P:球员详情页", "P:比赛", "P:篮球相关调整"]
+    apis: ["GET /camel-service/ee/sports_live/player/getTransferHistory", "GET /camel-service/ee/activity/transfer/list", "GET /camel-service/ee/activity/transfer/rumours/list"]
+    konfi: ["sports_live_player_describe"]
+
+  - id: CT-H2H
+    title: "赛前分析、历史交锋与近期战绩"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["历史交锋", "赛前分析", "近期战绩", "最近几场", "近五场", "近十场", "往绩", "对战记录", "交手记录", "H2H", "head to head", "近期表现", "无数据源", "数据Tab", "历史对阵", "战绩对比"]
+    precondition: "锁定当前足球比赛、双方队伍、历史场次范围、主客场与赛事筛选，记录采样时间和数据覆盖标志。"
+    detail: "交锋列表按同一对球队核对。近期战绩按选中球队视角还原胜平负，再计算页面统计，保留实际分母。主客对调时需交换方向。"
+    negative: "排除本场自身、未来场次和重复记录。非完赛场次和点球胜负未明确计入规则时列为待核项。"
+    boundary: "首次交锋、样本不足指定场数、近期无赛、延期、点球决胜和中立场地。业务信封成功仍需检查 results 和 success。"
+    cross_end: "PC/H5 比较同一筛选下的历史 matchId 序列和主客方向。直播间仅在存在分析入口时核对。"
+    refs: ["P:数据", "P:分析", "P:赛程", "P:赛程_2", "T:football/match/analysis"]
+    apis: ["GET /camel-service/ee/sports_live/football/match/analysis", "GET /camel-service/ee/sports_live/football/season/match"]
+
+  - id: CT-ODDS
+    title: "指数快照、玩法标签和刷新时刻"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["指数页", "初盘", "即时指数", "指数变化", "欧赔", "亚盘", "大小球", "角球指数", "赔率汇总", "1X2", "odds", "指数", "指数 Tab"]
+    precondition: "仅观察已有展示数据。记录同一场次、玩法、来源、采样时间和显示精度。"
+    detail: "核对返回 matchId 以及 eu、asia、bs 对应分栏。不同玩法分别核对初始值和即时值，保留缺失标志与刷新时刻。"
+    negative: "指数展示不能推断预测活动已开放。角球维度缺少来源时不得沿用其他维度的数据。"
+    boundary: "一侧缺值、停更、赛前切到进行中及长小数。没有明确同步时限时记录变化时间，不凭两端瞬时差异判失败。"
+    cross_end: "按球种、matchId、玩法和时间比较 API、PC 与 H5。只核对数据展示，不发起参与或资金请求。"
+    refs: ["P:指数", "T:odds", "P:赛事详情页_pc_"]
+    apis: ["GET /camel-service/ee/forecast/queryOddsSummaryByMatchId"]
+
+  - id: CT-REPLAY-ENTRY
+    title: "首页最新回放、更多入口和上下架"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["最新回放", "回放入口", "回放列表", "回放排序", "首页录像", "五条回放", "更多回放", "Show more", "match replays"]
+    precondition: "固定语言、球种、站点和同一可见范围，准备最新一条、第五条、第六条及不可见的历史样本。"
+    detail: "移动入口原型按创建时间展示最新五条，核对标题、封面、点击后的回放身份和更多入口。PC 列表按该端规则单独核对。"
+    negative: "比赛开赛时间和回放创建时间不能混排。回放 ID 与比赛 ID 需显式关联。只有封面不证明可播放。"
+    boundary: "不足五条、恰好五条、超出五条、同秒创建、资源处理中、已下架旧链接和最后一页。"
+    cross_end: "运营后台与 Konfi 先核是否双源，API 与 H5 比较同一回放集合，PC 核对详情和推荐。播放进度见 CT-REPLAY。"
+    refs: ["P:赛事回放入口_mb_", "P:赛事回放列表_mb_", "P:赛事回放列表_pc_", "P:赛事回放详情_pc_", "T:replay/list"]
+    apis: ["GET /camel-service/ee/replay/list", "GET /camel-service/ee/replay/get"]
+    admin: ["赛事回放管理"]
+    konfi: ["sports_match_replay"]
+
+  - id: CT-WORLD-CUP
+    title: "世界杯专题、分组与淘汰赛对阵"
+    oracle_layer: PATTERN
+    scope: read_only
+    keywords: ["世界杯", "淘汰赛", "小组积分", "对阵树", "对阵表", "世界杯专题", "Match Center", "World Cup", "FIFA", "bracket"]
+    keyword_pairs: [["世界杯","专题"], ["淘汰赛","对阵"]]
+    precondition: "先确认目标版本是否启用专题、赛季和投放站点。公开语言配置可读不代表专题仍在运营。"
+    detail: "在已启用的渠道，按日期、阶段、小组和轮次核对赛程、积分榜与淘汰赛对阵，从卡片进入同一比赛。按语言核对专题公告。"
+    negative: "往届资料和本届赛季分开。仅有专题配置不能判首页缺入口；晋级者待定时不能拼接一个虚构比赛链接。"
+    boundary: "未开赛、晋级未决、占位队、决赛后下线、跨日和无该语言翻译。下线后只记录当前可见范围。"
+    cross_end: "对照 Konfi 历史键、公开下发与 PC/H5，观察外链目的地，记录站点、赛季和语言。无后台版本证据时标记待确认。"
+    refs: ["T:konfi-topic", "H:konfi", "C:userend/worldcup#SP-WC-002"]
+    apis: ["GET /camel-service/ee/fifa/football/season/match", "GET /camel-service/ee/fifa/football/bracket/season", "POST /konfi-service/web/getDataById"]
+    admin: ["热门联赛"]
+    konfi: ["sport_live_worldcup_telegram"]

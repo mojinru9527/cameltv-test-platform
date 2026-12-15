@@ -1,6 +1,6 @@
 {
   "pack": "cameltv-sports",
-  "total": 900,
+  "total": 901,
   "services": {
     "account-service": 162,
     "api-gateway-service": 17,
@@ -9,7 +9,8 @@
     "live-platform": 45,
     "payment-service": 26,
     "studio-service": 416,
-    "basketball-service": 3
+    "basketball-service": 3,
+    "konfi-service": 1
   },
   "endpoints": [
     {
@@ -18935,6 +18936,23 @@
         "basketball-live"
       ],
       "params": [],
+      "readonly_hint": true
+    },
+    {
+      "service": "konfi-service",
+      "method": "POST",
+      "path": "/konfi-service/web/getDataById",
+      "summary": "世界杯专题文案下发，Test5 仅核对公开 formKey sport_live_worldcup_telegram。其他配置和后台权限另行验证。",
+      "tags": ["konfi", "public-topic"],
+      "params": [
+        {
+          "name": "formKey",
+          "in": "body",
+          "required": true,
+          "desc": "公开专题配置键"
+        }
+      ],
+      "source_ref": "T:konfi-topic",
       "readonly_hint": true
     }
   ]

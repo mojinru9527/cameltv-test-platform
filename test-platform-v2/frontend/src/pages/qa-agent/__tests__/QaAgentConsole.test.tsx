@@ -143,6 +143,66 @@ describe('TasksPage（资深测试 AI Agent 任务中心 V4.5）', () => {
     expect(mocks.launchQaRun).toHaveBeenCalledTimes(1)
   })
 
+  it('仅复核计划无执行按钮，改写问题后取消旧计划', async () => {
+    mocks.nlDispatchQa.mockResolvedValue({
+      plan: {
+        intent: 'run_suites', coverage: 'review', selected_suite_ids: [], plan_steps: [],
+        risk_level: 'L0', summary: '需核对已有记录', requires_confirm: true,
+        knowledge_refs: [{ id: 'CT-DB', title: '业务数据库', scope: 'review', refs: ['H:db'] }],
+      },
+      requires_confirm: true, executed: false, runs: [],
+    })
+    render(<MemoryRouter><TasksPage /></MemoryRouter>)
+    const input = await screen.findByPlaceholderText(/例如：帮我检查一下/)
+    fireEvent.change(input, { target: { value: '收藏查库' } })
+    fireEvent.click(screen.getByRole('button', { name: '多套件规划' }))
+    expect(await screen.findByText(/测试依据（1）/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /确认 L0 并执行|按此计划执行/ })).toBeNull()
+    fireEvent.change(input, { target: { value: '检查资讯列表' } })
+    expect(screen.queryByText(/测试依据（1）/)).toBeNull()
+    expect(mocks.launchQaRun).not.toHaveBeenCalled()
+  })
+
+  it('只对预览过的套件提交计划摘要，L0 不附加人工授权', async () => {
+    const plan = {
+      intent: 'run_suites', coverage: 'partial', selected_suite_ids: ['cross-end-sync'],
+      plan_steps: ['按同一条资讯核对'], risk_level: 'L0', summary: '仅部分覆盖',
+      requires_confirm: false, plan_key: 'e'.repeat(64),
+    }
+    mocks.nlDispatchQa
+      .mockResolvedValueOnce({ plan, executed: false, requires_confirm: false, runs: [] })
+      .mockResolvedValueOnce({
+        plan: { ...plan, plan_key: 'f'.repeat(64), coverage: 'review', selected_suite_ids: [], summary: '当前版本缺少对应套件' },
+        executed: false, plan_changed: true, requires_confirm: true, runs: [],
+      })
+    render(<MemoryRouter><TasksPage /></MemoryRouter>)
+    const input = await screen.findByPlaceholderText(/例如：帮我检查一下/)
+    fireEvent.change(input, { target: { value: '检查资讯列表' } })
+    fireEvent.click(screen.getByRole('button', { name: '多套件规划' }))
+    fireEvent.click(await screen.findByRole('button', { name: '按此计划执行' }))
+    expect(mocks.nlDispatchQa).toHaveBeenLastCalledWith(expect.objectContaining({
+      expected_plan_key: plan.plan_key, execute: true, human_confirmed: false,
+    }))
+    expect(await screen.findByText('当前版本缺少对应套件')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '按此计划执行' })).toBeNull()
+    expect(mocks.nlDispatchQa).toHaveBeenCalledTimes(2)
+  })
+
+  it('支持 1600 字预览并保留超长输入，不用 Enter 发出无效任务', async () => {
+    render(<MemoryRouter><TasksPage /></MemoryRouter>)
+    const input = await screen.findByLabelText('自然语言测试目标')
+    const button = screen.getByRole('button', { name: '多套件规划' }) as HTMLButtonElement
+    const value = '赛'.repeat(1599) + '🏀'
+    fireEvent.change(input, { target: { value } })
+    expect(button.disabled).toBe(false)
+    fireEvent.change(input, { target: { value: value + '球' } })
+    expect(button.disabled).toBe(true)
+    expect((input as HTMLTextAreaElement).value).toBe(value + '球')
+    expect(screen.getByText(/已超出上限/)).toBeTruthy()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(mocks.launchQaAgentTask).not.toHaveBeenCalled()
+  })
+
   it('支持环境预检与 V4.5 新需求两段式拆点确认执行', async () => {
     render(
       <MemoryRouter>

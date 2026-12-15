@@ -1,0 +1,45 @@
+business_rules:
+  - id: CT-SPORT-SWITCH
+    dispatch_terms: ["篮球", "足球", "球种", "体育项目", "换球", "切球", "运动项目"]
+    title: "首页足球篮球切换、详情返回与球种隔离"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["体育项目", "体育项目 TAB", "项目切换", "切换项目", "切换球种", "项目数据隔离", "按体育项目查询", "项目串数据", "串球种", "sportType", "切回足球", "切换至 Basketball", "切换回 Football", "足球篮球切换", "球种筛选", "项目选择"]
+    keyword_pairs: [["足球","篮球"], ["切换","篮球"], ["项目","隔离"], ["球种","返回"]]
+    precondition: "同站点、语言和业务日各挑足球与篮球的一个可见样本。记录页面选中态、列表服务、实际球种和对象 ID。"
+    detail: "从 Football 切至 Basketball 再切回，核对列表、分组、详情路径及比赛时间展示。详情以目标比赛所属项目为准，回到列表后核对选中态和结果一致。"
+    negative: "两服务内相同数值的 ID 不能串用。搜索打开另一球种详情时不能继承列表的错误指标。sportType 的编码按各接口定义核实。"
+    boundary: "空结果时可切回有数据的项目。刷新后默认值或记忆上次选择仍待产品确认。未定义的球种先查契约，不能臆定返回码。"
+    cross_end: "PC 与 H5 分开记录实际入口和返回路径。对照足球和篮球首页 API，按 sport + matchId 关联。频道巡检只能说明页面和接口可达。"
+    refs: ["P:篮球相关调整", "T:football", "T:basketball", "V:TC16-HOME-005", "V:TC16-UX-004", "V:TC16-API-009"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "GET /basketball-service/ee/sports_live/home_match"]
+    related_suites: ["sports-channels-and-basketball"]
+
+  - id: CT-SWITCH-RACE
+    title: "快速切换项目、旧响应覆盖与弱网恢复"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["快速切换", "弱网", "网络弱化", "旧响应", "慢响应", "请求乱序", "晚到的请求", "最后一次点击", "白屏重试", "旧请求", "接口回来太慢"]
+    keyword_pairs: [["切换","超时"], ["切换","弱网"], ["快速","球种"], ["切换","慢"], ["来回","切"]]
+    precondition: "准备足球和篮球都能识别的同语言样本。仅在受控浏览器中记录每次选择、请求开始、响应结束和首屏重绘时刻。"
+    detail: "先确认单次切换基线，再快速 A→B→A。按最后一次有效选择核比分、卡片、广告和详情入口。旧请求返回不得覆盖新选择。记录是否取消或忽略旧数据。"
+    negative: "请求均为 200 但出现旧球种、骨架屏不消失、重复列表或仍点开旧链接都应定位到对应一次切换。不能用抓取时间推断用户点击顺序。"
+    boundary: "覆盖有数据转空、超时后重试、浏览器返回和前后台切换。无弱网条件只报告常规观察。未经确认不写死响应时间门槛。"
+    cross_end: "录制 PC 与移动视口各自的请求序号、渲染顺序和首屏实体摘要。原生端还需实际生命周期事件。按序列比较，不要求跨设备绝对时间相同。"
+    refs: ["V:TC16-UX-003", "V:TC16-UX-006", "V:TC16-UX-007", "H:logs"]
+
+  - id: CT-SPORT-PUBLISH
+    title: "热门配置和内容投放的球种范围"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["按体育项目配置", "所属体育项目", "后台体育项目", "配置新增体育项目", "项目配置生效", "按球种投放", "热门配置", "跨项目配置", "配置了篮球"]
+    keyword_pairs: [["配置","球种"], ["后台","篮球"], ["下发","球种"], ["热门","体育项目"]]
+    precondition: "选择已存在、同站点和同时间窗口的足球、篮球配置对照，核记录归属、启用状态、语言和当前角色，不创建或修改配置。"
+    detail: "依次核热门比赛、联赛、球队与球员，资讯分类及资讯，回放和广告。逐类确认所属项目一致。首页和赛事详情仅应出现所属项目的广告。"
+    negative: "同名、同数值 ID、相同标题或素材均不足以证明同实体。配置存在但不在时间窗、站点或当前项目范围内，不能直接判漏发。"
+    boundary: "单项目无配置、分类与资讯所属项目冲突、撤下后缓存未过期分别核实。无权读配置版本时只描述分发侧差异。"
+    cross_end: "后台记录和可核 Konfi 版本 → 按各服务的球种参数取样 → PC/H5 同页内容。只观察现存版本，不推断配置改动多久生效或所有版本均已发布。"
+    refs: ["P:篮球相关调整", "V:TC16-ADMIN-001", "V:TC16-ADMIN-002", "V:TC16-ADS-002", "H:konfi", "H:admin"]
+    apis: ["GET /camel-service/ee/sports_live/grouped_hot_competition", "GET /basketball-service/ee/sports_live/list_competition", "GET /camel-service/ee/news_kind/list", "GET /camel-service/ee/replay/list", "POST /account-service/ee/ads/activity/get"]
+    admin: ["热门联赛", "资讯分类", "资讯列表", "赛事回放管理", "广告活动管理"]
+    konfi: ["sports_live_hot_competition", "sports_live_hot_team", "sport_live_news"]

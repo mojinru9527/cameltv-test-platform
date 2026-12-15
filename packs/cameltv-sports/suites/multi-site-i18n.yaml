@@ -1,9 +1,10 @@
 suite_id: multi-site-i18n
-name: 9 镜像站 × 9 语种批量矩阵巡检（L0）
+name: 9 个镜像站的 29 个站点与语言组合巡检（L0）
 description: >
   基于 2026-12-09 最新校准的 9 个活跃站点（camel1.tv / camelscore.live / camel2.live / goals365.live /
   camel1.to / camellofutbol.com / bball.is / camelscore.id / camellive.is）与 9 种语言（含阿拉伯语 RTL 布局），
-  自动巡检 HTTP 状态、SSR 内容、RTL 方向属性与 https://undefined/ 异常 iframe 缺陷。
+  每个组合独立会话，检查同源跳转、HTTP、静态 HTML 语言与 RTL 方向属性及异常 iframe。
+  根据站点清单取样，不代表所有站点支持全部语言或浏览器渲染符合预期。
 category: i18n
 risk_level: L0
 environment: test
@@ -20,9 +21,10 @@ steps:
     platform: web
     risk_level: L0
     timeout_seconds: 25
-    oracle_ref: "测试平台全功能验收文档 1.2（2026-12-09校准 9活跃站点）+ 探索报告 M10 9语种"
+    oracle_ref: "CT-MIRROR / 站点配置与显式语言路径 / 参考 H:locale-matrix"
     patrol_config:
       rtl_locales: ["ar"]
+      check_html_lang: true
       check_undefined_iframe: true
       sites:
         - node: camel

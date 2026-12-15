@@ -92,7 +92,7 @@ def test_react_browser_flow_crosscheck_and_crystallize(db_session, tmp_path, mon
             return httpx.Response(
                 200,
                 json={
-                    "code": 0,
+                    "status": 200,
                     "data": {
                         "living_group": [
                             {
@@ -103,8 +103,8 @@ def test_react_browser_flow_crosscheck_and_crystallize(db_session, tmp_path, mon
                     },
                 },
             )
-        if "hot_competition" in req.url.path:
-            return httpx.Response(200, json={"code": 0, "data": [{"id": "comp-1", "name": "NBA"}]})
+        if "list_competition" in req.url.path:
+            return httpx.Response(200, json={"status": 200, "data": {"hotRecords": [{"id": "comp-1", "name": "NBA"}]}})
         return httpx.Response(200, json={"code": 0, "data": {}})
 
     visited_calls: list[dict[str, Any]] = []
@@ -139,7 +139,7 @@ def test_react_browser_flow_crosscheck_and_crystallize(db_session, tmp_path, mon
             {
                 "thought": "调用热门联赛接口",
                 "action": "call_readonly_api",
-                "args": {"save_as": "hot_comp", "method": "GET", "path": "/camel-service/ee/sports_live/grouped_hot_competition"},
+                "args": {"save_as": "hot_comp", "method": "GET", "path": "/basketball-service/ee/sports_live/list_competition"},
             },
             {
                 "thought": "交叉核对进行中篮球赛是否命中热门联赛",

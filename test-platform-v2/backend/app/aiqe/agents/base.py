@@ -6,6 +6,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from app.services.knowledge.sanitize import sanitize
+
 
 class AgentUnavailable(RuntimeError):
     """模型 Key/客户端不可用；必须 fail-closed，禁止静默降级。"""
@@ -49,7 +51,7 @@ class BaseAgent:
             raise AgentUnavailable("LLM 客户端不可用（Key 缺失或未注入）")
         return self._llm(self.system_prompt, input_text)
 
-    def gather_tool_evidence(self, executor: Any) -> dict[str, Any]:
+    def gather_tool_evidence(self, executor: Any, *, query: str = "") -> dict[str, Any]:
         """V16-019：Agent 通过 ToolExecutor 取证。
 
         默认不调用任何工具；子类声明自己需要的只读工具。工具失败不抛出，
@@ -88,12 +90,12 @@ class BaseAgent:
         executor = getattr(context, "tool_executor", None) if context is not None else None
         tool_evidence: dict[str, Any] = {}
         if executor is not None:
-            tool_evidence = self.gather_tool_evidence(executor)
+            tool_evidence = self.gather_tool_evidence(executor, query=sanitize(input_text)[:600])
         prompt = input_text
         if tool_evidence:
-            serialized = json.dumps(tool_evidence, ensure_ascii=False, default=str)
+            serialized = _bounded_evidence(tool_evidence, self.tool_evidence_limit)
             prompt = (
-                f"{input_text}\n\n[TOOL_EVIDENCE]\n{serialized[: self.tool_evidence_limit]}"
+                f"{input_text}\n\n[TOOL_EVIDENCE]\n{serialized}"
             )
         data = self.parse_json(self._call(prompt))
         resolver = getattr(context, "evidence_resolver", None) if context is not None else None
@@ -101,6 +103,42 @@ class BaseAgent:
         if "evidence_resolver" in params:
             return self.validate(data, evidence_resolver=resolver)  # type: ignore[call-arg]
         return self.validate(data)
+
+
+def _bounded_evidence(evidence: dict[str, Any], limit: int) -> str:
+    """Fit whole project, contract and API records instead of cutting mid-JSON."""
+    def serialize(item: Any) -> str:
+        return json.dumps(item, ensure_ascii=False, default=str, separators=(",", ":"))
+
+    original = serialize(evidence)
+    if len(original) <= limit:
+        return original
+    data = json.loads(original)
+    # Project metadata comes first. Round-robin records so one long list cannot
+    # evict another tool's evidence or make an incomplete response look complete.
+    pending = []
+    for result in data.values():
+        body = result.get("data") if isinstance(result, dict) else None
+        if isinstance(body, dict) and isinstance(body.get("items"), list):
+            pending.append((body, body["items"]))
+            body["items"] = []
+            body["truncated"] = True
+    if not pending or len(serialize(data)) > limit:
+        # Non-list tools use a labeled excerpt, keeping the enclosing JSON valid.
+        text = original[:max(0, limit - 50)]
+        while text and len(serialize({"truncated": True, "excerpt": text})) > limit:
+            text = text[:len(text) * 9 // 10]
+        return serialize({"truncated": True, "excerpt": text})
+    for index in range(max(len(items) for _, items in pending)):
+        for body, items in pending:
+            if index < len(items):
+                body["items"].append(items[index])
+                if len(serialize(data)) > limit:
+                    body["items"].pop()
+    for body, items in pending:
+        if len(body["items"]) == len(items):
+            del body["truncated"]
+    return serialize(data)
 
 
 __all__ = [

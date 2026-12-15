@@ -100,7 +100,7 @@ export default function KnowledgePage() {
     <div className="min-w-0 space-y-4">
       <PageHeader
         title="业务知识库"
-        description="项目业务规则（Oracle）、噪音经验与需求/接口知识统一沉淀，直接喂给 AI 测试 Agent。"
+        description="按项目查看业务场景、需求与接口依据，核对测试范围和历史用例。"
       />
 
       <AgentOraclePanel />

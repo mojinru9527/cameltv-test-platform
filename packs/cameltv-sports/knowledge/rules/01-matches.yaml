@@ -1,0 +1,151 @@
+business_rules:
+  - id: CT-LIVE-GROUP
+    dispatch_terms: ["进行中", "正在踢", "正在打", "正在比赛", "热门球队", "热门联赛", "交集", "living_group", "live matches", "live fixtures", "热度命中"]
+    primary_intent_only: true
+    suite_variants:
+      live-football-hot: ["足球", "football", "英超", "西甲", "意甲", "欧冠"]
+      live-basketball-hot: ["篮球", "basketball", "NBA", "CBA"]
+    title: "进行中比赛与热门联赛、热门球队的交集"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["进行中", "正在踢", "正在打", "正在进行", "热门联赛", "热门球队", "热门队", "live matches", "living_group", "热门交集", "热门联赛命中", "热门球队命中", "进行中的球", "正在比赛", "正在直播的球", "热门交叉", "live fixtures", "直播中筛选", "进行中筛选", "直播中", "当前在踢", "正在比赛的"]
+    keyword_pairs: [["热门","进行中"], ["热门","正在踢"], ["热门","交集"], ["热门球队","命中"]]
+    precondition: "锁定同站点、同球种、同一业务日期，记录三次查询时间。先取 living_group 的每场 match。"
+    detail: "按比赛 ID 去重，分别将 competition.id 与热门联赛组、主客队 ID 与热门球队集合求交。标注联赛命中、主队命中、客队命中及同时命中，给出分母。"
+    negative: "联赛热门并不等于全部所属场次都属于推荐。队名翻译或重名不能替代 ID。一个目录读取失败时不得报告零命中。"
+    boundary: "进行中确为零时写明采样时刻。若目录分页未取全，只能给已核样本，不能推断全站。足球状态码不能套到篮球。"
+    cross_end: "后台热门联赛分组、Konfi 的球队、API 与 PC/H5 卡片逐场对齐，保留 sport、matchId、competitionId、teamId 和采样窗口。"
+    refs: ["P:热门赛事", "T:football", "T:grouped_hot_competition", "T:hot_team", "P:进行中的比赛_热门比赛", "H:join-sample", "T:basketball", "T:basket_competition", "T:basket_team"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "GET /camel-service/ee/sports_live/grouped_hot_competition", "GET /camel-service/ee/sports_live/hot_team", "GET /basketball-service/ee/sports_live/home_match", "GET /basketball-service/ee/sports_live/list_competition", "GET /basketball-service/ee/sports_live/hot_team"]
+    admin: ["热门联赛"]
+    konfi: ["sports_live_hot_competition", "sports_live_hot_team"]
+    related_suites: ["live-football-hot", "live-basketball-hot"]
+
+  - id: CT-HOT-SORT
+    title: "热门赛事入选与排序"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["热门赛事", "热门比赛", "推荐比赛", "推荐排序", "是否展示在热门赛事", "置前", "OBS优先", "top matches", "hot_match", "入选", "热门排序", "热门置顶", "开赛顺序", "hot matches", "热门联赛配置", "热门联赛展示", "展示开关", "热门分组排序"]
+    keyword_pairs: [["热门","排序"], ["热门","排在"], ["热门","优先"]]
+    precondition: "准备勾选与未勾选展示的热门联赛各一组，并找仅热门球队命中、两者都命中及都未命中的对照场次。"
+    detail: "入选依据为允许在热门赛事展示的联赛或热门球队，且处于进行中或未开始。进行中优先，组内依次比较 OBS 视频流、热门球队、视频流、动画和开赛时间。未开始按开赛时间排。"
+    negative: "仅进热门联赛配置却关闭展示且两队不热门的比赛不应靠该配置入选。区分侧栏热门推荐、首页热门赛事与热门联赛目录。"
+    boundary: "两个来源都命中仍只出现一次。同权重并列无明确次序时核对集合。跨页开赛先复取状态再判断排序。"
+    cross_end: "后台确认展示开关，保留配置时间。在同一语言、球种和站点比较列表 API、桌面与手机顺序。缺少开关证据只报告可观察排名。"
+    refs: ["P:热门赛事", "A:4.1.0", "T:hot_match", "P:进行中的比赛_热门比赛"]
+    apis: ["GET /camel-service/ee/sports_live/hot_match", "GET /camel-service/ee/sports_live/grouped_hot_competition", "GET /camel-service/ee/sports_live/hot_team", "GET /camel-service/ee/sports_live/home_match"]
+    admin: ["热门联赛"]
+    konfi: ["sports_live_hot_competition", "sports_live_hot_team"]
+
+  - id: CT-CALENDAR
+    keyword_pairs: [["日历","比赛"], ["比赛","昨天"], ["日历","赛事"], ["明天","球赛"]]
+    title: "跨午夜、日期和赛程筛选"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["赛程表", "赛历", "跨天", "跨日", "跨午夜", "零点", "跨月", "时区", "日期筛选", "fixtures", "YYYYMMDD", "换日", "赛程日期", "前一天", "后一天", "跨零点", "timezone", "赛程", "今天赛事", "比赛日期", "月份筛选", "日期选择", "月度赛程", "近期赛程", "切月份", "年/月", "最近赛程", "赛程 Tab", "赛程日历", "赛事日历", "非法日期", "无效日期", "比赛时间排序", "开赛顺序"]
+    precondition: "固定浏览器时区和所选自然日，记录页面日期、API 的 day 与 data.today，准备当天边界前后各一场。"
+    detail: "赛程以开始日期落入所选日期为准，按是否直播分组，组内按开赛时间从早到晚。日期选择指示和列表同步。"
+    negative: "指定日期无样本不能悄悄换成相邻日期报通过。区分跨日仍在进行的旧场与当天新开赛的场次。"
+    boundary: "覆盖 23:59 至 00:00、月末、闰日和跨时区。同日无赛只能验证空态。自动找样本时允许单列邻日来源。"
+    cross_end: "PC/H5 以相同时区和 sport + matchId 对照时间戳。切日期再切回，检查重复、漏场和旧轮次残留。"
+    refs: ["P:赛程表", "U:6.2.0", "T:football", "H:football-smoke"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "GET /camel-service/ee/sports_live/football/season/match"]
+    admin: ["热门联赛"]
+    konfi: ["sports_live_competition_type"]
+
+  - id: CT-FOOTBALL-LIVE
+    exclude_terms: ["篮球", "男篮", "女篮", "NBA", "CBA", "basketball", "Box Score", "boxscore"]
+    dispatch_terms: ["足球", "球赛", "赛况", "比赛详情", "比分", "进球", "射正", "赛段", "点球", "上半场", "下半场", "红牌", "加时赛", "补时", "detail_live", "live score", "football", "incidents"]
+    primary_intent_only: true
+    title: "足球比分、比赛事件与详情跳转"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["比分", "进球", "红牌", "伤停补时", "点球", "上半场", "下半场", "赛况", "比赛详情", "动画", "文字直播", "detail_live", "football score", "incidents", "补时", "进球事件", "事件轴", "射正", "进球时间", "live score", "比分延迟", "比赛状态", "赛段", "已结束", "未开始", "半场比分", "比赛时间", "实时赛况", "足球比赛", "足球赛况", "赛事状态", "赛况数据", "数据 TAB"]
+    precondition: "从当前页面可见足球链接与首页 API 取同一 matchId，记录主客方向、赛段、观察时间和真实 slug。"
+    detail: "按详情 id、主客队、赛段和事件时刻对比分。比分更新后核对首页和详情收敛，分开常规、加时与点球。文字直播按渠道和版本判断。"
+    negative: "翻转主客、拼裸 ID 路由或改用同名另一场都不能作为有效对照。只有动画或仅见视频封面不代表起播。"
+    boundary: "中场、VAR 改判、完场和推迟分别保留前后快照。请求时点不同先复采，缺乏同步时限依据不自行定秒数。"
+    cross_end: "PC 与 H5 从实际 href 打开，API 比较 score、incidents、stats、tlive。APP 文字直播单列设备证据，记录 traceId 的脱敏引用。"
+    refs: ["P:赛况", "U:11.1.0", "T:football/match/detail_live", "P:赛况_1", "H:football-smoke"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "GET /camel-service/ee/sports_live/football/match/detail_live", "GET /camel-service/ee/sports_live/football/match/analysis"]
+    related_suites: ["smoke-core"]
+
+  - id: CT-BASKETBALL
+    dispatch_terms: ["篮球", "男篮", "女篮", "NBA", "CBA", "basketball", "加时", "分节", "三分球", "技术统计", "Box Score"]
+    title: "篮球分节、加时和 Box Score"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["篮球", "篮球首页", "篮球热门联赛", "分节", "加时节", "节间", "篮球比分", "球员技术统计", "技术统计", "篮球比赛", "男篮", "女篮", "NBA", "CBA", "basketball", "Q4", "OT1", "status_id=8", "第四节", "小节比分", "单节", "OT", "quarter"]
+    keyword_pairs: [["篮球","加时"], ["篮球","分节"], ["篮球","比分"]]
+    precondition: "在篮球页选可见的 /basketball/game 链接，保存对应球种、比赛 ID、节次、剩余时间和球员数据可用性。"
+    detail: "篮球首页使用独立服务，比赛详情按节展示计时和技术统计。有 Box Score 时验球员统计，篮球不要求足球的 Lineup。按当前球种核对热门球队及联赛。"
+    negative: "切回足球后不得串用篮球分组、倒计时或球队。Test5 篮球 living_group 曾包含状态 8，禁止用足球完场码直接过滤或推断篮球含义。"
+    boundary: "覆盖 Q4 到 OT、节间暂停及无统计样本。未知状态先对照详情和产品字典，无法解释则标记待核。"
+    cross_end: "桌面、窄屏与 API 按 sport + matchId 对比分。篮球联赛与球队单独取目录，不用足球 ID 空间，页面返回后再验当前球种。"
+    refs: ["P:篮球相关调整", "P:赛况_篮球_", "T:basketball", "T:basket_competition"]
+    apis: ["GET /basketball-service/ee/sports_live/home_match", "GET /basketball-service/ee/sports_live/list_competition", "GET /basketball-service/ee/sports_live/hot_team"]
+    related_suites: ["sports-channels-and-basketball"]
+
+  - id: CT-LINEUP
+    title: "足球首发、替补与伤停空态"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["阵容", "首发", "替补", "伤停", "赛前名单", "首发名单", "lineup", "球衣号", "预计首发", "替补席", "人员名单", "starting XI", "bench", "比赛阵容", "阵容 Tab"]
+    precondition: "找同场公布前后两个阶段，或分别准备已公布与未公布的足球样本，保留主客和数据源覆盖标记。"
+    detail: "首发按位置、球员、球衣号以及主客对照。替补和伤停模块在相应数据为空时隐藏，已公布的名单能从比赛详情定位。"
+    negative: "仅 HTTP 成功、业务失败、结构缺失、错误比赛和真正未公布要分开。另一队或上一场阵容残留应失败。"
+    boundary: "检查仅一侧有替补、部分数据缺失、首发发布后刷新。若只有未公布样本，已公布路径标记缺样本。"
+    cross_end: "桌面与 H5 对同 matchId、teamId 和 playerId。球队长期阵容与单场首发用途不同，篮球走 Box Score。"
+    refs: ["P:阵容", "P:篮球相关调整", "T:football/match/lineup"]
+    apis: ["GET /camel-service/ee/sports_live/football/match/lineup", "GET /camel-service/ee/sports_live/football/match/analysis"]
+
+  - id: CT-LEAGUE
+    dispatch_terms: ["联赛", "赛季", "赛事资料", "杯赛", "冠军杯", "小组赛", "league", "competition"]
+    title: "联赛分组、赛季和积分排名"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["联赛详情", "热门联赛分组", "热门分组", "赛季", "积分榜", "排名", "轮次", "联赛聚合", "standings", "competition", "league", "联赛页", "联赛详情页", "赛季列表", "Round", "联赛比赛", "联赛赛程", "联赛资料", "免费直播联赛", "热门联赛展示"]
+    precondition: "选择一个有多个赛季的联赛，固定球种、地区、语言。用列表 ID 交叉确认页面名称与赛季关系。"
+    detail: "切换赛季后排名、比赛、数据跟随同一 competitionId 和 seasonId。16.0 专项要求移除独立 Round、增加交易、合并球员与球队数据。按球种核对比赛查询和分组，聚合页与单一联赛分开验证。"
+    negative: "重名联赛或译名变更不能跳入另一实体。篮球不沿用足球轮次标签，交易与排名按篮球需求验。"
+    boundary: "无历史赛季或休赛期检查空态，重复切换后验证旧请求没有覆盖新选择。"
+    cross_end: "联赛配置和简介、API、PC 与 H5 以球种和联赛 ID 一致为准，跨语言比较实体与数值，文本对照相应译文。"
+    refs: ["P:联赛详情页", "P:篮球相关调整", "T:list_competition"]
+    apis: ["GET /camel-service/ee/sports_live/list_competition", "GET /camel-service/ee/sports_live/get_competition_by_name", "GET /camel-service/ee/sports_live/grouped_hot_competition", "GET /camel-service/ee/sports_live/football/season/match"]
+    admin: ["热门联赛"]
+    konfi: ["sports_live_competition", "sports_live_competition_info", "sports_live_competition_multi_lang", "sports_live_competition_agg_page"]
+    related_suites: ["sports-extended-27"]
+
+  - id: CT-TEAM
+    dispatch_terms: ["球队", "俱乐部", "主队", "客队", "队伍", "队名", "球队阵容", "team"]
+    title: "球队资料、赛程与赛季阵容"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["球队详情", "热门球队列表", "球队资料", "队徽", "球队简介", "队名", "球队阵容", "team_lineup", "teamId", "球队多语言", "球队页", "主教练", "队员名单", "球场", "球队赛程", "球队详情页", "球队比赛", "球队排名"]
+    keyword_pairs: [["球队","阵容"], ["球队","资料"]]
+    precondition: "从热门球队 API 和页面实体交集选择球队，核实 teamId、sport、赛季和语种。"
+    detail: "主页名称与徽标属于该实体，按月切赛程后主客一方包含目标队。排名、数据、交易和赛程按项目核对，阵容匹配选中球队。球队资料的本地化字段单独对照。"
+    negative: "仅名称包含或队徽相似不通过。同名球队、男女队、不同年龄组以及足球和篮球的同名实体不能混用。"
+    boundary: "无球队资料、跨月、转会窗口、无赛程与不同翻译回退分别记录。没有赛季样本不能断言完整。"
+    cross_end: "比较 Konfi 球队配置、公开目录与桌面/手机详情，固定本地化键。若只有列表，停止在列表证据层。"
+    refs: ["P:球队详情页", "P:资料", "T:hot_team", "P:资料_1", "P:阵容_1", "P:篮球相关调整"]
+    apis: ["GET /camel-service/ee/sports_live/hot_team", "GET /camel-service/ee/sports_live/get_team", "GET /camel-service/ee/sports_live/football/team_lineup"]
+    konfi: ["sports_live_team", "sports_live_team_info", "sports_live_team_multi_lang", "sports_live_hot_team"]
+    related_suites: ["sports-extended-27"]
+
+  - id: CT-PLAYER
+    dispatch_terms: ["球员", "选手", "运动员", "射手", "球星", "player"]
+    title: "球员资料、转会和统计归属"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["球员", "热门球员", "球员详情", "球员资料", "球员数据", "所属联赛", "playerId", "hot-players", "player stats", "效力", "球员履历", "现役", "转会球员", "player", "个人数据", "球员赛季数据"]
+    keyword_pairs: [["球员","资料"], ["球员","效力"]]
+    precondition: "从热门球员和页面可见链接取共同 playerId，固定球种、联赛、赛季与语言。"
+    detail: "名单中的 playerId 要与详情、所属联赛和数据统计上下文一致。切赛季后数值与相应球队归属一起更新。"
+    negative: "同名球员不靠姓名合并。转会前的统计不得按当前球队回填。没有资料不等于球员不存在。"
+    boundary: "零出场、尚未配置简介、租借结束和多联赛交叉时区分缺值与真实的零。"
+    cross_end: "核对热门球员配置、PC/H5 详情和 API。收藏及搜索回到同 ID；涉及本人收藏时另取登录态与初始快照。"
+    refs: ["P:球员详情页", "P:球员详情_pc_", "T:player/hot-players", "P:篮球相关调整"]
+    apis: ["GET /camel-service/ee/sports_live/player/hot-players", "GET /camel-service/ee/sports_live/player/basic", "GET /camel-service/ee/sports_live/player/getCompetition", "GET /camel-service/ee/sports_live/player/getTransferHistory"]
+    konfi: ["sports_live_hot_player", "sports_live_player_describe"]
+    related_suites: ["sports-extended-27"]

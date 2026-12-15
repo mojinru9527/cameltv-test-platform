@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { KnowledgeReferences } from './BusinessRuleList'
+import ComparisonSummary from './ComparisonSummary'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
@@ -80,6 +82,8 @@ const CATEGORY_LABEL: Record<string, string> = {
 }
 
 const QUICK_PROMPTS = [
+  '选择一条可见资讯，按同一 news_id 核对 PC、移动视口、管理后台和详情接口的标题',
+  '对照篮球和足球首页，检查球种切换后是否还保留旧比赛',
   '帮我检查一下当前正在进行的比赛，是否存在热门联赛或者热门球队的比赛',
   '核对 Test5 首页热门赛事与资讯面板，检查是否有占位文案或视觉异常',
   '检查当前进行中比赛里有没有关联直播主播或赛前预测数据',
@@ -140,6 +144,8 @@ export default function TasksPage() {
   // Conversational Agent & NL Planner state
   const [heroMode, setHeroMode] = useState<'instant' | 'requirement'>('instant')
   const [nlPrompt, setNlPrompt] = useState('')
+  const nlLength = Array.from(nlPrompt.trim()).length
+  const validPrompt = nlLength >= 2 && nlLength <= 1600
   const [agentBusy, setAgentBusy] = useState(false)
   const [nlBusy, setNlBusy] = useState(false)
   const [nlPlan, setNlPlan] = useState<QaNlPlan | null>(null)
@@ -282,8 +288,8 @@ export default function TasksPage() {
 
   const handleRunAgentTask = async (overridePrompt?: string) => {
     const prompt = (overridePrompt ?? nlPrompt).trim()
-    if (!activePack || !prompt) {
-      toast.error('请用一句话描述你要核验的业务问题或测试目标')
+    if (!activePack || Array.from(prompt).length < 2 || Array.from(prompt).length > 1600) {
+      toast.error('请用 2 至 1600 字描述要核验的业务问题或测试目标')
       return
     }
     if (overridePrompt) setNlPrompt(overridePrompt)
@@ -310,8 +316,8 @@ export default function TasksPage() {
   }
 
   const handleNlDispatch = async (execute: boolean, humanConfirmed = false) => {
-    if (!activePack || !nlPrompt.trim()) {
-      toast.error('请先输入测试目标')
+    if (!activePack || !validPrompt) {
+      toast.error('请用 2 至 1600 字描述测试目标')
       return
     }
     setNlBusy(true)
@@ -319,6 +325,7 @@ export default function TasksPage() {
       const res = await nlDispatchQa({
         pack_slug: activePack.slug,
         instruction: nlPrompt.trim(),
+        expected_plan_key: execute ? nlPlan?.plan_key : undefined,
         execute,
         human_confirmed: humanConfirmed,
         async_mode: asyncMode,
@@ -332,10 +339,14 @@ export default function TasksPage() {
         setSelectedRunId(res.runs[0].id)
         setSelectedRunDetail(res.runs[0])
         toast.success(`已发起 ${res.runs.length} 项套件任务，已在下方实况面板实时追踪`)
+      } else if (res.plan_changed) {
+        toast.warning('目标或套件已变化，尚未执行。请重新核对计划。')
+      } else if (res.plan.coverage === 'review') {
+        toast.warning('该问题没有匹配的可执行套件，请查看业务依据和待核对项。')
       } else if (res.requires_confirm) {
         toast.warning(`该计划包含 ${res.plan.risk_level} 高风险动作，请确认后执行`)
       } else {
-        toast.success(`已生成多套件执行计划（${res.plan.plan_steps.length} 步）`)
+        toast.success(`已规划 ${res.plan.selected_suite_ids.length} 个套件${res.plan.explore_url ? '和页面探索' : ''}`)
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '多套件规划失败')
@@ -417,7 +428,7 @@ export default function TasksPage() {
 
   const handleExecuteRequirementPlan = async () => {
     if (!reqPlan) return
-    const checked = reqPlan.test_points.filter((p) => p.selected)
+    const checked = reqPlan.test_points.filter((p) => p.selected && !p.review_only)
     if (checked.length === 0) {
       toast.error('请至少勾选一条测试点')
       return
@@ -432,8 +443,12 @@ export default function TasksPage() {
     if (reqClarification.trim()) {
       lines.push(`【人工补充业务口径】${reqClarification.trim()}`)
     }
-    lines.push('请逐条执行上述已确认的测试点（优先实调接口/浏览器交互核验），并在最终结论中逐条输出 PASS/FAIL 及数据证据。')
-    const built = lines.join('\n').slice(0, 1550)
+    lines.push('只读核对以上测试点，按同一业务对象逐端给出 PASS、FAIL 或 BLOCKED 及本轮证据。缺角色、设备或样本时不得判通过。')
+    const built = lines.join('\n')
+    if (Array.from(built).length > 1600) {
+      toast.warning(`已选指令共 ${Array.from(built).length} 字，超过 1600 字。请减少勾选项分批核验，避免遗漏。`)
+      return
+    }
     await handleRunAgentTask(built)
   }
 
@@ -508,7 +523,7 @@ export default function TasksPage() {
   const agentSummary = String(currentRun?.summary?.agent_summary || '')
   const agentAnswerMd = String(currentRun?.summary?.agent_answer_markdown || '')
   const agentFindings = (currentRun?.summary?.findings as Array<{ severity?: string; title?: string; detail?: string }> | undefined) || []
-  const learnedFacts = (currentRun?.summary?.learned_facts_saved as string[] | undefined) || []
+  const learnedFacts = (currentRun?.summary?.learning_candidates as string[] | undefined) || []
   const liveShotId =
     currentRun?.progress?.latest_screenshot_artifact_id ||
     (currentRun?.summary?.latest_screenshot_artifact_id as string | undefined) ||
@@ -545,15 +560,21 @@ export default function TasksPage() {
               <span className="text-xs font-medium text-muted-foreground">项目包</span>
               <Select
                 value={activePack?.slug ?? ''}
+                disabled={nlBusy || reqPlanning || agentBusy}
                 onValueChange={(v) => {
                   setActiveSlug(v)
+                  setNlPlan(null)
+                  setReqPlan(null)
+                  setReqClarification('')
+                  setNlPrompt('')
+                  setReqText('')
                   setPreflight(null)
                   const next = packs.find((p) => p.slug === v)
                   const te = next?.environments.test || (next ? Object.values(next.environments)[0] : undefined)
                   if (te?.web_url) setExploreUrl(te.web_url)
                 }}
               >
-                <SelectTrigger className="h-8 w-[240px] text-xs">
+                <SelectTrigger aria-label="选择项目配置包" className="h-8 w-[240px] max-w-full text-xs">
                   <SelectValue placeholder="选择项目配置包" />
                 </SelectTrigger>
                 <SelectContent>
@@ -679,27 +700,35 @@ export default function TasksPage() {
             </div>
             <CardDescription className="text-xs leading-relaxed">
               {heroMode === 'instant'
-                ? `输入任意业务核验问题（AI 自动检索 ${knowledgeOv?.api_catalog_total ?? 0} 个接口目录与知识库 → 实调接口或浏览器交互核对 → 直接输出带数据的业务结论），也可切换多套件组合规划。`
-                : '粘贴新需求说明或上线变更点 → AI 先拆解正向/逆向/边界/跨端测试点矩阵与业务歧义 → 勾选确认后由 ReAct Agent 逐条实测并支持一键固化为回归用例。'}
+                ? `可从 ${knowledgeOv?.api_catalog_total ?? 0} 个接口及业务知识中查找依据。选择多套件规划，可先核对覆盖范围。执行结果以本轮实际取证为准。`
+                : '粘贴需求或变更说明，先核对主流程、反例、边界和多端测试点，再勾选可执行项。需要人工复核的内容单独列出。'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {heroMode === 'instant' ? (
               <>
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input
-                    className="flex-1 text-sm"
+                  <textarea
+                    aria-label="自然语言测试目标"
+                    aria-describedby="qa-instruction-limit"
+                    aria-invalid={nlLength > 0 && !validPrompt}
+                    rows={3}
+                    className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/40"
                     value={nlPrompt}
-                    onChange={(e) => setNlPrompt(e.target.value)}
+                    disabled={nlBusy}
+                    onChange={(e) => { setNlPrompt(e.target.value); setNlPlan(null) }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !agentBusy) void handleRunAgentTask()
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !agentBusy && !nlBusy) {
+                        e.preventDefault()
+                        if (validPrompt) void handleRunAgentTask()
+                      }
                     }}
                     placeholder="例如：帮我检查一下当前正在进行的比赛，是否存在热门联赛或者热门球队的比赛"
                   />
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <Button
                       size="sm"
-                      disabled={agentBusy || nlBusy || !nlPrompt.trim()}
+                      disabled={agentBusy || nlBusy || !validPrompt}
                       onClick={() => void handleRunAgentTask()}
                     >
                       {agentBusy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Zap className="mr-1.5 size-4" />}
@@ -708,7 +737,7 @@ export default function TasksPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={agentBusy || nlBusy || !nlPrompt.trim()}
+                      disabled={agentBusy || nlBusy || !validPrompt}
                       onClick={() => void handleNlDispatch(false)}
                     >
                       {nlBusy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <BrainCircuit className="mr-1.5 size-4" />}
@@ -717,6 +746,11 @@ export default function TasksPage() {
                   </div>
                 </div>
 
+                <p id="qa-instruction-limit" className="text-xs text-muted-foreground">
+                  {nlLength} / 1600 字 · Shift + Enter 换行，Enter 启动自主核验
+                  {nlLength > 1600 && <span role="alert" className="ml-2 text-status-danger">已超出上限，请拆分目标。输入内容已保留。</span>}
+                  {nlLength === 1 && <span className="ml-2">至少输入 2 个字</span>}
+                </p>
                 {/* Quick Prompt Chips */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-muted-foreground mr-1">试试提问：</span>
@@ -724,7 +758,8 @@ export default function TasksPage() {
                     <button
                       key={q}
                       type="button"
-                      onClick={() => setNlPrompt(q)}
+                      disabled={nlBusy}
+                      onClick={() => { setNlPrompt(q); setNlPlan(null) }}
                       className="rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] text-foreground/85 hover:bg-primary/10 hover:border-primary/40 transition-colors text-left"
                     >
                       {q}
@@ -738,20 +773,26 @@ export default function TasksPage() {
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <p className="font-semibold text-sm leading-relaxed break-words">{nlPlan.summary}</p>
                       <div className="flex shrink-0 flex-wrap gap-1.5">
-                        <Badge variant="outline">{nlPlan.intent}</Badge>
+                        <Badge variant="outline">{nlPlan.coverage === 'review' ? '待复核' : nlPlan.coverage === 'partial' ? '部分覆盖' : '已规划'}</Badge>
                         <Badge variant={nlPlan.risk_level === 'L0' ? 'secondary' : 'outline'}>{nlPlan.risk_level}</Badge>
                         {nlPlan.ai_used && <Badge variant="secondary">{nlPlan.model || 'AI 规划'}</Badge>}
                       </div>
                     </div>
+                    <KnowledgeReferences items={nlPlan.knowledge_refs} />
+                    {nlPlan.selected_suite_ids.length > 0 && (
+                      <p className="break-words">拟执行套件 · {nlPlan.selected_suite_ids.join('、')}</p>
+                    )}
                     <ol className="list-decimal pl-5 space-y-1 text-muted-foreground leading-relaxed">
                       {nlPlan.plan_steps.map((st, idx) => (
                         <li key={idx} className="break-words">{st}</li>
                       ))}
                     </ol>
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <Button size="sm" disabled={nlBusy} onClick={() => void handleNlDispatch(true, true)}>
-                        {nlPlan.requires_confirm ? `确认 ${nlPlan.risk_level} 并执行套件` : '按此计划执行套件'}
-                      </Button>
+                      {nlPlan.coverage !== 'review' && (nlPlan.selected_suite_ids.length > 0 || nlPlan.explore_url) && (
+                        <Button size="sm" disabled={nlBusy} onClick={() => void handleNlDispatch(true, nlPlan.requires_confirm)}>
+                          {nlPlan.requires_confirm ? `确认 ${nlPlan.risk_level} 并执行` : '按此计划执行'}
+                        </Button>
+                      )}
                       <Button size="sm" variant="ghost" onClick={() => setNlPlan(null)}>收起计划</Button>
                     </div>
                   </div>
@@ -761,19 +802,24 @@ export default function TasksPage() {
               <div className="space-y-3">
                 <textarea
                   rows={3}
+                  aria-label="需求或变更描述"
                   value={reqText}
-                  onChange={(e) => setReqText(e.target.value)}
+                  disabled={reqPlanning}
+                  onChange={(e) => { setReqText(e.target.value); setReqPlan(null); setReqClarification('') }}
                   placeholder="粘贴新需求或变更描述，例如：本次新增篮球首页赛事频道（/basketball）与篮球录像回放（/match-replay/basketball），要求首页接口返回进行中/热门分组、非正常日期参数容错、页面无 404/Console 报错..."
                   className="w-full rounded-md border bg-background px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() =>
+                    disabled={reqPlanning}
+                    onClick={() => {
+                      setReqPlan(null)
+                      setReqClarification('')
                       setReqText(
                         '验证篮球首页独立微服务（/basketball-service/ee/sports_live/home_match）与用户端篮球频道（/basketball）、推荐频道（/tips）的数据完整性、非法参数容错及页面无报错展示。',
                       )
-                    }
+                    }}
                     className="rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] text-foreground/85 hover:bg-primary/10 hover:border-primary/40"
                   >
                     填入示例新需求：篮球频道与推荐页上线验收
@@ -799,6 +845,7 @@ export default function TasksPage() {
                       </div>
                     </div>
 
+                    <KnowledgeReferences items={reqPlan.knowledge_refs} />
                     <div className="space-y-1.5 max-h-[280px] overflow-y-auto pr-1">
                       {reqPlan.test_points.map((pt) => (
                         <label
@@ -809,7 +856,8 @@ export default function TasksPage() {
                         >
                           <input
                             type="checkbox"
-                            checked={pt.selected}
+                            checked={pt.selected && !pt.review_only}
+                            disabled={pt.review_only}
                             onChange={() => toggleReqPoint(pt.id)}
                             className="mt-0.5 rounded border"
                           />
@@ -819,6 +867,7 @@ export default function TasksPage() {
                               <Badge variant="secondary" className="text-[10px]">{REQ_CATEGORY_LABEL[pt.category] || pt.category}</Badge>
                               <Badge variant="outline" className="text-[10px]">{pt.method}</Badge>
                               {pt.requires_auth && <Badge variant="destructive" className="text-[10px]">需登录态</Badge>}
+                              {pt.review_only && <Badge variant="outline">人工复核</Badge>}
                               <span className="font-medium text-foreground break-words">{pt.title}</span>
                             </div>
                             <p className="text-muted-foreground break-words">
@@ -831,7 +880,7 @@ export default function TasksPage() {
 
                     {reqPlan.ambiguities.length > 0 && (
                       <div className="rounded-md border border-primary/30 bg-muted/30 p-2.5 space-y-1.5">
-                        <p className="font-semibold text-foreground">AI 发现待澄清口径（可选补充）：</p>
+                        <p className="font-semibold text-foreground">前提与待确认事项</p>
                         <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground">
                           {reqPlan.ambiguities.map((a, idx) => (
                             <li key={idx}>{a}</li>
@@ -847,7 +896,7 @@ export default function TasksPage() {
                     )}
 
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <Button size="sm" disabled={agentBusy} onClick={() => void handleExecuteRequirementPlan()}>
+                      <Button size="sm" disabled={agentBusy || !reqPlan.test_points.some((p) => p.selected && !p.review_only)} onClick={() => void handleExecuteRequirementPlan()}>
                         {agentBusy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Zap className="mr-1.5 size-4" />}
                         确认测试点并由 AI 逐条执行
                       </Button>
@@ -1016,7 +1065,7 @@ export default function TasksPage() {
                     {learnedFacts.length > 0 && (
                       <div className="rounded-md border border-primary/30 bg-muted/25 p-2.5 space-y-1 text-xs">
                         <p className="font-semibold text-primary">
-                          本次自动沉淀的业务记忆（已写入项目知识库）
+                          本次观察，待人工核实（仅保存在本次运行中）
                         </p>
                         <ul className="list-disc pl-4 space-y-0.5 text-muted-foreground leading-relaxed">
                           {learnedFacts.map((fact, i) => <li key={i}>{fact}</li>)}
@@ -1078,7 +1127,7 @@ export default function TasksPage() {
                             placeholder="缺陷标题"
                           />
                           <Select value={defectSeverity} onValueChange={setDefectSeverity}>
-                            <SelectTrigger className="h-8 w-24 text-xs">
+                            <SelectTrigger aria-label="缺陷严重程度" className="h-8 w-24 text-xs">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -1176,6 +1225,7 @@ export default function TasksPage() {
                               <Badge variant={outcomeBadgeVariant(c.outcome)} className="text-[10px]">{c.outcome}</Badge>
                             </div>
                           </div>
+                          <ComparisonSummary item={c} />
                           {c.reasons?.length > 0 && (
                             <p className="text-destructive leading-relaxed break-words">{c.reasons.join('；')}</p>
                           )}

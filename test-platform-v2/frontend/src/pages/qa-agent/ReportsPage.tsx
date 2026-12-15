@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import ComparisonSummary from './ComparisonSummary'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
@@ -125,6 +126,9 @@ function PatrolDetailPanel({ item }: { item: QaRunCase }) {
       node: string
       site_key: string
       locale: string
+      html_lang?: string
+      html_dir?: string
+      chain?: Array<{ path: string; status: number }>
       http_status: number
       title: string
       rtl_ok: boolean
@@ -148,8 +152,8 @@ function PatrolDetailPanel({ item }: { item: QaRunCase }) {
             <thead className="border-b text-muted-foreground">
               <tr>
                 <th className="py-1 pr-2">站点</th>
-                <th className="py-1 pr-2">语言</th>
-                <th className="py-1 pr-2">HTTP</th>
+                <th className="py-1 pr-2">请求 / 页面语言</th>
+                <th className="py-1 pr-2">路径与 HTTP 状态</th>
                 <th className="py-1 pr-2">RTL / Iframe</th>
                 <th className="py-1 pr-2">状态</th>
                 <th className="py-1">标题 / 错误</th>
@@ -159,12 +163,12 @@ function PatrolDetailPanel({ item }: { item: QaRunCase }) {
               {visible.map((r, i) => (
                 <tr key={`${r.site_key}-${r.locale}-${i}`}>
                   <td className="py-1 pr-2 font-mono">{r.site_key}</td>
-                  <td className="py-1 pr-2">{r.locale}</td>
-                  <td className="py-1 pr-2">{r.http_status}</td>
+                  <td className="py-1 pr-2">{r.locale} / {r.html_lang || '—'} {r.html_dir}</td>
+                  <td className="py-1 pr-2 font-mono">{r.chain?.map((hop) => hop.path + ' ' + hop.status).join(' → ') || r.http_status || '—'}</td>
                   <td className="py-1 pr-2 space-x-1">
                     {!r.rtl_ok && <Badge variant="outline" className="text-[10px] text-status-danger">RTL缺失</Badge>}
                     {r.undefined_iframe && <Badge variant="outline" className="text-[10px] text-status-danger">undefined iframe</Badge>}
-                    {r.rtl_ok && !r.undefined_iframe && <span className="text-muted-foreground">正常</span>}
+                    {r.rtl_ok && !r.undefined_iframe && <span className="text-muted-foreground">{r.http_status === 200 ? '未见异常' : '未检查'}</span>}
                   </td>
                   <td className="py-1 pr-2">
                     <Badge variant={r.status === 'PASS' ? 'secondary' : 'outline'} className="text-[10px]">{r.status}</Badge>
@@ -181,6 +185,12 @@ function PatrolDetailPanel({ item }: { item: QaRunCase }) {
 
   // 3. Ads compliance breakdown
   if (item.kind === 'ads_compliance') {
+    const metric = (kind: string, values: string[]) => {
+      const status = item.assertions.find((a) => a.kind === kind)?.status
+      if (values.length) return <p className="text-status-danger">{values.length} 项</p>
+      if (status === 'PASS') return <p className="text-status-success">0 项</p>
+      return <p className="text-muted-foreground">{status === 'BLOCKED' ? '缺少完整样本' : '未核实'}</p>
+    }
     const broken = (detail.broken_assets as string[]) ?? []
     const forbidden = (detail.forbidden_hits as string[]) ?? []
     const occluded = (detail.occluded_hits as string[]) ?? []
@@ -188,21 +198,24 @@ function PatrolDetailPanel({ item }: { item: QaRunCase }) {
       <div className="mt-2 grid grid-cols-1 gap-2 rounded-md border bg-muted/15 p-2.5 text-xs sm:grid-cols-3">
         <div>
           <p className="font-semibold">失效广告素材</p>
-          <p className={broken.length ? 'text-status-danger' : 'text-status-success'}>{broken.length} 项</p>
+          {metric('assets_reachable', broken)}
         </div>
         <div>
           <p className="font-semibold">黑名单/违规弹窗命中</p>
-          <p className={forbidden.length ? 'text-status-danger' : 'text-status-success'}>{forbidden.length} 项</p>
+          {metric('no_popup_domains', forbidden)}
         </div>
         <div>
           <p className="font-semibold">核心按钮被遮挡</p>
-          <p className={occluded.length ? 'text-status-danger' : 'text-status-success'}>{occluded.length} 项</p>
+          {metric('no_element_occlusion', occluded)}
         </div>
       </div>
     )
   }
 
   // 4. Cross-end consistency comparisons
+  if (item.kind === 'cross_end_check' && typeof detail.left_count === 'number') {
+    return <ComparisonSummary item={item} />
+  }
   if (item.kind === 'cross_end_check' && Array.isArray(detail.comparisons)) {
     const comps = detail.comparisons as Array<{ field: string; left: unknown; right: unknown; status: string }>
     return (
@@ -405,9 +418,11 @@ export default function ReportsPage() {
       setSelectedId(res.run.id)
       setDetail(res.run)
       syncDiagnosis(res.run.diagnosis ?? null, res.run)
-      toast.success(
-        `失败项复测完成：已修复 ${res.round_diff.fixed_cases.length} 项，仍失败 ${res.round_diff.still_failing.length} 项`,
-      )
+      if (res.run.outcome === 'PASS') {
+        toast.success(`复测通过，本轮恢复 ${res.round_diff.fixed_cases.length} 项`)
+      } else {
+        toast.warning(`复测结果 ${res.run.outcome}，原失败项中仍有 ${res.round_diff.still_failing.length} 项未通过`)
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '一键复测失败')
     } finally {
@@ -607,6 +622,8 @@ export default function ReportsPage() {
                           retest_outcome: string
                           fixed_cases: string[]
                           still_failing: string[]
+                          replay_step_ids?: string[]
+                          newly_failed?: string[]
                         }
                         return (
                           <div className="rounded-lg border border-primary/30 bg-primary/[0.04] p-3 text-xs space-y-1">
@@ -614,9 +631,11 @@ export default function ReportsPage() {
                               首轮 vs 复测对比（原 Run {rd.retest_of.slice(0, 8)}：{rd.original_outcome} → 复测：{rd.retest_outcome}）
                             </p>
                             <p className="text-muted-foreground">
-                              已修复通过：<strong className="text-status-success">{rd.fixed_cases.length}</strong>（{rd.fixed_cases.join(', ') || '无'}） ·
-                              仍失败：<strong className="text-status-danger">{rd.still_failing.length}</strong>（{rd.still_failing.join(', ') || '无'}）
+                              本轮恢复 <strong className="text-status-success">{rd.fixed_cases.length}</strong>（{rd.fixed_cases.join(', ') || '无'}） ·
+                              尚未通过 <strong className="text-status-danger">{rd.still_failing.length}</strong>（{rd.still_failing.join(', ') || '无'}）
                             </p>
+                            {!!rd.replay_step_ids?.length && <p>复测计划含前置取样 · {rd.replay_step_ids.join(' → ')}</p>}
+                            {!!rd.newly_failed?.length && <p className="text-status-danger">其他未通过步骤 · {rd.newly_failed.join('、')}</p>}
                           </div>
                         )
                       })()}

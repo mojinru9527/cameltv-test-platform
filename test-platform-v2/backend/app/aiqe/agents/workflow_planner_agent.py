@@ -74,9 +74,9 @@ class WorkflowPlannerAgent(BaseAgent):
             set(registered_capabilities) if registered_capabilities is not None else set(known_capabilities())
         )
 
-    def gather_tool_evidence(self, executor: Any) -> dict[str, Any]:
+    def gather_tool_evidence(self, executor: Any, *, query: str = "") -> dict[str, Any]:
         return {
-            "project": executor.safe_call("read_project_context"),
+            "project": executor.safe_call("read_project_context", business_query=query),
             "openapi": executor.safe_call("read_openapi"),
         }
 

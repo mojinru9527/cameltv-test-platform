@@ -1,0 +1,79 @@
+business_rules:
+  - id: CT-ADS-DELIVERY
+    dispatch_terms: ["广告", "广告位", "广告投放", "广告接口", "ads", "banner", "popunder", "ads/activity"]
+    title: "广告活动投放与设备请求"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["广告活动", "广告位", "广告不展示", "广告素材", "广告配置", "广告投放", "广告接口", "设备标识", "deviceId", "displayPlatform", "displayPage", "ads/activity/get", "投放人群", "广告请求", "广告下发", "广告为空", "广告加载", "activity/get", "ad unit", "首页广告", "详情广告", "项目广告", "广告按体育项目", "广告合规检测", "广告跳转", "广告系统", "广告链接"]
+    keyword_pairs: [["广告","接口"], ["广告","400"], ["广告","不出"], ["广告","下发"], ["广告","按体育项目"]]
+    precondition: "固定站点、设备、国家或语言、时段、球种和页面，按会话生成独立测试 deviceId。确认有符合条件的活动。"
+    detail: "POST 的 deviceId 请求头与业务 status 必查，首页体使用 displayPlatform=PC 或 H5、displayPage=INDEX、sportType=football 或 basketball。验证 data.adPagePositionData 和实际广告位。"
+    negative: "Test5 缺少 deviceId 时见 HTTP 200、status=400。仅 HTTP 成功或未返回投放上下文不足以判通过。错端、错地区、错球种做反例。"
+    boundary: "启用前、有效期内、结束后分别采样。无匹配活动与业务失败区分，特定赛事还要核对 matchId。不同接口的 sportType 编码不能互抄。"
+    cross_end: "后台广告位、广告素材和广告活动关联后，对照 Test5 API 和 PC/H5 的可见位置与来源。素材仅在允许域内核验，不点击外链。"
+    refs: ["P:广告位系统", "P:篮球相关调整", "T:ads", "H:ad-pair"]
+    apis: ["POST /account-service/ee/ads/activity/get"]
+    admin: ["广告商管理", "广告活动管理", "广告素材管理", "广告位管理", "广告白名单"]
+    related_suites: ["ads-compliance"]
+
+  - id: CT-ADS-HALF
+    title: "中场广告轮播与管理员关闭后全端恢复"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["中场广告", "半场广告", "中场休息", "中场关广告", "管理员关闭", "关闭中场", "恢复直播", "半场休息", "halftime", "matchHalfAdsEndTime"]
+    keyword_pairs: [["中场","广告"], ["半场","广告"], ["中场","关掉"], ["中场","恢复"]]
+    precondition: "选择进入中场的同一场比赛、有效中场活动、管理员视角和两位独立观众，分别预置视频与动画。关闭事件只用已批准回放。"
+    detail: "以转为中场时刻起的 8 分钟窗口为准，活动按权重与时长轮播。只有平台管理员显示关闭确认。确认后同场所有观众停止广告并重拉原直播，窗口结束亦恢复。"
+    negative: "普通用户不能看到管理关闭入口；取消确认不应全局关闭。另一场广告不得受影响，迟进观众不能重开已关闭活动。"
+    boundary: "检查刚进入中场、窗口内重连、7:59 和 8:00、无有效活动和多活动循环。缺真实事件时只能核验显示规则。"
+    cross_end: "按 matchId、状态变更时间和关闭事件关联运营配置、detail_live、PC、H5 和原生端，采集恢复首帧或动画进度。日志缺失不得宣称广播链路已证实。"
+    refs: ["P:广告", "P:广告位系统", "A:7.2.0", "T:football/match/detail_live"]
+    apis: ["POST /account-service/ee/ads/activity/get", "GET /camel-service/ee/sports_live/football/match/detail_live"]
+    admin: ["广告活动管理", "运营用户配置"]
+
+  - id: CT-ADS-CAP
+    dispatch_terms: ["广告", "广告位", "广告频控", "居中弹窗", "横幅", "banner", "popunder", "弹窗频次", "广告计时"]
+    title: "横幅轮播和居中弹窗频控"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["居中弹窗", "横幅广告", "弹窗次数", "一天一次", "频控", "轮播权重", "5秒轮播", "广告权重", "重复弹窗", "日切", "弹窗频率", "弹窗上限", "弹窗广告", "每日一次", "广告轮播", "广告遮挡", "广告盖住"]
+    precondition: "同位置准备多条进行中和一条非生效活动，控制用户、设备、语言、地区以及业务自然日。"
+    detail: "横幅按权重由高到低，每 5 秒轮播；居中弹窗优先最高权重，单次仅一个，单个活动一个自然日仅展示一次。其他按权重抽样的广告单独统计。"
+    negative: "刷新重入不能沿用另一活动的频次记录。不能把概率投放当成每次必现或把弹窗一次当成所有位置的频控。"
+    boundary: "核对 4.9 秒、5 秒、日切前后、同权重及无投放。账号与设备的频次归属未明确时先做同设备对照。"
+    cross_end: "用活动 ID、广告位、端、语言及时间标记关联响应和可见性，独立对比 PC 与 H5。跨设备共享计数需有需求依据。"
+    refs: ["P:广告位系统", "H:ad-pair"]
+    apis: ["POST /account-service/ee/ads/activity/get"]
+    admin: ["广告活动管理", "广告位管理"]
+    related_suites: ["ads-compliance"]
+
+  - id: CT-ADS-POP
+    dispatch_terms: ["广告", "弹窗广告", "popunder", "pop-under", "新窗口", "弹出页", "弹出广告", "弹窗频控"]
+    title: "Popunder 地区频次、冷却区间和外跳"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["Popunder", "pop under", "弹出新窗口", "新开标签", "广告外跳", "脚本广告", "广告脚本", "广告合规", "冷却时间", "地区次数", "undefined iframe", "遮挡", "弹出窗口", "跳转广告", "弹窗外跳"]
+    precondition: "同站点、国家、设备和种子会话对照配置。使用受控拦截器观察目标域名分类和窗口变化，不载入外部落地页。"
+    detail: "核对 popUnderDisplayCount 与冷却最小和最大值。检查弹窗、iframe、注册、搜索、播放控件遮挡与被禁止的外跳目标。记录活动命中条件。"
+    negative: "一次没有弹出不能证明合规。检测到未定义来源、禁止域或核心交互被遮挡分别报告；不能把浏览器拦截弹窗当成业务未发起。"
+    boundary: "零次数、最后一次、冷却期内外、隐私模式与自然日切换分组统计。未获知真实地区策略时不猜阈值。"
+    cross_end: "Konfi 频控和脚本键只读核对版本，记录广告 API 字段、PC/H5 原页面与新页面事件。缺配置后台时标记仅下发侧核实。"
+    refs: ["P:广告位系统", "A:7.2.0", "H:konfi", "H:ad-pair"]
+    apis: ["POST /account-service/ee/ads/activity/get"]
+    admin: ["广告活动管理", "广告位管理"]
+    konfi: ["ads_popunder_region_count_config", "sport_live_ad_scripts", "global_click_script_ad"]
+    related_suites: ["ads-compliance"]
+
+  - id: CT-ADS-VIDEO
+    title: "贴片、视频浮窗与倒计时"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["贴片广告", "前贴片", "浮窗广告", "视频广告", "关闭倒计时", "视频流广告", "倒计时", "文字广告", "视频左下", "右下浮窗"]
+    precondition: "选择有视频或动画的场次，锁定投放位、触发时刻、展示时长。先确定真实拉流时刻，录制本地控件状态。"
+    detail: "贴片按活动时长倒计时后出现关闭按钮。左右浮窗从开始拉流计时，到点展示；关闭按钮默认 3 秒倒计时内不可操作，展示时长到自动关闭。"
+    negative: "不能把网页加载时间当拉流时间。未开播、无目标位或滚动文案不能套用左右浮窗关闭断言，外部目标不放行。"
+    boundary: "倒计时 2.9 秒与 3 秒、暂停重连、切线、旋转、广告到期和同位置多活动抽样分别复核。"
+    cross_end: "关联比赛、活动和播放会话，PC、H5 与真机分别检查控件命中、全屏层次和播放连续性。只见素材链接不能证明展示时机。"
+    refs: ["P:广告", "P:广告位系统", "P:视频流广告_pc_", "P:视频流广告_mb_"]
+    apis: ["POST /account-service/ee/ads/activity/get"]
+    admin: ["广告素材管理", "广告位管理", "广告活动管理"]

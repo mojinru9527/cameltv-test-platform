@@ -1,0 +1,171 @@
+# L/F 是历史测试基线。先核版本、终端、节点和可见开关，旧用例不提供执行许可。
+business_rules:
+  - id: CT-MATCH-FILTER
+    title: "赛程与首页的组合筛选、重置和空态"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["赛程筛选", "首页赛事筛选", "首页筛选", "筛选比赛", "联赛过滤", "直播类型", "只看动画", "筛选条件", "赛程页筛选", "清空筛选", "筛选无结果", "筛选状态", "筛选交互", "筛选功能", "赛事过滤器"]
+    keyword_pairs: [["筛选", "赛程"], ["筛选", "联赛"], ["视频直播", "动画直播"], ["赛事", "重置"]]
+    precondition: "固定球种、站点、语言、业务时区和比赛开始日期。记录未筛选的赛事 ID 以及可用视频源、动画源和热门联赛分组。"
+    detail: "视频与动画条件分别按资源是否存在核对。热门组来自配置，其他组从赛事关联的联赛去除已列出的热门项。确认筛选后比较选中标记和结果 ID，重置后复核基准集合。"
+    negative: "不满足组合条件时显示空态，不能静默退回默认列表。被屏蔽视频、仅有动画、无可播源分别取证。不要预设同组多选的并集规则。"
+    boundary: "只选一个条件、双条件、全清、取消未确认、切日、跨日和切球种。先核对应版本的筛选保留策略。"
+    cross_end: "PC、H5 与 App 用相同日历和联赛 ID。首页和赛程只比较相同范围，先排除日期、分页与真实赛程更新。"
+    refs: ["P:赛程_1", "P:赛程表", "U:2.2.0", "L:TC200-SCH-003", "L:TC220-UX-001"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "GET /camel-service/ee/sports_live/grouped_hot_competition"]
+    admin: ["热门联赛", "屏蔽赛事视频"]
+    konfi: ["sports_live_competition_type"]
+
+  - id: CT-MATCH-CARD
+    title: "赛事卡与直播间标题、对阵和轮次"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["赛事卡", "比赛卡片", "赛事名称", "对阵名称", "直播标题", "联赛轮次", "球队名被截断", "双方球队名称"]
+    precondition: "选有主客队、联赛、轮次和多语名称的场次。明确当前版本是赛事列表还是旧直播间列表。"
+    detail: "用赛事名称及双方球队名识别卡片，按当前版本核对轮次。旧直播间标题与赛事名称分开。点击后 match ID、球队顺序和项目保持一致。"
+    negative: "别名相似、同队同日多赛、轮次未知或多个主播时，不能按直播间标题匹配比赛。旧版有直播间列表不要求新版恢复入口。"
+    boundary: "长队名、小屏、右到左布局、轮次缺失及赛前到进行中切换。"
+    cross_end: "按 match ID 和两侧球队 ID 对照接口、桌面和手机卡片及详情。文本截断与实际数据错误分别记录。"
+    refs: ["U:1.2.0", "L:TC121-HOME-001", "L:TC121-HOME-002", "L:TC700-HOME-001", "T:football"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "GET /camel-service/ee/sports_live/football/match/detail_live"]
+
+  - id: CT-ROOM-NOTICE
+    title: "主播公告发布后的观众可见性"
+    oracle_layer: PATTERN
+    scope: review
+    keywords: ["主播公告", "直播间公告", "公告超长", "公告区域", "房间公告", "公告发布", "公告滚动"]
+    precondition: "只使用已存在的公告变更及受控房间，先确认主播、房间、受众和已生效的版本。"
+    detail: "核对该房间在场观众和新进入观众看到的公告版本、文本及更新时间。历史用例要求无需刷新，实际传播预算由当前需求确认。"
+    negative: "系统公告、推送和主播公告分开。保存成功不能证明已送达。切到另一主播后不能沿用旧房公告。"
+    boundary: "空内容、超长文案、表情、多语换行、撤下、断线重进。展示为滚动或省略须核对当前设计。"
+    cross_end: "按主播和房间关联后台公告、用户端公告查询、PC 与手机端首个可见版本。无事件或缺第二观察者时只报告单端状态。"
+    refs: ["L:TC110-LIVE-006", "L:TC110-LIVE-007", "L:TC110-UX-002", "H:admin", "P:聊天"]
+    apis: ["POST /account-service/ee/client/web/getAnchorNoticeMapper"]
+    admin: ["主播公告管理"]
+    konfi: ["sport_live_msg_conf"]
+
+  - id: CT-MICROPHONE
+    title: "主播开播页的麦克风权限和恢复"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["麦克风", "获取麦克风权限", "开播录音权限", "收音权限", "直播间没有人声", "麦克风静音"]
+    precondition: "区分具备开播权限的主播和观众，记录系统版本、权限初态和开播入口。用批准的设备证据，不触发实际推流或录音。"
+    detail: "在需要采集音频的路径核对系统提示和授权后的界面状态。拒绝权限时记录引导、返回路径以及是否误示采集成功。"
+    negative: "主播无法采集、观众端关闭解说和播放侧静音是三种原因。不能以观众端按钮状态推断主播端权限。"
+    boundary: "首次询问、拒绝、不再询问、已授权、从系统设置返回和权限被撤销。不同系统分开取证。"
+    cross_end: "主播端权限事件、开播页状态和批准的观众端音轨证据按房间、设备和时刻对齐。模拟网页无法证明原生权限行为。"
+    refs: ["P:开播", "P:视频直播", "U:1.1.0", "L:TC110-LIVE-009", "L:TC110-LIVE-010"]
+    admin: ["在播管理", "开播记录"]
+
+  - id: CT-SITE-RECOVERY
+    title: "备用网址提示、镜像列表和书签引导"
+    oracle_layer: PATTERN
+    scope: read_only
+    keywords: ["备用网址", "备用网址", "备用域名", "镜像列表页", "备用站点", "书签引导", "收藏本站", "Never Lose Access"]
+    precondition: "确认当前站点的弹窗版本、地区、语言与触发策略。在获准的测试站读取提示，历史备用域名不直接加入允许访问范围。"
+    detail: "检查提示可见、可关闭，关闭后仍能浏览比赛。记录列表显示的地址和状态，核对允许访问的站点能否以对应语言落地。"
+    negative: "页面可见不代表系统已添加书签。站点切换提示、广告弹窗和登录引导应按来源区分，未批准的跳转仅记录存在。"
+    boundary: "首次访问、再次访问、关闭后返回、无列表、低网速、窄屏和多语截断。触发间隔依当前配置。"
+    cross_end: "桌面与手机独立记录浏览器能力、提示来源、语言、关闭后页面与跳转结果。手机系统书签需真机证据。"
+    refs: ["U:1.1.0", "L:TC120-UX-001", "F:FINAL-HOME-006", "F:FINAL-MIRROR-003", "H:mirrors"]
+
+  - id: CT-APP-GUIDE
+    title: "移动网页引导下载与已装 App 唤起"
+    oracle_layer: PATTERN
+    scope: review
+    keywords: ["引导下载", "下载APP", "下载 app", "下载提示条", "已装APP", "已安装客户端", "唤起应用", "下载引导"]
+    precondition: "确认渠道、移动浏览器、安装态、版本策略和允许的跳转目标。历史最终基线注明该入口曾未观察到。"
+    detail: "按入口策略区分未安装时的下载提示、已装客户端的唤起和不展示。记录关闭、取消或返回后的业务页面。"
+    negative: "没有提示不能直接判失败。下载引导、安装包升级和通知授权分别判定。不能以链接存在证明已正常唤起。"
+    boundary: "安装态未知、浏览器限制外跳、渠道关闭和多次返回。用已批准录制证据，避免真实下载或安装。"
+    cross_end: "对照 H5 原始对象、系统跳转和原生落地对象。PC 窄视口不具备设备安装态，不判真机结果。"
+    refs: ["U:11.0.0", "L:TC1110-HOME-001", "L:TC1110-HOME-002", "F:FINAL-HOME-014"]
+
+  - id: CT-TEXT-LIVE
+    title: "App 文字直播的事件时间、归属和顺序"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["文字直播", "图文直播", "文字实况", "图文实况", "文字事件流", "直播文字流"]
+    precondition: "使用支持该功能的 App 版本，选有主客两侧事件的进行中比赛。固定球种、比赛和数据源。"
+    detail: "逐个核对事件发生时间、所属方、球队标志和内容，较新的事件在前。数据供应方更新时间与球场发生时间分开。"
+    negative: "不能用 Web 缺少 App 专属入口报错。聊天列表和比分变化不能代替事件流。无数据时不判倒序正确。"
+    boundary: "同一分钟多事件、补时、修正撤销、网络重连、按球种切换。相同时间的次序以明确规则为准。"
+    cross_end: "按比赛与稳定事件键对照源记录、原生列表及详情比分。无原生端只能记录上游数据状态。"
+    refs: ["U:11.1.0", "P:赛况", "P:赛况_1", "L:TC1110-MATCH-001", "F:FINAL-MATCH-017"]
+    apis: ["GET /camel-service/ee/sports_live/football/match/detail_live"]
+
+  - id: CT-STATIC
+    title: "站点介绍、联系方式、隐私页和 RSS 订阅"
+    oracle_layer: PATTERN
+    scope: read_only
+    keywords: ["About Us", "Contact Us", "Privacy Policy", "RSS", "关于我们", "联系我们", "隐私政策", "隐私页", "网站介绍", "订阅源", "/about-us", "/contact-us", "/terms", "/rss.xml"]
+    precondition: "按当前站点、语言与已批准的内容版本复核历史路径。使用页面现有入口，区分用户端帮助中心与页脚。"
+    detail: "核对介绍、联系渠道、隐私正文的标题和语言。RSS 检查可解析内容、最新条目标识和站内资讯落地，不能只取 HTTP 状态。"
+    negative: "接口返回首页 HTML、地区或语种错误、页面仅有空壳时不能判对应静态页通过。联系方式不抄入日志且不实际拨号或发送消息。"
+    boundary: "旧路径重定向、无内容的语言回退、无新资讯、特殊字符及移动端长文案。旧基线里的具体联系方式不作为预期。"
+    cross_end: "对比导航或页脚入口、桌面与窄屏正文版本。订阅源条目与公开详情按同一对象核对，内容合规需另行审核。"
+    refs: ["F:FINAL-STATIC-001", "F:FINAL-STATIC-002", "F:FINAL-STATIC-003", "F:FINAL-STATIC-005", "U:9.0.0"]
+    admin: ["客服地址管理"]
+
+  - id: CT-SESSION
+    title: "匿名会话、登录回跳与凭据过期"
+    oracle_layer: STD
+    scope: review
+    keywords: ["匿名登录", "匿名会话", "会话过期", "登录失效", "登录回跳", "登录后回到", "退出登录后", "旧会话", "Token 有效期", "凭据过期", "重新登录引导"]
+    precondition: "使用已批准的匿名、会员及已失效的隔离样本。记录会话别名、站点、角色和原始目标，不记录任何真实凭据。"
+    detail: "分别确认公共配置可读、会员目标的身份要求、登录后返回的页面对象和退出后的访问结果。HTTP 状态与业务失效提示按实际契约判定。"
+    negative: "匿名会话成功不能证明会员身份。进入登录页或展示缓存的前一账号资料不能作为受保护资源核验成功。"
+    boundary: "过期前后、登录中取消、切换账号、多个页签、退出后浏览器返回。不同站点是否共享状态需有独立依据。"
+    cross_end: "同一账号的两台设备分开记录会话和刷新时刻。桌面退出是否影响另一端须核并发登录策略，不预设全端失效。"
+    refs: ["P:设置", "F:FINAL-UX-002", "F:FINAL-API-001", "F:FINAL-API-021"]
+    apis: ["POST /account-service/login/anonymous/web", "GET /account-service/ee/client/general", "GET /account-service/ee/client/getCountryCode", "GET /account-service/ee/client/userInfo"]
+
+  - id: CT-NAV-STATE
+    title: "多标签页、前进后退和列表恢复"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["多标签页", "多页签", "新标签页", "浏览器前进后退", "浏览器返回键", "列表滚动位置", "长列表滚动", "触控", "误触", "滚动位置丢失", "返回后串页", "详情页 TAB", "详情页签切换"]
+    precondition: "记录跳转前的对象、筛选与页码。用两个不同对象的详情作对照，明确同一标签历史栈与新标签上下文。"
+    detail: "返回后核对页面身份、选中项、滚动位置和已加载记录。记录哪些状态按设计保留、重新加载或复位。分页按稳定键检查重叠和遗漏。"
+    negative: "两个页签不能串用对方的详情对象。回到页面时出现旧页闪回、触控误开相邻条目与接口数据错配分别取证。"
+    boundary: "首次加载、末页无更多、弱网晚到、软键盘、窄屏手势、多次前进后退和后台恢复。禁止触发真实表单重放。"
+    cross_end: "浏览器历史、H5 容器返回和原生导航分别取证。比较目标对象、选择条件、请求次数和返回点，不能仅比截图。"
+    refs: ["F:FINAL-UX-007", "F:FINAL-UX-008", "F:FINAL-UX-012", "F:FINAL-UX-013", "L:TC700-UX-001"]
+
+  - id: CT-REPEAT
+    title: "反馈表单重复提交与重试去重"
+    oracle_layer: STD
+    scope: review
+    keywords: ["表单重复提交", "重复反馈", "反馈提交两次", "快速双击提交", "反复点提交", "反馈重试", "表单去重"]
+    precondition: "复核批准的隔离记录。区分同一次用户操作的重试与两次独立意图。确定客户端请求标识、服务端业务记录及受理时间的关联方式。"
+    detail: "在同一次意图内分开统计点击、实际请求、后台受理记录和通知数量。历史反馈用例要求仅受理一次，核对当前业务去重窗口。"
+    negative: "前端按钮变灰或成功提示仅一次，不能证明只创建了一条记录。同样文本也不能证明是同一次提交。"
+    boundary: "快速连点、请求超时但服务端成功、切后台、返回重试与第二次主动反馈。缺关联键时保留未知。"
+    cross_end: "按批准的关联标识和时间窗比对客户端回执、意见反馈列表和服务日志。无证据不触发补提交或删除记录。"
+    refs: ["F:FINAL-UX-014", "H:feedback", "H:logs"]
+    admin: ["意见反馈"]
+
+  - id: CT-REQUEST-VALIDATION
+    title: "缺失参数与非法日期的业务拒绝"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["匿名登录参数校验", "缺失必填参数", "非法赛事日期", "无效赛程日期", "HTTP 200 业务 400", "参数校验失败", "缺设备头", "请求参数错误"]
+    precondition: "只读取已批准的参数边界样本，固定 API、请求编码、环境、设备维度、球种和日期，配对有效输入。"
+    detail: "先比 HTTP，再比业务信封与是否有有效数据。Test5 赛事无效日期与广告缺设备头均观察到 HTTP 200、业务 status 400，分别与成功样本对照。"
+    negative: "成功响应无业务数据、错误返回旧对象、客户端沿用上次成功缓存都需独立确认。普通空结果与拒绝输入分开。"
+    boundary: "缺字段、空值、格式错误和合法但无结果分别取证。历史专项安全用例只保留编号追溯，超出此规则的验收范围。"
+    cross_end: "API 错误语义与页面提示、重试状态及日志中的同请求关联。没有追踪依据时不推断错误来自哪个服务。"
+    refs: ["H:football-smoke", "H:ad-pair", "F:FINAL-API-002", "H:logs"]
+    apis: ["GET /camel-service/ee/sports_live/home_match", "POST /account-service/ee/ads/activity/get"]
+
+  - id: CT-TRACKING
+    title: "页面访问埋点、重复上报和服务接收"
+    oracle_layer: PATTERN
+    scope: review
+    keywords: ["神策埋点", "页面埋点", "埋点上报", "曝光事件", "重复上报", "神策事件", "页面访问事件"]
+    precondition: "先核对当前版本的事件字典、测试渠道、用户同意状态与可访问的脱敏采集证据。历史用例没有给出完整字段契约。"
+    detail: "区分页面展示、客户端排队、请求上报、服务端接收与统计可见。按批准的事件名和对象引用逐级核对，仅使用已有记录。"
+    negative: "上报返回 200 不证明统计已入库。页面初始化重复触发、重新进入产生新曝光和失败重试应按事件定义分别判断。"
+    boundary: "离线、恢复联网、切换路由、取消同意和不同语种。没有授权或无事件规范时仅列待核项，不发送第三方请求。"
+    cross_end: "PC、H5、App 各自标记事件版本、渠道和时间基准。只汇总数量及脱敏引用，不保存设备标识和用户画像。"
+    refs: ["F:FINAL-API-007", "H:logs"]

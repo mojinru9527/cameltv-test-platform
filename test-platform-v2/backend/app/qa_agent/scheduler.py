@@ -36,9 +36,9 @@ def _schedule_dict(row: QaAgentSchedule) -> dict[str, Any]:
         "max_runs": row.max_runs,
         "total_runs": row.total_runs,
         "last_run_id": row.last_run_id,
-        "last_run_at": _as_utc(row.last_run_at).isoformat() if row.last_run_at else None,
-        "next_run_at": _as_utc(row.next_run_at).isoformat() if row.next_run_at else None,
-        "created_at": _as_utc(row.created_at).isoformat() if row.created_at else None,
+        "last_run_at": last.isoformat() if (last := _as_utc(row.last_run_at)) is not None else None,
+        "next_run_at": due.isoformat() if (due := _as_utc(row.next_run_at)) is not None else None,
+        "created_at": created.isoformat() if (created := _as_utc(row.created_at)) is not None else None,
     }
 
 

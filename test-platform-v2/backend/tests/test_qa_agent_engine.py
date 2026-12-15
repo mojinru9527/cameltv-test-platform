@@ -59,12 +59,12 @@ def test_discover_cameltv_and_futurewayu_packs():
     camel = packs["cameltv-sports"]
     assert {"smoke-core", "admin-66-menus", "multi-site-i18n", "ads-compliance", "cross-end-sync"} <= set(camel.suites)
 
-    # Verify all 16 admin domains & 66 menus are declared
+    # Suite identifier stays compatible with pre-navigation schedules.
     admin_suite = camel.suites["admin-66-menus"]
     menus = admin_suite.steps[0].patrol_config.menus
     domains = {m.domain_id for m in menus}
-    assert len(domains) == 16
-    assert len(menus) == 66
+    assert len(domains) == 17
+    assert len(menus) == 69
 
     # Verify all 9 active calibrated mirror sites & 9 languages are declared
     matrix_suite = camel.suites["multi-site-i18n"]
@@ -156,17 +156,26 @@ def test_batch_patrols_admin_66_menus_matrix_and_ads_compliance(tmp_path, monkey
         visited_urls.append(url)
         if "/logout" in url:
             return httpx.Response(200, json={"code": 0, "msg": "ok"})
+        if request.url.path == "/nav":
+            items = camel.suites["admin-66-menus"].steps[0].patrol_config.menus
+            return httpx.Response(200, json={"data": [
+                {"title": m.domain_name, "items": [{"title": m.menu_name, "href": m.path}]}
+                for m in items
+            ]})
         if "camel-admintest5" in url:
             return httpx.Response(200, json={"code": 0, "data": {"records": [{"id": 1}]}})
         if "/account-service/ee/ads/activity/get" in url:
             return httpx.Response(
                 200,
                 json={
-                    "code": 0,
-                    "data": [
-                        {"img": "https://livecdn.cameltv.live/ok-banner.png", "jump": "https://bestfungamestoday.com/promo"},
-                        {"img": "https://livecdn.cameltv.live/broken.png"},
-                    ],
+                    "status": 200,
+                    "data": {
+                        "displayPage": "INDEX",
+                        "adPagePositionData": {"banner": [
+                            {"img": "https://camel-test5.elelive.cn/ok-banner.png", "jump": "https://bestfungamestoday.com/promo"},
+                            {"img": "https://camel-test5.elelive.cn/broken.png"},
+                        ]},
+                    },
                 },
             )
         if "broken.png" in url:
@@ -200,10 +209,10 @@ def test_batch_patrols_admin_66_menus_matrix_and_ads_compliance(tmp_path, monkey
         artifacts_root=tmp_path / "artifacts",
     )
 
-    # 1. Admin 66 menus patrol
+    # 1. All 69 reviewed paths visible in this simulated role
     res_admin = runner.run_suite(camel, camel.suites["admin-66-menus"], run_id="run-admin-66")
     assert res_admin.outcome == "PASS"
-    assert res_admin.cases[0]["detail"]["total_menus"] == 66
+    assert res_admin.cases[0]["detail"]["total_menus"] == 69
     # Verify cookie secret is never leaked into artifacts
     for art in res_admin.artifacts:
         raw = Path(art["path"]).read_text(encoding="utf-8", errors="ignore")

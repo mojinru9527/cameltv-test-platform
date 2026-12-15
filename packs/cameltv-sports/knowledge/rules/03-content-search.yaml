@@ -1,0 +1,129 @@
+business_rules:
+  - id: CT-SEARCH-HOT
+    dispatch_terms: ["热搜", "热门搜索", "推荐词", "搜索历史", "历史搜索", "search", "搜索推荐"]
+    title: "热搜配置、推荐词与搜索历史"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["热搜", "热门搜索", "推荐搜索", "联想词", "联想搜索", "热词", "搜索历史", "历史搜索", "关键词", "search hot", "recommend", "jumpType", "历史记录清空", "历史关键词", "热搜排序", "热搜词", "热门搜索管理", "热词配置", "热词管理", "热搜配置"]
+    precondition: "按球种准备有权重的热搜词、关键词搜索与自定义跳转两种配置。记录登录态和站点，使用隔离浏览器。"
+    detail: "热搜按展示顺序值从大到小。推荐按当前球种检索热门球队、联赛和球员，各最多十条；球员带所属球队。历史保留最近十条且去重。"
+    negative: "自定义跳转与搜索结果页分开断言；指向生产或第三方的地址只观察，不点击。空输入不能触发有效搜索。"
+    boundary: "覆盖第 10/11 个词、重复词、快速改词和切球种。旧请求晚回不能覆盖新输入。无权限时不清除共享账号历史。"
+    cross_end: "后台热搜与 API records 的 keyword、weight、jumpType、url 对齐，PC/H5 分别检查推荐实体和历史；本地历史不假定跨端同步。"
+    refs: ["P:搜索页", "A:6.0.0", "T:search/hot", "P:推荐搜索_pc_"]
+    apis: ["POST /camel-service/ee/search/hot", "POST /camel-service/ee/search/recommend"]
+    admin: ["热门搜索"]
+    konfi: ["sports_live_hot_team", "sports_live_hot_competition", "sports_live_hot_player"]
+    related_suites: ["sports-extended-27"]
+
+  - id: CT-SEARCH-RESULT
+    dispatch_terms: ["站内搜", "搜索", "搜到", "搜球队", "搜球员", "搜比赛", "搜队名", "搜不到", "search", "S09"]
+    keyword_pairs: [["同名","搜"], ["搜","队伍"], ["搜","赛区"]]
+    title: "比赛搜索窗口、排序与落地"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["比赛搜索", "搜索比赛", "搜球队", "球员搜索", "搜索结果", "搜索跳转", "搜不到", "搜索页", "搜索联赛", "search query", "S09", "前后一个月", "搜索列表", "找不到球队", "搜索球队", "match search", "搜索关联", "搜球员", "搜索记录", "搜索历史", "项目搜索", "搜索接口", "搜索空结果", "搜索条件", "换项目后结果", "重新搜索", "站内搜", "搜出来", "搜到的", "搜队名", "搜人名", "检索结果", "搜比赛", "搜索入口", "搜索体育项目", "搜索分类", "赛事搜索框", "站内搜索框"]
+    precondition: "固定当前时间、球种和语言，准备队名、联赛、球员及资讯关键词，有赛前、赛中、赛后和窗外样本。"
+    detail: "赛事按两队或联赛名称匹配，范围为当前时间前后一个月。进行中先于未开始、已结束，同状态开赛早的在前。球队、联赛、球员和资讯分类型。"
+    negative: "不能用同名实体代替 ID；跨球种结果、查询态残留、错误链接域分别判断。测试指向生产时停在 href。"
+    boundary: "覆盖月底、无结果、重音或别名、重复翻页和快速切 Tab。一个自然月的端点按业务时区确认，不写死 30 天。"
+    cross_end: "同 query、sportType、type 对齐响应分组和 PC/H5 结果，落地页核对同实体。自定义外域目标只留域名分类。"
+    refs: ["P:搜索结果页", "P:搜索页", "T:search/query", "P:篮球相关调整"]
+    apis: ["POST /camel-service/ee/search/query", "POST /camel-service/ee/search/hot"]
+    admin: ["热门搜索"]
+    related_suites: ["sports-extended-27"]
+
+  - id: CT-NEWS
+    dispatch_terms: ["新闻", "资讯", "头条", "置顶稿", "发稿", "撤稿", "稿件", "英文稿", "news", "news_id", "list_visible", "sport_live_news_title"]
+    primary_intent_only: true
+    title: "资讯审核、置顶与跨端可见性"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["新闻", "资讯", "置顶新闻", "资讯置顶", "后台发了", "前台不显示", "新闻列表", "资讯同步", "list_visible", "sport_live_news_title", "发布资讯", "头条", "待审核", "新闻排序", "news", "news_id", "资讯对账", "新闻同步", "后台发资讯", "资讯列表", "资讯中心", "资讯发布", "新闻发布", "资讯分类", "资讯展示", "新闻标题", "资讯标题", "置顶稿", "审稿", "英文稿", "多语种稿件", "发稿", "撤稿", "资讯稿", "新闻稿"]
+    keyword_pairs: [["置顶","资讯"], ["新闻","审核"], ["发布","新闻"], ["资讯","列表"], ["资讯","审核"], ["置顶","稿"], ["稿件","审核"], ["稿件","后台"], ["标题","新闻"], ["标题","资讯"]]
+    precondition: "只读选择同一资讯的已审核与未发布对照，固定 node、语言、球种、分类、发布时段与角色。记录新闻 id 和翻译组键。"
+    detail: "核对 data.records[].sport_live_news_title、审核状态、语言与站点。公开链接 /news/detail/{news_id} 和后台表单用 news_id，GET get_visible 用记录 id。groupId 用于翻译分组。三个标识不能混用。"
+    negative: "后台 News/query 用 JSON 时可能返回默认列表和成功业务码，必须验证记录身份。被拒、未来发布、错语种和非目标站点不能因标题相同入选。"
+    boundary: "置顶并列、发布边界、撤下后缓存和页间重复按同一窗口复查。仅查看历史记录不推断真实发布耗时。"
+    cross_end: "从 /q/news 的同源可见链接选样，在独立移动视口找同一 news_id。后台表单查到同一项后用记录 id 核对公开详情。按语言、组和标题比对，缺任何观察者单列阻塞。"
+    refs: ["A:4.0.0", "A:6.4.0", "A:7.1.0", "T:news", "H:news-pair", "H:news-visible", "P:篮球相关调整"]
+    apis: ["POST /camel-service/ee/news/list_visible", "GET /camel-service/ee/news/get_visible", "GET /camel-service/ee/news_kind/list"]
+    admin: ["资讯列表", "资讯分类"]
+    konfi: ["sport_live_news"]
+    related_suites: ["cross-end-sync"]
+
+  - id: CT-NEWS-RELATED
+    title: "相关资讯、翻译和实体标签"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["相关资讯", "关联资讯", "新闻详情", "资讯详情", "关联球队", "资讯标签", "新闻分类", "资讯分类", "翻译", "分类多语言", "news_kind", "related news", "新闻推荐", "资讯推荐", "相关推荐", "关联标签", "多语种", "相关新闻", "推荐新闻", "推荐资讯", "推荐规则"]
+    keyword_pairs: [["新闻","推荐"], ["资讯","推荐"], ["新闻","关联"], ["资讯","翻译"], ["新闻","延伸"]]
+    precondition: "准备关联比赛、球队和联赛的同语种资讯各一组，并准备无关联、其他语种和重复关联文章。"
+    detail: "按相同比赛、球队、联赛的优先级核对五篇同语言相关资讯。无关联时隐藏相应模块。作者与实体标签对应后台配置。"
+    negative: "不把不同语言翻译稿视为相同展示内容，不允许同一条因为多个关联重复占位。分类译文字段存在不等于对应站点已开放。"
+    boundary: "不足五篇、无作者、长标签与语言切换逐项检查；无明确补位规则不跨语言凑足。"
+    cross_end: "核对分类 id、资讯 id、关联 match_ids / team_ids / competition_ids 与页面跳转。PC、H5 检查同目标及不同本地化标题。"
+    refs: ["P:资讯详情", "A:7.1.0", "T:news_kind/list", "T:news", "P:资讯", "P:资讯_1", "P:资讯_2"]
+    apis: ["GET /camel-service/ee/news_kind/list", "GET /camel-service/ee/news/get_visible", "POST /camel-service/ee/news/related"]
+    admin: ["资讯分类", "资讯列表"]
+    konfi: ["sport_live_news"]
+
+  - id: CT-FAQ
+    dispatch_terms: ["帮助中心", "客服", "FAQ", "常见问题", "问题解答", "帮助页"]
+    title: "帮助中心、FAQ 与客服入口"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["FAQ", "帮助中心", "帮助及反馈", "常见问题", "客服地址", "客服入口", "联系我们", "help center", "问题详情", "WhatsApp", "侧边栏邮箱"]
+    precondition: "同一语言下找到已配置的问题与一个无配置的语言对照，记录问题 id 与 weight。客服跳转只看目标。"
+    detail: "帮助入口与详情核对同一问题、语言和正文。检查返回列表与反馈入口；客服地址和 FAQ 记录按各自来源验。"
+    negative: "不能把 /my/faq 打开当详情成功，首条自动跳转需按版本和视口实测。空语言标题不能误当问题不存在。"
+    boundary: "单条、列表为空、翻页尾项、长标题和已下线问题分别检查。未登录能否反馈按当前需求确认。"
+    cross_end: "运营 FAQ 与 API records 的 id、weight、语言标题关联；PC/H5 检查真实可见链接。Konfi 客服地址需另核生效范围。"
+    refs: ["P:faq", "P:faq内容", "A:7.1.0", "T:faq/list"]
+    apis: ["GET /camel-service/ee/faq/list", "GET /camel-service/ee/faq/one", "GET /camel-service/ee/faq/get_full", "POST /account-service/ee/client/web/getCsURL"]
+    admin: ["FAQ管理", "客服地址管理"]
+    konfi: ["sport_live_cs_url"]
+    related_suites: ["sports-extended-27"]
+
+  - id: CT-FEEDBACK
+    title: "反馈必填、附件和联系方式"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["意见反馈", "反馈内容", "问题类型", "提交反馈", "500字", "501字", "联系方式", "反馈截图", "feedback", "未解决", "问题反馈", "问题没解决", "反馈入口", "客服引导"]
+    keyword_pairs: [["FAQ", "反馈"], ["反馈", "处理"], ["反馈", "回复"]]
+    precondition: "分别准备游客、只有一种联系方式、同时有邮箱和手机的测试用户。仅预览表单或使用已授权的历史回执。"
+    detail: "问题类型单选必填，通常默认其他；内容必填且上限 500 字符，图片和联系方式可选。双联系方式登录用户优先回填邮箱。"
+    negative: "内容缺失时按钮不可用，非法类型需拒绝。拒绝不能留下有效记录。不要提交真实意见、联系方式或附件。"
+    boundary: "检查 0、1、499、500、501 字符、空白和多字节字符，未规定长度算法时单列歧义。移除附件后检查预览。"
+    cross_end: "PC/H5/APP 对照输入和提示，已有记录按测试别名与时间窗对后台意见反馈，日志与截图遮蔽用户资料。"
+    refs: ["P:意见反馈", "A:4.0.0", "H:feedback"]
+    admin: ["意见反馈"]
+
+  - id: CT-BANNER
+    title: "首页 Banner、Game 入口与活动落地"
+    oracle_layer: REQ
+    scope: read_only
+    keywords: ["Banner", "横幅展位", "轮播图", "Game跳转", "活动链接", "下载App", "市场落地页", "展位管理", "Game", "iframe", "内嵌页", "展位", "Banner图"]
+    precondition: "固定目标站点、语言、版本、平台及展示窗口。区分运营 Banner、广告系统横幅和 APP 开屏。"
+    detail: "核对配置素材、所属页面、跳转类型和目标。Game 在移动端和 PC 分别核对入口，下载引导不替代原业务页面。"
+    negative: "禁用、过期和错端不应复用旧素材。外链只记录目标分类，禁止测试站跟随到生产。不开真实下载或应用安装。"
+    boundary: "无活动、单图、长宽比变化、素材失败、倒计时及过期临界点检查可关闭性和核心入口是否仍可使用。"
+    cross_end: "按站点、活动或展位 ID 比较运营展位、PC/H5 页面与 APP 实机。版本不一致时先确认生效配置。"
+    refs: ["P:game_移动_", "U:11.1.0", "A:6.1.0", "P:开屏广告"]
+    apis: ["POST /account-service/ee/client/demo/webBanner"]
+    admin: ["Banner展位管理"]
+    konfi: ["sport_live_setting"]
+
+  - id: CT-KONFI
+    title: "Konfi 配置下发、专题与版本差异"
+    oracle_layer: STD
+    scope: read_only
+    keywords: ["konfi", "配置中心", "配置下发", "配置不生效", "formKey", "getDataById", "世界杯", "telegram", "世界杯专题", "配置缓存", "配置后台", "客户端配置", "配置服务"]
+    precondition: "确认环境、formKey、node、语言、地区、设备和版本。将受保护后台配置与公开读取端点作为两个观察者。"
+    detail: "公开专题用 POST getDataById 核对 data 数组、formKey、目标语言文本键与链接字段。配置后台的菜单可见、成功下发和页面呈现是不同证据。"
+    negative: "没有受保护会话时不得宣称当前后台值与页面一致。其他配置键不能套用公开专题接口，禁止执行配置里的脚本或访问外链。"
+    boundary: "无值、语言缺省、版本回退、灰度、缓存未到期分别归类；缺少生效时限或写入事件不能计算传播 SLA。"
+    cross_end: "以 formKey、环境、渠道、语言和配置版本关联配置快照、响应与 PC/H5 展示。版本或权限缺失给部分结论。"
+    refs: ["T:konfi-topic", "H:konfi", "H:site"]
+    apis: ["POST /konfi-service/web/getDataById", "GET /camel-service/ee/fifa/football/season/match"]
+    konfi: ["sport_live_worldcup_telegram", "sport_live_setting", "sports_live_friends_link"]

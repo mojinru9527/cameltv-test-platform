@@ -39,9 +39,9 @@ def normalize_origin(url: str) -> str:
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
 
 
-def _is_read_post_allowed(url: str, allowed_read_post_paths: list[str]) -> bool:
+def _is_read_post_allowed(url: str, allowed_read_post_paths: list[str], method: str) -> bool:
     path = urlsplit(url).path or ""
-    return any(path.endswith(allowed) or allowed in path for allowed in allowed_read_post_paths)
+    return method == "POST" and bool(path) and path in allowed_read_post_paths
 
 
 def _matches_denied_path(url: str, denied_paths: list[str]) -> str | None:
@@ -68,7 +68,10 @@ def compute_effective_risk(pack: ProjectPackConfig, suite: SuiteSpec, environmen
             max_level = step.risk_level
         method = (step.method or "GET").upper()
         if step.kind == "http" and method in _WRITE_METHODS:
-            if not _is_read_post_allowed(step.url, pack.target_boundary.allowed_read_post_paths):
+            url = interpolate(
+                step.url, env_vars=env_profile.model_dump() if env_profile else {}, runtime_vars=suite.variables,
+            )
+            if not _is_read_post_allowed(url, pack.target_boundary.allowed_read_post_paths, method):
                 if _RISK_ORDER[max_level] < _RISK_ORDER["L1"]:
                     max_level = "L1"
     return max_level
@@ -126,7 +129,7 @@ def evaluate_autonomy(
             if denied_hit:
                 blocked.append(f"Step {step.id} hits forbidden path rule '{denied_hit}'")
             if step.kind == "http" and method in _WRITE_METHODS:
-                if not _is_read_post_allowed(resolved, boundary.allowed_read_post_paths):
+                if not _is_read_post_allowed(resolved, boundary.allowed_read_post_paths, method):
                     has_write_step = True
 
     if is_prod and has_write_step and pack.risk_policy.forbid_prod_writes:
@@ -144,10 +147,11 @@ def evaluate_autonomy(
             "suite_id": suite.suite_id,
             "environment": env_name,
             "risk_level": risk_level,
-            "steps": [
-                {"id": s.id, "kind": s.kind, "method": s.method, "url": s.url, "risk_level": s.risk_level}
-                for s in suite.steps
-            ],
+            # Sign the unexpanded template, including the request encoding, body
+            # and rollback. Never store or resolve live credentials in an approval.
+            "variables": suite.variables,
+            "steps": [s.model_dump(mode="json", exclude_defaults=True) for s in suite.steps],
+            "teardown": [s.model_dump(mode="json", exclude_defaults=True) for s in suite.teardown_steps],
         }
     )
 

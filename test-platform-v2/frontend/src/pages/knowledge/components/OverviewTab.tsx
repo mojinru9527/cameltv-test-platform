@@ -6,6 +6,7 @@ import { Loader2 } from '@/lib/icons'
 import useAbortableEffect from '@/hooks/useAbortableEffect'
 
 const SOURCE_TYPE_LABELS: Record<string, string> = {
+  qa_scenario: '业务场景',
   requirement: '需求',
   openapi: '接口导入',
   test_case: '接口用例',

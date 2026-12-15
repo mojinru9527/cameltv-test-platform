@@ -1,0 +1,116 @@
+business_rules:
+  - id: CT-LOGIN
+    title: "游客、注册登录与首次完善资料"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["登录", "登录态", "注册", "首次登录", "游客", "个人资料", "完善资料", "头像", "昵称", "退出", "账号切换", "登录遮罩", "Google", "sign in", "register", "完善信息", "忘记密码", "找回密码", "登录失败锁定"]
+    precondition: "区分匿名会话、首次登录、跳过完善资料和已完善的测试账号。区分站点、角色、授权态和设备。"
+    detail: "首次成功登录后验证资料弹窗，头像与昵称必填，昵称最多 20 个字符；完整前完成按钮不可用。跳过不保存，登录后核对身份切换。"
+    negative: "匿名凭据不能证明会员登录。登录遮罩未消失时不能判视频、聊天或收藏已验证。切换账号不应保留上个用户的个人数据。"
+    boundary: "昵称 0、1、20、21 个字符，敏感昵称、取消相册权限、过期会话与登出后返回。只用隔离夹具，避免真实注册及短信发送。"
+    cross_end: "在 PC/H5/APP 分别核对头像和个人中心，对后台用户别名与只读 user_info 证据。身份、手机号和登录凭据均不进提示。"
+    refs: ["P:登录注册", "P:我的资料", "U:7.1.0", "H:db"]
+    apis: ["GET /account-service/ee/client/general", "GET /account-service/ee/client/getCountryCode", "GET /account-service/ee/client/userInfo"]
+    admin: ["用户列表", "昵称敏感词管理"]
+    konfi: ["sport_live_setting"]
+    related_suites: ["sports-extended-27"]
+
+  - id: CT-FAVORITE
+    title: "多端收藏、取消与恢复初态"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["收藏", "取消收藏", "加星", "星标", "关注球队", "收藏列表", "双击", "收藏同步", "恢复初态", "favorite", "NotFavorited", "sports_favorite", "加入收藏", "取消加星", "星星", "星号", "点星", "取消关注球队", "移出收藏", "书签", "favourites", "starred"]
+    keyword_pairs: [["收藏","同步"], ["收藏","另一台"], ["星标","球队"], ["收藏","球队"]]
+    precondition: "先读同一测试账号的联赛、球队、球员或资讯列表，冻结 userAlias、objType、objId 与初始是否收藏。只读核验已有状态。"
+    detail: "按对象类型核对相应列表、详情星标及刷新后状态。游客点收藏应看到登录引导。若另有审批执行切换，回读实际变化后才能按初态补偿。"
+    negative: "favorite 是开关，重复调用会再切换。超时后不可盲目重放。另一用户或不同对象类型的同 ID 不能串入。"
+    boundary: "初态已收藏、并发两端点击、响应丢失、刷新和分页末端要分别取证。不能用总数相同证明对象恢复。"
+    cross_end: "同账号 PC 与 H5/APP、对应列表 API、历史 camel_studio.sports_favorite 用户计数分层。库表对象键待核，缺少对象证据不能声称零脏数据。"
+    refs: ["P:我的收藏", "P:球员详情页", "H:db", "H:favorite"]
+    apis: ["POST /camel-service/ee/sports_live/list_favorite_team", "POST /camel-service/ee/sports_live/list_favorite_competition", "POST /camel-service/ee/sports_live/list_favorite_player", "POST /camel-service/ee/sports_live/list_favorite_news"]
+    admin: ["用户列表"]
+
+  - id: CT-TASK
+    keyword_pairs: [["签过","领"], ["每天","奖励"], ["领取","设备"]]
+    title: "银钻每日任务、去重与日切"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["银钻任务", "每日任务", "领银钻", "新人奖励", "登录奖励", "浏览资讯", "点赞资讯", "观看时长", "任务进度", "任务去重", "任务重置", "任务奖励", "任务完成", "签到", "奖励任务", "每日重置", "签过", "签到了", "每日领取", "二次领取", "重复领", "重领", "银钻签到", "跨天签到"]
+    precondition: "使用已有进度的测试账号，在同一业务自然日和同一任务版本内区分登录、浏览、点赞和观看。"
+    detail: "每日首次登录按任意渠道统计。同一资讯多次浏览或点赞对相应任务只计一次，赛事观看按直播视频或动画累计。每日进度在自然日结束后重置。"
+    negative: "跨端浏览同一新闻不能靠 PV 推断任务完成；新人任务不能每天重复计。任务进度、已达标与流水到账分别核对。"
+    boundary: "阈值前一项、刚好达标、跨午夜和多端重叠时长。并发累计口径不明确时记录待确认，不自动领取。"
+    cross_end: "按账号别名、taskId、日期与资讯或场次关联 API、后台任务内容、完成记录和银钻流水；手机和 PC 用相同日期验证。"
+    refs: ["P:银钻系统", "P:领银钻", "A:4.3.0"]
+    apis: ["POST /account-service/ee/silverDiamond/task", "POST /account-service/ee/silverDiamond/trans"]
+    admin: ["任务内容", "任务完成记录", "银钻流水"]
+
+  - id: CT-INVITE
+    title: "邀请绑定、成功计数与奖励"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["邀请好友", "邀请奖励", "Google绑定", "绑定成功", "邀请成功", "邀请记录", "拉新", "invite", "邀请", "邀请绑定", "邀请链接", "重复邀请", "拒绝绑定", "取消绑定邀请"]
+    precondition: "以已有测试记录区分邀请者、受邀者与无关账号。固定邀请码对应关系和渠道，按版本核实绑定方式。"
+    detail: "按需求区分落地页 Google 绑定与后续登录完成邀请。邀请记录只展示当前邀请者的成功记录，达到配置门槛再核对奖励。"
+    negative: "单纯打开分享页或绑定成功不应直接计入完成；重复登录不能重复计数，不使用其他人的邀请记录。"
+    boundary: "同账号跨端登录、阈值前后、绑定未完成和邀请记录为空。禁止向真实用户发送邀请或新建外部账号。"
+    cross_end: "按双方别名和绑定时间比对页面、邀请记录与银钻流水。运营奖励数值以对应版本配置为准，不把原型举例写死。"
+    refs: ["P:邀请好友", "P:银钻系统", "U:10.1.0"]
+    apis: ["POST /account-service/ee/silverDiamond/invite/home", "POST /account-service/ee/silverDiamond/invite/recordList"]
+    admin: ["邀请好友记录", "任务完成记录", "银钻流水"]
+
+  - id: CT-SILVER
+    title: "银钻余额、冻结与收支明细"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["银钻账户", "银钻余额", "银钻流水", "银钻冻结", "账户被冻结", "银钻收入", "银钻支出", "silverDiamond", "银钻被冻结", "银钻收支", "银钻明细", "可用余额", "账户收入", "财务管理", "银钻记录", "账单", "赠送银钻", "获赠银钻"]
+    precondition: "选定只读测试用户和币种，锁定账期、业务时区与期初余额。分别核对收入、支出、冻结提示。"
+    detail: "流水按创建时间倒序并按自然日分组，收入正号、支出负号；同一完整窗口内按有符号金额与余额变动对账。仅冻结账号出现冻结提示。"
+    negative: "银钻不能与骆驼币或绿钻相加。分页缺项或可用余额与总余额口径不同不能直接判不平。"
+    boundary: "零余额、日切、跨页同秒流水、重复业务单与冻结前后分别检查。只核验已存在的账本记录。"
+    cross_end: "按账号别名、币种、业务单和时间窗对照个人中心、API、后台用户账户和银钻流水。没有完整账期记录只能输出部分核验。"
+    refs: ["P:银钻账户", "A:4.3.0"]
+    apis: ["POST /account-service/ee/silverDiamond/account", "POST /account-service/ee/silverDiamond/trans"]
+    admin: ["用户账户", "银钻流水"]
+
+  - id: CT-FORECAST
+    keyword_pairs: [["比赛延期","银钻"], ["延期","预测"], ["预测","解冻"], ["银钻","押"]]
+    title: "预测生命周期、取消退回与记录"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["赛事预测", "预测比赛", "预测记录", "待开奖", "已开奖", "关闭活动", "奖励发放", "预测取消", "银钻退回", "预测风控", "封盘", "forecast", "预测活动", "预测失败", "开奖", "退还银钻", "预测", "下注", "玩法说明", "主胜", "客胜", "单场玩法", "参与预测", "预测规则", "押的", "押了", "预测延期", "预测退回", "赛果取消", "延期退回"]
+    precondition: "只读选取已存在的足球活动、用户参与记录和结算快照。分清银钻预测活动、UGC 文章预测和页面导航开关。"
+    detail: "按开赛时间检查停止参与及进入待开奖。足球状态 8 对照既有结算和奖励；9 至 13 或后台手动关闭对照取消和银钻退回。记录按创建时间倒序。"
+    negative: "取消不能同时发放成功奖励，多条参与记录不可合并掩盖重复或遗漏。不得把足球状态映射到篮球，不触发参与、派奖或退款。"
+    boundary: "开赛临界、赛程延迟、重复结算通知、状态更正与人工关闭并发时按每条既有记录核验；状态冲突提交复核。"
+    cross_end: "按活动、比赛、参与记录及账号别名串联用户端、后台用户参与记录、奖励记录和银钻流水。用户统计与每日统计按同一时区和分母。"
+    refs: ["P:银钻预测玩法", "P:预测记录", "A:6.0.0"]
+    apis: ["GET /camel-service/ee/forecast/index", "GET /camel-service/ee/forecast/queryOddsSummaryByMatchId"]
+    admin: ["赛事预测列表", "用户参与记录", "奖励发放记录", "赛事预测风控设置", "用户统计", "每日统计", "银钻流水"]
+
+  - id: CT-DRESS
+    title: "商城商品、勋章与头像框到期"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["商城", "购买记录", "勋章", "头像框", "佩戴", "卸下", "我的装扮", "穿戴", "装扮到期", "商品", "dress up", "medal"]
+    precondition: "已有有效、未佩戴、佩戴中和已过期的测试物品。记录账号、商品、权益与到期时间，不发起购买。"
+    detail: "有效装扮展示资源、名称和失效时间，操作与佩戴状态互斥。勋章上限为三个，核对个人中心和聊天室实际身份标记。"
+    negative: "已购不等于正在佩戴。其他账号或失效物品不能当作有效权益。头像框与勋章的限制不可互套。"
+    boundary: "覆盖第 3/4 枚、到期前后、换设备、资源失效和缓存刷新，过期展示策略需和当前版本核实。"
+    cross_end: "按商品与权益别名对后台商品、购买记录、勋章及头像框，API 个人装扮与 PC、H5、APP 的资料卡和聊天头像。"
+    refs: ["P:我的装扮", "U:10.0.0", "A:5.0.0"]
+    apis: ["GET /account-service/ee/goods/list", "GET /account-service/ee/goods/buy_record", "GET /account-service/ee/dress_up/mine"]
+    admin: ["商品管理", "购买记录", "勋章", "头像框"]
+
+  - id: CT-COINS
+    title: "充值赠币、币种与订单只读对账"
+    oracle_layer: REQ
+    scope: review
+    keywords: ["骆驼币", "充值", "赠币活动", "充值赠币", "数字货币", "套餐", "支付结果", "充值订单", "绿钻", "提现", "充值渠道", "财务对账", "钱包", "钻石余额"]
+    precondition: "仅使用已脱敏历史订单和活动版本。分开套餐本金、额外赠币、消费与创作者收益对应的币种。无现成数据则阻塞。"
+    detail: "活动时间和关联套餐同时满足时，核对基础骆驼币与额外赠币明细。按同一订单与活动检查入账次数、币种、金额和最终状态。"
+    negative: "支付结果页面不能代替成功订单与流水。未生效、已结束、未绑定套餐以及失败订单不能按活动成功计。禁止实际充值、支付、提现或调账。"
+    boundary: "覆盖活动起止时间、渠道不同、回执晚到、重复通知与冻结账户。创作者绿钻单独查原始收益记录，不按余额反推结算。"
+    cross_end: "核对运营赠币配置、渠道、充值订单和骆驼币流水，PC/H5 只看套餐和历史状态。绿钻流水与提现记录按独立业务单关联。"
+    refs: ["P:付费活动", "P:骆驼币及绿钻", "A:8.2.0", "A:8.1.0"]
+    admin: ["充值赠币活动", "充值订单管理", "充值渠道管理", "绿钻流水", "骆驼币流水", "提现管理", "用户账户"]

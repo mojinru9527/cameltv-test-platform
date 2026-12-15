@@ -73,6 +73,8 @@ related: ["test-platform-v2/CLAUDE.md", "docs/adr/README.md", "COMMANDS.md"]
 
 ## 文档索引
 
+Camel Live 新增场景请先读[维护与验证指南](docs/sports-qa/camel-business-guide.md)，再核对[证据边界与平台审计](docs/sports-qa/camel-platform-audit-20261215.md)。不要将历史样本、学习笔记或知识命中作为运行证据。
+
 | 文档 | 路径 | 说明 |
 |------|------|------|
 | 建设方案 | [CamelTv-测试自动化平台-建设方案.md](CamelTv-测试自动化平台-建设方案.md) | 顶层架构方案 |
