@@ -14,12 +14,14 @@ export interface QaTargetBoundary {
   prod_origins: string[]
   denied_paths: string[]
   allowed_read_post_paths: string[]
+  admin_read_menu_paths?: string[]
   max_response_bytes: number
   default_headers: Record<string, string>
 }
 
 export interface QaSuiteSummary {
   suite_id: string
+  template_hash?: string
   name: string
   description: string
   category: string
@@ -28,6 +30,16 @@ export interface QaSuiteSummary {
   step_count: number
   tags: string[]
 }
+
+export interface QaNewsSite {
+  site: string
+  label: string
+  node: string
+  sports: string[]
+  locale: string
+}
+
+export type QaBusinessTargets = Record<string, string | string[]>
 
 export interface QaPackSummary {
   slug: string
@@ -39,6 +51,7 @@ export interface QaPackSummary {
   target_boundary: QaTargetBoundary
   suite_count: number
   suites: QaSuiteSummary[]
+  news_sites?: QaNewsSite[]
   db_bound: boolean
 }
 
@@ -74,6 +87,10 @@ export interface QaRunAssertion {
   status: string
   error: string
   oracle_ref?: string
+  scope?: Record<string, unknown>
+  role?: string
+  ref?: string
+  observed_ms?: number
 }
 
 export interface QaRunCase {
@@ -285,13 +302,15 @@ export function launchQaRun(payload: {
   suite_id: string
   environment?: string
   human_confirmed?: boolean
+  template_hash?: string
   mode?: string
   async_mode?: boolean
+  extra_vars?: QaBusinessTargets
 }): Promise<QaRunRecord> {
   return client.post('/qa-agent/runs', payload)
 }
 
-export function fetchQaRuns(params?: { pack_slug?: string; suite_id?: string; limit?: number }, signal?: AbortSignal): Promise<QaRunRecord[]> {
+export function fetchQaRuns(params?: { pack_slug?: string; suite_id?: string; run_ids?: string; limit?: number }, signal?: AbortSignal): Promise<QaRunRecord[]> {
   return client.get('/qa-agent/runs', { params, signal })
 }
 
@@ -421,6 +440,7 @@ export function createQaSchedule(payload: {
   interval_minutes?: number
   max_runs?: number
   human_confirmed?: boolean
+  template_hash?: string
 }): Promise<QaSchedule> {
   return client.post('/qa-agent/schedules', payload)
 }
@@ -434,6 +454,7 @@ export function triggerQaSchedule(scheduleId: string): Promise<{ schedule: QaSch
 }
 
 export interface QaNlPlan {
+  plan_digest?: string
   intent: string
   summary: string
   plan_steps: string[]
@@ -444,12 +465,17 @@ export interface QaNlPlan {
   requires_confirm: boolean
   ai_used?: boolean
   model?: string
+  review?: string[]
+  knowledge_refs?: string[]
+  targets?: QaBusinessTargets
+  coverage?: string
 }
 
 export function nlDispatchQa(payload: {
   pack_slug: string
   instruction: string
   execute?: boolean
+  plan_digest?: string
   human_confirmed?: boolean
   async_mode?: boolean
 }): Promise<{ plan: QaNlPlan; executed: boolean; requires_confirm: boolean; runs: QaRunRecord[] }> {
@@ -534,8 +560,8 @@ export function launchQaAgentTask(payload: {
   return client.post('/qa-agent/agent-task', payload)
 }
 
-export function fetchQaKnowledgeOverview(slug: string): Promise<QaKnowledgeOverview> {
-  return client.get(`/qa-agent/packs/${encodeURIComponent(slug)}/knowledge-overview`)
+export function fetchQaKnowledgeOverview(slug: string, signal?: AbortSignal): Promise<QaKnowledgeOverview> {
+  return client.get(`/qa-agent/packs/${encodeURIComponent(slug)}/knowledge-overview`, { signal })
 }
 
 export function syncQaLanhu(slug: string): Promise<{ pack_slug: string; lanhu_project: string; synced_job_count: number; jobs: Array<{ id: number; name: string; status: string }> }> {

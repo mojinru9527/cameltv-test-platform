@@ -38,6 +38,7 @@ class RunLaunchIn(BaseModel):
     suite_id: str = Field(min_length=1, max_length=120)
     environment: str | None = None
     human_confirmed: bool = False
+    template_hash: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
     mode: str = "suite"
     async_mode: bool = False
     extra_vars: dict[str, Any] | None = None
@@ -118,6 +119,7 @@ def launch_run(body: RunLaunchIn, current: CurrentUser = Depends(_execute), db: 
         suite_id=body.suite_id,
         environment=body.environment,
         human_confirmed=body.human_confirmed,
+        expected_template_hash=(body.template_hash or "") if body.human_confirmed else None,
         mode=body.mode,
         async_mode=body.async_mode,
         extra_vars=body.extra_vars,
@@ -130,11 +132,15 @@ def launch_run(body: RunLaunchIn, current: CurrentUser = Depends(_execute), db: 
 def list_runs(
     pack_slug: str | None = Query(default=None),
     suite_id: str | None = Query(default=None),
+    run_ids: str | None = Query(default=None, max_length=6499, pattern=r"^[A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64}){0,99}$"),
     limit: int = Query(default=40, ge=1, le=100),
     current: CurrentUser = Depends(_read),
     db: Session = Depends(get_db),
 ):
-    return R.ok(service.list_runs(db, current.project_id or 0, pack_slug=pack_slug, suite_id=suite_id, limit=limit))
+    return R.ok(service.list_runs(
+        db, current.project_id or 0, pack_slug=pack_slug, suite_id=suite_id, limit=limit,
+        run_ids=run_ids.split(",") if run_ids else None,
+    ))
 
 
 @router.get("/runs/{run_id}", response_model=R[dict])

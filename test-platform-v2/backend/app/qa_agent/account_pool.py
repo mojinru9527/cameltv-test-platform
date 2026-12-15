@@ -7,9 +7,10 @@ write, and quarantines accounts whose logout verification fails until human insp
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import APIException
@@ -23,7 +24,16 @@ def _as_utc(dt: datetime | None) -> datetime | None:
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
+def _expired_unverified(row: QaAgentAccountLease) -> bool:
+    until = _as_utc(row.leased_until)
+    return row.status == "LEASED" and not row.last_logout_verified and (
+        until is None or until <= datetime.now(UTC)
+    )
+
+
 def _lease_dict(row: QaAgentAccountLease) -> dict[str, Any]:
+    expired = _expired_unverified(row)
+    until = _as_utc(row.leased_until)
     return {
         "id": row.id,
         "project_id": row.project_id,
@@ -31,12 +41,12 @@ def _lease_dict(row: QaAgentAccountLease) -> dict[str, Any]:
         "role": row.role,
         "account_label": row.account_label,
         "secret_ref": row.secret_ref,
-        "status": row.status,
+        "status": "QUARANTINED" if expired else row.status,
         "holder_run_id": row.holder_run_id,
         "fencing_token": row.fencing_token,
-        "leased_until": _as_utc(row.leased_until).isoformat() if row.leased_until else None,
+        "leased_until": until.isoformat() if until else None,
         "last_logout_verified": row.last_logout_verified,
-        "quarantine_reason": row.quarantine_reason,
+        "quarantine_reason": "运行中断，租约到期前未核验退出" if expired else row.quarantine_reason,
     }
 
 
@@ -49,6 +59,14 @@ def register_account(
     account_label: str,
     secret_ref: str,
 ) -> dict[str, Any]:
+    duplicate = db.scalar(select(QaAgentAccountLease.id).where(
+        QaAgentAccountLease.project_id == int(project_id),
+        QaAgentAccountLease.pack_slug == pack_slug,
+        QaAgentAccountLease.secret_ref == secret_ref,
+        QaAgentAccountLease.account_label != account_label,
+    ))
+    if duplicate is not None:
+        raise APIException(code=409, msg="此账号来源已绑定其他槽位，不能重复租借", http_status=409)
     existing = db.scalar(
         select(QaAgentAccountLease).where(
             QaAgentAccountLease.project_id == int(project_id),
@@ -57,6 +75,8 @@ def register_account(
         )
     )
     if existing:
+        if existing.status != "FREE":
+            raise APIException(code=409, msg="账号使用中或已隔离，不能更换绑定", http_status=409)
         existing.role = role
         existing.secret_ref = secret_ref
         db.flush()
@@ -90,6 +110,7 @@ def acquire_lease(
     role: str,
     run_id: str,
     ttl_seconds: int = 300,
+    secret_ref: str | None = None,
 ) -> dict[str, Any]:
     """Acquire an exclusive account lease for `(project_id, pack_slug, role)` with monotonic fencing token."""
     now = datetime.now(UTC)
@@ -107,17 +128,38 @@ def acquire_lease(
     if not rows:
         raise APIException(code=409, msg=f"ACCOUNT_POOL_EMPTY: 未给 {pack_slug}/{role} 注册测试账号池槽位", http_status=409)
 
+    if secret_ref is not None and not any(row.secret_ref == secret_ref for row in rows):
+        raise APIException(code=409, msg="ACCOUNT_BINDING_MISMATCH: 账号来源与认证模板不匹配", http_status=409)
     for row in rows:
-        if row.status == "QUARANTINED":
+        if secret_ref is not None and row.secret_ref != secret_ref:
             continue
-        leased_until = _as_utc(row.leased_until)
-        is_expired = row.status == "LEASED" and leased_until is not None and leased_until <= now
-        if row.status == "FREE" or is_expired or row.holder_run_id == run_id:
-            row.status = "LEASED"
-            row.holder_run_id = run_id
-            row.fencing_token = int(row.fencing_token or 0) + 1
-            row.leased_until = now + timedelta(seconds=max(30, int(ttl_seconds)))
-            db.flush()
+        if db.scalar(select(QaAgentAccountLease.id).where(
+            QaAgentAccountLease.project_id == int(project_id),
+            QaAgentAccountLease.pack_slug == pack_slug,
+            QaAgentAccountLease.secret_ref == row.secret_ref,
+            QaAgentAccountLease.id != row.id,
+        )) is not None:
+            raise APIException(code=409, msg="账号来源绑定不唯一，请先核对槽位", http_status=409)
+        # Select is advisory. Only the conditional update grants the lease, including on SQLite.
+        claimed = db.execute(
+            update(QaAgentAccountLease).where(
+                QaAgentAccountLease.id == row.id,
+                QaAgentAccountLease.role == role,
+                QaAgentAccountLease.secret_ref == row.secret_ref,
+                QaAgentAccountLease.fencing_token == row.fencing_token,
+                or_(QaAgentAccountLease.status == "FREE",
+                    (QaAgentAccountLease.status == "LEASED") & (QaAgentAccountLease.leased_until <= now)
+                    & QaAgentAccountLease.last_logout_verified.is_(True)),
+            ).values(
+                status="LEASED", holder_run_id=run_id,
+                # Managed sessions require positive cleanup proof even if their worker dies.
+                last_logout_verified=False if secret_ref is not None else row.last_logout_verified,
+                fencing_token=QaAgentAccountLease.fencing_token + 1,
+                leased_until=now + timedelta(seconds=max(30, int(ttl_seconds))),
+            ).execution_options(synchronize_session=False)
+        )
+        if cast(CursorResult[Any], claimed).rowcount == 1:
+            db.refresh(row)
             return _lease_dict(row)
 
     raise APIException(
@@ -129,11 +171,11 @@ def acquire_lease(
 
 def verify_fencing_token(db: Session, *, lease_id: str, run_id: str, fencing_token: int) -> bool:
     """Reject stale workers whose lease expired or was reclaimed by a higher fencing token."""
-    row = db.get(QaAgentAccountLease, lease_id)
+    row = db.get(QaAgentAccountLease, lease_id, populate_existing=True)
     if row is None or row.status != "LEASED":
         return False
     leased_until = _as_utc(row.leased_until)
-    if leased_until is not None and leased_until <= datetime.now(UTC):
+    if leased_until is None or leased_until <= datetime.now(UTC):
         return False
     return row.holder_run_id == run_id and int(row.fencing_token) == int(fencing_token)
 
@@ -146,24 +188,29 @@ def release_lease(
     fencing_token: int,
     logout_verified: bool,
     error_note: str = "",
+    external_session: bool = False,
 ) -> dict[str, Any]:
     """Release an account lease; auto-quarantines if logout was NOT verified."""
-    row = db.get(QaAgentAccountLease, lease_id)
+    row = db.get(QaAgentAccountLease, lease_id, populate_existing=True)
     if row is None:
         raise APIException(code=404, msg="账号租约不存在", http_status=404)
-    if row.holder_run_id != run_id or int(row.fencing_token) != int(fencing_token):
+    if row.status != "LEASED" or row.holder_run_id != run_id or int(row.fencing_token) != int(fencing_token):
         raise APIException(code=409, msg="STALE_FENCING_TOKEN: 租约已过期或已被新运行接管", http_status=409)
-
-    row.last_logout_verified = bool(logout_verified)
-    row.holder_run_id = None
-    row.leased_until = None
-    if logout_verified:
-        row.status = "FREE"
-        row.quarantine_reason = ""
-    else:
-        row.status = "QUARANTINED"
-        row.quarantine_reason = error_note or "退出校验未通过，已自动隔离防止串号"
-    db.flush()
+    until = _as_utc(row.leased_until)
+    clean = bool(until and until > datetime.now(UTC) and (logout_verified or external_session))
+    released = db.execute(
+        update(QaAgentAccountLease).where(
+            QaAgentAccountLease.id == lease_id, QaAgentAccountLease.holder_run_id == run_id,
+            QaAgentAccountLease.fencing_token == fencing_token, QaAgentAccountLease.status == "LEASED",
+        ).values(
+            last_logout_verified=bool(clean and logout_verified), holder_run_id=None, leased_until=None,
+            status="FREE" if clean else "QUARANTINED",
+            quarantine_reason="" if clean else (error_note or "租约过期或退出校验未通过，已隔离"),
+        ).execution_options(synchronize_session=False)
+    )
+    if cast(CursorResult[Any], released).rowcount != 1:
+        raise APIException(code=409, msg="STALE_FENCING_TOKEN: 该租约已失效", http_status=409)
+    db.refresh(row)
     return _lease_dict(row)
 
 
@@ -179,13 +226,17 @@ def unlock_account(
     row = db.get(QaAgentAccountLease, lease_id)
     if row is None or row.project_id != int(project_id):
         raise APIException(code=404, msg="账号槽位不存在", http_status=404)
+    if row.status != "QUARANTINED" and not _expired_unverified(row):
+        raise APIException(code=409, msg="只能解除已隔离的账号", http_status=409)
     if len((note or "").strip()) < 4:
         raise APIException(code=422, msg="请填写简短核对说明后再解除隔离", http_status=422)
-    row.status = "FREE"
-    row.holder_run_id = None
-    row.leased_until = None
-    row.last_logout_verified = True
-    row.quarantine_reason = ""
-    db.flush()
+    result = db.execute(update(QaAgentAccountLease).where(
+        QaAgentAccountLease.id == row.id, QaAgentAccountLease.project_id == int(project_id),
+        QaAgentAccountLease.fencing_token == row.fencing_token, QaAgentAccountLease.status == row.status,
+    ).values(status="FREE", holder_run_id=None, leased_until=None, last_logout_verified=True,
+             quarantine_reason="").execution_options(synchronize_session=False))
+    if cast(CursorResult[Any], result).rowcount != 1:
+        raise APIException(code=409, msg="账号状态已改变，请刷新后核对", http_status=409)
+    db.refresh(row)
     audit_service.write_audit(db, user_id=user_id, username="", project_id=project_id, action="qa_agent.account_unlocked", target=lease_id, detail=note[:200])
     return _lease_dict(row)

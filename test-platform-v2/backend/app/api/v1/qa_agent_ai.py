@@ -27,7 +27,8 @@ _manage = require_permission("execution:manage")
 
 class NlDispatchIn(BaseModel):
     pack_slug: str = Field(min_length=1, max_length=80)
-    instruction: str = Field(min_length=2, max_length=500)
+    instruction: str = Field(min_length=2, max_length=1600)
+    plan_digest: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
     execute: bool = False
     human_confirmed: bool = False
     async_mode: bool = False
@@ -85,6 +86,7 @@ def nl_dispatch(body: NlDispatchIn, current: CurrentUser = Depends(_execute), db
         pack_slug=body.pack_slug,
         instruction=body.instruction,
         execute=body.execute,
+        plan_digest=body.plan_digest,
         human_confirmed=body.human_confirmed,
         async_mode=body.async_mode,
     )

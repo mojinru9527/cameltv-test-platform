@@ -1,7 +1,8 @@
 # CamelTv 内容/UGC/预测/广告合规与 C 端受控写操作契约
 
 ## 1. 资讯、搜索与 FAQ 模块
-- **资讯列表**：`POST /camel-service/ee/news/list_visible`（入参 `{"pageNum":1,"pageSize":10,"sportType":1}`，实测总量 22,270 条，字段含 `sport_live_news_title, kindId, kindName, audit_status, language, top, publishTime`）。
+- **资讯列表**：管理后台「内容管理 → 资讯列表」决定投放。对于已审核、已上线的同一篇资讯，球类 `sportType` 必须与当前栏目相同，并且「上线网站」的 `nodes` 必须包含当前站点映射的完整 `node`。例如同时勾选 bball1 和主站的篮球稿可在两站篮球栏目展示，不应进入主站足球栏目，也不应进入未勾选站点。空勾选不代表全站。未知映射须补证。
+- 后台 `POST /ee/sports_live/News/query` 用表单按 `news_id` 核对，前台 `POST /camel-service/ee/news/list_visible` 使用站点 `node` 头、`page/size` 和 `queryList` 中的 `sportType=football|basketball`、语言及目标 `news_id`。顶层 `sportType` 可能被忽略。详情链接键、记录 `id`、翻译组 `groupId` 和标题各有用途，不能互换。
 - **资讯分类**：`GET /camel-service/ee/news_kind/list`（实测 14 个分类，含 `enName / arName / hiName / bnName / idName / esName / ptBrName / ptPtName / trName / ruName` 10 语种字段）。
 - **热门搜索**：`POST /camel-service/ee/search/hot`（`sportType: 1` 足球 / `2` 篮球，各返回 10 条 `keyword / weight / jumpType / url`）。
 - **关键词搜索**：`POST /camel-service/ee/search/query?page=1&size=10&content=Liverpool&type=team`（**已知红线 S09**：Test5 移动端搜索结果部分链接指向生产 `web.camel1.live`，自动化只观察断言，禁止点击跳离测试域）。

@@ -328,7 +328,7 @@ class AiConfigService:
                 items = data.get("data") if isinstance(data, dict) else None
                 if not isinstance(items, list):
                     return {"ok": False, "error": "提供方返回格式不含模型清单（/models），请手动填写"}
-                ids = [m.get("id") for m in items if isinstance(m, dict) and m.get("id")]
+                ids = [m["id"] for m in items if isinstance(m, dict) and isinstance(m.get("id"), str)]
             ids = [i for i in ids if i]
             # 去重并保持返回顺序（不同提供方 /models 可能重复返回同 id）。
             ids = list(dict.fromkeys(ids))

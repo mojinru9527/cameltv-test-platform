@@ -263,7 +263,7 @@ def test_call_authenticated_api_guardrails_and_teardown(db_session, tmp_path, mo
                 "action": "call_authenticated_api",
                 "args": {"save_as": "bad_write", "auth_profile": "user_test5_live", "method": "POST", "path": "/account-service/ee/favorites/team/favor"},
             },
-            # 3. Valid L1 write WITH teardown_path -> must succeed AND auto-rollback in finally!
+            # 3. An invented rollback path must not bypass the approved suite policy.
             {
                 "thought": "带回滚路径执行收藏写操作",
                 "action": "call_authenticated_api",
@@ -311,10 +311,9 @@ def test_call_authenticated_api_guardrails_and_teardown(db_session, tmp_path, mo
     trace = run["summary"]["react_trace"]
     assert trace[0]["status"] == "BLOCKED"
     assert trace[1]["status"] == "BLOCKED"
-    assert trace[2]["status"] == "PASS"
-    # Guaranteed finally teardown MUST have called favorites/team/cancel!
-    assert any("favorites/team/cancel" in p for p in called_paths), f"Expected teardown call, got {called_paths}"
-    assert run["summary"]["teardown_results"][0]["verified"] is True
+    assert trace[2]["status"] == "BLOCKED"
+    assert run["outcome"] == "BLOCKED"
+    assert called_paths == []
 
 
 def test_requirement_planner_ai_and_fallback(db_session, monkeypatch):
@@ -372,3 +371,127 @@ def test_basketball_suite_and_mock_suite_isolation():
     for mock_sid in ("l1-favorites-cycle", "l1-feedback-validation", "l1-admin-news-sync-rollback"):
         assert mock_sid in pack.suites
         assert "local-mock-only" in pack.suites[mock_sid].tags
+
+
+@pytest.mark.parametrize(("scenario", "expected_missing"), [
+    ("search_only", set()), ("interruption", set()), ("one_client", {"H5"}),
+    ("fake_native", {"Android"}), ("self_comparison", set()), ("denied_navigation", set()),
+])
+def test_tool_success_is_not_a_complete_verdict(db_session, tmp_path, monkeypatch, scenario, expected_missing):
+    prompt = "核对直播状态"
+    read = {"action": "call_readonly_api", "args": {"method": "GET", "path": "/read", "save_as": "a"}}
+    finish = {"action": "finish", "args": {"verdict": "PASS", "summary": "错误的通过结论"}}
+    if scenario == "search_only":
+        actions = [{"action": "search_api_catalog", "args": {"query": "home_match"}}, finish]
+    elif scenario == "interruption":
+        actions = [read]
+    elif scenario == "self_comparison":
+        actions = [read, {"action": "cross_check_datasets", "args": {"left_key": "a", "right_key": "a"}}, finish]
+    elif scenario == "denied_navigation":
+        actions = [{"action": "browser_execute_flow", "args": {
+            "actions": [{"type": "goto", "url": "https://not-a-test-origin.invalid/"}],
+        }}, finish]
+    else:
+        prompt += " PC 和 H5" if scenario == "one_client" else " Android"
+        actions = [{"action": "inspect_live_page", "args": {
+            "viewport": "desktop" if scenario == "one_client" else "mobile",
+        }}, finish]
+    calls = iter(actions)
+
+    def model(*args, **kwargs):
+        action = next(calls, None)
+        if not action:
+            raise RuntimeError("sensitive detail")
+        return {"content": json.dumps(action)}
+
+    monkeypatch.setattr(ai_client, "chat_completions_full", model)
+    result = react_agent.run_react_qa_session(
+        db_session, 1, discover_packs(PACKS_ROOT)["cameltv-sports"],
+        instruction=prompt, run_id="r1", artifacts_root=tmp_path,
+        http_client_factory=_mock_client_factory(lambda req: httpx.Response(200, json={"data": [1]})),
+        browser_visitor=lambda url, **kwargs: {"http_status": 200, "text": "test", "final_url": url},
+    )
+    assert result.outcome == "BLOCKED", result.cases
+    assert result.blocked_cases >= 1
+    assert set(result.summary["missing_observations"]) == expected_missing
+    assert "sensitive detail" not in str(result)
+    assert "错误的通过结论" not in result.summary["agent_summary"]
+
+
+def test_hybrid_candidates_keep_rule_number_and_source_ids(db_session, monkeypatch):
+    from app.services.knowledge import search_service
+
+    requests = []
+
+    def hybrid(db, *, project_id, query, top_k):
+        requests.append((project_id, top_k))
+        return [
+            search_service.SearchHit(i, "text", "rule", "snippet", 0.8, 4, "verified")
+            for i in range(1, 6)
+        ]
+
+    monkeypatch.setattr(search_service, "hybrid_search", hybrid)
+    result = react_agent.search_knowledge_and_requirements(
+        db_session, 1, discover_packs(PACKS_ROOT)["cameltv-sports"], "CT-NEWS 核对上线网站", top_k=20,
+    )
+    assert requests == [(1, 2)]
+    assert len(result["candidates"]) == 3
+    assert result["candidates"][0]["id"] == "CT-NEWS"
+    assert result["candidates"][0]["source"] == "sources.yaml"
+    assert result["candidates"][1]["chunk_id"] == 1
+
+
+def test_historical_write_trace_cannot_be_republished_as_readonly():
+    pack = discover_packs(PACKS_ROOT)["cameltv-sports"]
+    with pytest.raises(ValueError):
+        react_agent.crystallize_react_trace_to_yaml(
+            pack, suite_id="old-write", name="回放", description="旧记录",
+            react_trace=[{
+                "status": "PASS", "action": "call_authenticated_api",
+                "args": {"method": "POST", "path": "/mutate", "teardown_path": "/undo"},
+            }],
+        )
+
+
+def test_authenticated_tool_persists_lease_before_read_and_uses_admin_form(db_session, tmp_path, monkeypatch):
+    from urllib.parse import parse_qs
+
+    from app.qa_agent import account_pool
+    from app.qa_agent.verification.news import ADMIN_QUERY
+
+    pack = discover_packs(PACKS_ROOT)["cameltv-sports"]
+    profile = pack.auth_profiles["admin_test"]
+    monkeypatch.setenv("SPORTS_ADMIN_COOKIE", "session=external-only")
+    account_pool.register_account(
+        db_session, project_id=1, pack_slug=pack.slug, role="admin_test",
+        account_label="tool-check", secret_ref=profile.secret_ref,
+    )
+    db_session.commit()
+    inspect_db = sessionmaker(bind=db_session.get_bind())
+    actions = iter([
+        {"action": "call_authenticated_api", "args": {
+            "auth_profile": "admin_test", "method": "POST", "path": ADMIN_QUERY,
+            "json_body": {"page": 1, "limit": 3, "news_id": "n7"},
+        }},
+        {"action": "finish", "args": {"verdict": "PASS", "summary": "后台查询完成"}},
+    ])
+    monkeypatch.setattr(ai_client, "chat_completions_full", lambda *a, **kw: {"content": json.dumps(next(actions))})
+    requests = []
+
+    def respond(request):
+        with inspect_db() as independent:
+            row = account_pool.list_accounts(independent, 1, pack.slug)[0]
+            assert row["status"] == "LEASED" and row["holder_run_id"] == "leased-tool"
+        assert request.url.path == ADMIN_QUERY and request.headers["cookie"] == "session=external-only"
+        assert parse_qs(request.content.decode()) == {"page": ["1"], "limit": ["3"], "news_id": ["n7"]}
+        requests.append(request.url.path)
+        return httpx.Response(200, json={"status": 200, "data": {"records": [{"news_id": "n7"}]}})
+
+    result = react_agent.run_react_qa_session(
+        db_session, 1, pack, run_id="leased-tool", instruction="验证管理后台查询接口是否返回成功",
+        http_client_factory=_mock_client_factory(respond), artifacts_root=tmp_path,
+    )
+    assert requests == [ADMIN_QUERY]
+    assert result.outcome == "PASS" and "external-only" not in str(result)
+    with inspect_db() as independent:
+        assert account_pool.list_accounts(independent, 1, pack.slug)[0]["status"] == "FREE"

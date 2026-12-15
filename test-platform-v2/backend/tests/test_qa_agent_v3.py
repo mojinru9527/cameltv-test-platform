@@ -79,6 +79,8 @@ def test_l1_auto_account_pool_lease_fencing_and_quarantine_on_failed_logout(db_s
             return httpx.Response(200, json={"code": 0, "data": {"token": "tok"}})
         if path.endswith("/client/logout"):
             return httpx.Response(500 if state["fail_logout"] else 200, json={"code": 0})
+        if path.endswith("/client/userInfo"):
+            return httpx.Response(200 if state["fail_logout"] else 401)
         if path.endswith("/favorites/add"):
             state["favs"].add(body["matchId"])
             return httpx.Response(200, json={"code": 0, "data": {"id": "fav-1"}})
@@ -124,6 +126,7 @@ def test_l1_auto_account_pool_lease_fencing_and_quarantine_on_failed_logout(db_s
         packs_root=PACKS_ROOT,
     )
     assert run2["summary"]["account_leases"][0]["fencing_token"] == 2
+    assert run2["outcome"] == "BLOCKED"
     slots_after = account_pool.list_accounts(db_session, 1, pack_slug="cameltv-sports")
     assert slots_after[0]["status"] == "QUARANTINED"
 

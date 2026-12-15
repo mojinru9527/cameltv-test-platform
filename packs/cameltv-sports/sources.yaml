@@ -11,6 +11,30 @@ knowledge_docs:
   - "../../doc/camel1tv-线上站点探索报告与测试方案.md"
   - "../../doc/测试平台全功能验收文档-环境链接与账号汇总.md"
 business_rules:
+  - id: CT-NEWS
+    title: 内容管理 → 资讯列表 · 球类与上线网站
+    aliases: [资讯列表, 上线网站, 主站资讯, 英文稿, 新闻标题, 稿件, news_id, sportType, list_visible, CT-NEWS]
+    detail: 已上线的资讯只有在 sportType 与当前足球/篮球栏目相同，且「上线网站」nodes 完整包含目标站点映射的 node 时才应在前台显示。先查后台，按 news_id 逐端核对。主站与 bball1 可同时勾选，不按域名猜 node，不把未勾选站点的缺稿当作同步失败。
+  - id: CT-CHAT-RECALL
+    title: 聊天室撤回重连与跨房间对照
+    aliases: [聊天室撤回, 撤回消息, 重新进房, 聊天撤回, 全局撤回, 撤回, 撤掉, global_recall]
+    detail: 按房间、消息和全局撤回事件核对两名独立观众的实时、历史、重连和切流结果，另查不同房间的对照消息。个人屏蔽不能证明全局撤回。
+  - id: CT-ADS-HALF
+    title: 中场广告关闭后的多设备恢复
+    aliases: [中场广告, 半场广告, 中场短片, 半场短片, 广告关闭, halftime, close_halftime]
+    detail: 同场、同阶段、同广告位与活动版本，核对每台设备最后广告画面、直播首帧、播放时钟和回前台画面。接口成功或音频恢复不能证明画面恢复。
+  - id: CT-SYNC
+    title: 同一对象的多端观察
+    aliases: [多端核验, 跨端, 两台设备, 多设备, 另一台, 两部手机]
+    detail: 关联同一事件、对象和观察窗口，分别留存每一端的证据。缺端、复用同一设备或服务版本未确认时保留待复核项。
+  - id: CT-NEWS-RELATED
+    title: 资讯关联信息需要另行核对
+    aliases: [关联球队, 关联标签, 关联球员, 关联联赛, 关联比赛]
+    detail: 资讯关联项与球类和上线网站分开核对。按同一语言与记录核对关联实体和前端标签，不能由可见性推断关联项正确。
+  - id: CT-TRACE
+    title: 同对象日志核对
+    aliases: [服务日志, 查日志, 日志对账, traceId, trace_id, 消费记录]
+    detail: 在授权环境按服务、traceId、对象标识和事件窗口读取消费汇总，不能用相邻时间或总量代替因果证据。
   - id: RULE-LIVE-MATCH-GROUPS
     title: 首页赛事分组与进行中状态机
     detail: /camel-service/ee/sports_live/home_match 与 /basketball-service/ee/sports_live/home_match 均返回 living_group(进行中) 与 hot_group(热门联赛)；status_id 在 2~7 表示进行中。

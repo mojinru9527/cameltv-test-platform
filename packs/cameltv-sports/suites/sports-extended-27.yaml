@@ -15,6 +15,7 @@ tags:
 
 steps:
   - id: EXT-B01
+    goals: [联赛列表]
     title: 联赛列表查询与实体提取
     kind: http
     platform: api
@@ -33,6 +34,7 @@ steps:
         oracle_ref: "B01 返回统一结构"
 
   - id: EXT-B02
+    goals: [热门球队]
     title: 热门球队列表查询与实体提取
     kind: http
     platform: api
@@ -51,6 +53,7 @@ steps:
         oracle_ref: "B02 返回数据结构"
 
   - id: EXT-B03
+    goals: [热门球员]
     title: 热门球员列表查询与实体提取
     kind: http
     platform: api
@@ -69,6 +72,7 @@ steps:
         oracle_ref: "B03 返回数据结构"
 
   - id: EXT-B04
+    goals: [FAQ, 常见问题]
     title: FAQ 列表查询与首条 FAQ 详情校验
     kind: http
     platform: api
@@ -86,6 +90,8 @@ steps:
         oracle_ref: "B04 返回列表结构"
 
   - id: EXT-B05-COMP-BY-NAME
+    depends_on: [EXT-B01]
+    goals: [联赛名称, 赛季排名, 积分榜]
     title: 联赛名称定位与赛季上下文校验（B05）
     kind: http
     platform: api
@@ -103,6 +109,8 @@ steps:
         oracle_ref: "返回联赛赛季对象"
 
   - id: EXT-B06-TEAM-LINEUP
+    depends_on: [EXT-B02]
+    goals: [球队阵容]
     title: 热门球队当前阵容只读查询（B06）
     kind: http
     platform: api
@@ -120,6 +128,8 @@ steps:
         oracle_ref: "阵容数据未截断"
 
   - id: EXT-B07-PLAYER-BASIC
+    depends_on: [EXT-B03]
+    goals: [球员资料, 球员基本, 前东家, 转会]
     title: 热门球员基础信息与所属联赛查询（B07）
     kind: http
     platform: api
@@ -137,6 +147,8 @@ steps:
         oracle_ref: "返回球员档案"
 
   - id: EXT-B08-PLAYER-COMP
+    depends_on: [EXT-B03]
+    goals: [球员联赛, 球员所属联赛]
     title: 球员所属联赛列表查询（B08）
     kind: http
     platform: api
@@ -154,6 +166,7 @@ steps:
         oracle_ref: "响应完整"
 
   - id: EXT-S09-HOT
+    goals: [热门搜索, 热搜]
     title: 热门搜索推荐词只读接口校验
     kind: http
     platform: api
@@ -171,6 +184,7 @@ steps:
         oracle_ref: "返回热搜列表"
 
   - id: EXT-S09-QUERY
+    goals: [搜索结果, 搜球队, 搜球员]
     title: 关键词搜索（联赛/球队/资讯分类，不点击结果跳生产）
     kind: http
     platform: api
@@ -207,6 +221,7 @@ steps:
         oracle_ref: "禁止跳离 Test5 域"
 
   - id: EXT-B11-BBALL
+    goals: [篮球频道, 篮球页面]
     title: 篮球板块路由与比赛列表展示检查
     kind: browser
     platform: web

@@ -14,6 +14,8 @@ profiles:
     kind: http_login
     login_url: "${env.api_url}/account-service/ee/client/demo/login"
     logout_url: "${env.api_url}/account-service/ee/client/logout"
+    verify_url: "${env.api_url}/account-service/ee/client/userInfo"
+    token_path: data.token
     method: POST
     secret_ref: "${SECRET:SPORTS_API_AUTH}"
     headers:
@@ -23,6 +25,14 @@ profiles:
   user_test5_live:
     kind: http_login
     login_url: "${env.api_url}/account-service/ee/client/demo/login"
+    logout_url: "${env.api_url}/account-service/ee/client/logout"
+    verify_url: "${env.api_url}/account-service/ee/client/userInfo"
+    login_params:
+      countryCode: "${SECRET:TEST5_USER_COUNTRY_CODE}"
+      mobile: "${SECRET:TEST5_USER_MOBILE}"
+      password: "${SECRET:TEST5_USER_PASSWORD}"
+    token_path: data.token
+    user_id_path: data.userId
     method: POST
     secret_ref: "${SECRET:TEST5_USER_PASSWORD}"
     headers:
@@ -36,6 +46,7 @@ profiles:
     logout_url: "${env.admin_url}/logout"
     referer: "${env.admin_url}/main"
     secret_ref: "${SECRET:SPORTS_ADMIN_COOKIE}"
+    owned_session_ref: "${SECRET:TEST5_ADMIN_ACCOUNT}"
     headers:
       Cookie: "${SECRET:SPORTS_ADMIN_COOKIE}"
       Referer: "${env.admin_url}/main"

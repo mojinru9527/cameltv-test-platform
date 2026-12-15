@@ -40,6 +40,7 @@ steps:
         oracle_ref: "收藏成功业务码"
 
   - id: L1-FAV-02
+    depends_on: [L1-FAV-01]
     title: 查询收藏列表验证持久化生效
     kind: http
     platform: api
@@ -57,6 +58,10 @@ steps:
 
 teardown_steps:
   - id: L1-FAV-CLEANUP
+    restore:
+      mutation: L1-FAV-01
+      key: target_match_id
+      url: "${env.api_url}/camel-service/ee/sports_live/favorites/list"
     title: 取消收藏回滚并恢复账号初始态
     kind: http
     platform: api

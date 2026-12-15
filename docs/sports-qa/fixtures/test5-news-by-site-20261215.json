@@ -1,0 +1,171 @@
+{
+  "environment": "test5",
+  "scope": "Anonymous PC and H5 views compared with public pages by news_id. These counts alone do not prove admin node selection.",
+  "diagnostic": "python scripts/qa/check_news_first_paint.py --test5 --site <site> --explain-unmatched",
+  "sites": [
+    {
+      "observed_utc": "2026-12-15T11:26:11+00:00",
+      "site": "bball1",
+      "node": "bball1",
+      "locale": "en",
+      "path": "/q/news",
+      "status": "NO_MIX_DETECTED",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "basketball", "public": 11, "empty": false, "visible": 11, "matched": 11, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "initial", "sport": "basketball", "public": 11, "empty": false, "visible": 11, "matched": 11, "mixed": 0, "unmatched": 0}
+      ]
+    },
+    {
+      "observed_utc": "2026-12-15T11:26:28+00:00",
+      "site": "camel_is",
+      "node": "camel",
+      "locale": "en",
+      "path": "/q/news",
+      "status": "MIXED_SPORTS",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 10, "mixed": 5, "unmatched": 0},
+        {"client": "pc", "phase": "switched", "sport": "basketball", "public": 11, "empty": false, "visible": 11, "matched": 11, "mixed": 0, "unmatched": 0},
+        {"client": "pc", "phase": "returned", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 15, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 10, "mixed": 5, "unmatched": 0},
+        {"client": "h5", "phase": "switched", "sport": "basketball", "public": 11, "empty": false, "visible": 11, "matched": 11, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "returned", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 15, "mixed": 0, "unmatched": 0}
+      ]
+    },
+    {
+      "observed_utc": "2026-12-15T11:31:10+00:00",
+      "site": "g2_score",
+      "node": "camel1_g2",
+      "locale": "en",
+      "path": "/q/news",
+      "status": "INCOMPLETE",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 11, "mixed": 0, "unmatched": 4},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 11, "mixed": 0, "unmatched": 4}
+      ],
+      "same_pc_h5": true,
+      "follow_up": {
+        "sport": "football",
+        "outside_first": 4,
+        "found_by_key": 0,
+        "unresolved": 0,
+        "absent_from_sport": 4,
+        "other_sport": "basketball",
+        "matched_other_first": 4,
+        "extra_requests": 5
+      }
+    },
+    {
+      "observed_utc": "2026-12-15T11:26:20+00:00",
+      "site": "g3_tv",
+      "node": "camel",
+      "locale": "en",
+      "path": "/q/news",
+      "status": "MIXED_SPORTS",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 10, "mixed": 5, "unmatched": 0},
+        {"client": "pc", "phase": "switched", "sport": "basketball", "public": 11, "empty": false, "visible": 11, "matched": 11, "mixed": 0, "unmatched": 0},
+        {"client": "pc", "phase": "returned", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 15, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 10, "mixed": 5, "unmatched": 0},
+        {"client": "h5", "phase": "switched", "sport": "basketball", "public": 11, "empty": false, "visible": 11, "matched": 11, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "returned", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 15, "mixed": 0, "unmatched": 0}
+      ]
+    },
+    {
+      "observed_utc": "2026-12-15T11:26:06+00:00",
+      "site": "g4_camel2",
+      "node": "camel2",
+      "locale": "en",
+      "path": "/q/news",
+      "status": "NO_MIX_DETECTED",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 3, "empty": false, "visible": 3, "matched": 3, "mixed": 0, "unmatched": 0},
+        {"client": "pc", "phase": "switched", "sport": "basketball", "public": 0, "empty": true, "visible": 0, "matched": 0, "mixed": 0, "unmatched": 0},
+        {"client": "pc", "phase": "returned", "sport": "football", "public": 3, "empty": false, "visible": 3, "matched": 3, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 3, "empty": false, "visible": 3, "matched": 3, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "switched", "sport": "basketball", "public": 0, "empty": true, "visible": 0, "matched": 0, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "returned", "sport": "football", "public": 3, "empty": false, "visible": 3, "matched": 3, "mixed": 0, "unmatched": 0}
+      ]
+    },
+    {
+      "observed_utc": "2026-12-15T11:31:16+00:00",
+      "site": "g5_goals365",
+      "node": "camel1_g5",
+      "locale": "en",
+      "path": "/news",
+      "status": "INCOMPLETE",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 13, "empty": false, "visible": 15, "matched": 11, "mixed": 0, "unmatched": 4},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 13, "empty": false, "visible": 15, "matched": 11, "mixed": 0, "unmatched": 4}
+      ],
+      "same_pc_h5": true,
+      "follow_up": {
+        "sport": "football",
+        "outside_first": 4,
+        "found_by_key": 0,
+        "unresolved": 0,
+        "absent_from_sport": 4,
+        "other_sport": "basketball",
+        "matched_other_first": 4,
+        "extra_requests": 1
+      }
+    },
+    {
+      "observed_utc": "2026-12-15T11:26:42+00:00",
+      "site": "g6_camello",
+      "node": "camel1_g6",
+      "locale": "es",
+      "path": "/es/lofubol/news",
+      "status": "NO_MIX_DETECTED",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 2, "empty": false, "visible": 2, "matched": 2, "mixed": 0, "unmatched": 0},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 2, "empty": false, "visible": 2, "matched": 2, "mixed": 0, "unmatched": 0}
+      ]
+    },
+    {
+      "observed_utc": "2026-12-15T11:31:36+00:00",
+      "site": "score_id",
+      "node": "camel1_id",
+      "locale": "id",
+      "path": "/q/news",
+      "status": "INCOMPLETE",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 4, "mixed": 0, "unmatched": 11},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 4, "mixed": 0, "unmatched": 11}
+      ],
+      "same_pc_h5": true,
+      "follow_up": {
+        "sport": "football",
+        "outside_first": 11,
+        "found_by_key": 0,
+        "unresolved": 0,
+        "absent_from_sport": 11,
+        "other_sport": "basketball",
+        "matched_other_first": 4,
+        "extra_requests": 1
+      }
+    },
+    {
+      "observed_utc": "2026-12-15T11:31:29+00:00",
+      "site": "to_camel3",
+      "node": "camel3",
+      "locale": "en",
+      "path": "/q/news",
+      "status": "INCOMPLETE",
+      "observations": [
+        {"client": "pc", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 10, "mixed": 0, "unmatched": 5},
+        {"client": "h5", "phase": "initial", "sport": "football", "public": 15, "empty": false, "visible": 15, "matched": 10, "mixed": 0, "unmatched": 5}
+      ],
+      "same_pc_h5": true,
+      "follow_up": {
+        "sport": "football",
+        "outside_first": 5,
+        "found_by_key": 0,
+        "unresolved": 0,
+        "absent_from_sport": 5,
+        "other_sport": "basketball",
+        "matched_other_first": 5,
+        "extra_requests": 6
+      }
+    }
+  ]
+}

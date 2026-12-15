@@ -6,7 +6,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.qa_agent.risk_policy import compute_effective_risk
 from app.qa_agent.schema import ProjectPackConfig
+from app.qa_agent.verification.planning import business_plan, dependency_steps, outside_product
 from app.services import ai_client
 
 _NL_PLANNER_PROMPT = """你是一名资深测试工程师 AI Agent 的任务调度大脑。
@@ -34,26 +36,41 @@ _NL_PLANNER_PROMPT = """你是一名资深测试工程师 AI Agent 的任务调�
 
 def _deterministic_nl_plan(pack: ProjectPackConfig, instruction: str) -> dict[str, Any]:
     text = (instruction or "").strip().lower()
-    available = list(pack.suites.values())
+    scoped = business_plan(pack, instruction)
+    if scoped:
+        return scoped
+    available = {s.suite_id: s for s in pack.suites.values() if "local-mock-only" not in s.tags}
+    if pack.slug == "cameltv-sports" and outside_product(text):
+        available = {}
+        text = ""
     selected: list[str] = []
+    requested_steps: dict[str, list[str]] = {}
+    review: list[str] = []
     explore_url = ""
     intent = "run_suites"
 
     keyword_map = [
-        (("66", "后台", "菜单", "admin"), "admin-66-menus"),
+        (("后台巡检", "巡检后台", "后台菜单", "菜单巡检", "admin-66-menus"), "admin-66-menus"),
         (("镜像", "多语言", "多站", "i18n", "rtl", "阿语"), "multi-site-i18n"),
         (("广告", "弹窗", "遮挡", "合规", "ads", "popunder"), "ads-compliance"),
-        (("跨端", "一致性", "对账", "sync"), "cross-end-sync"),
-        (("收藏", "favorite"), "l1-favorites-cycle"),
-        (("反馈", "feedback"), "l1-feedback-validation"),
-        (("发布资讯", "资讯回滚", "后台写"), "l1-admin-news-sync-rollback"),
-        (("27", "全场景", "篮球", "球队", "球员", "faq", "搜索", "回归"), "sports-extended-27"),
-        (("冒烟", "smoke", "核心", "首页", "主链路"), "smoke-core"),
+        (("27个场景", "全场景", "全量回归"), "sports-extended-27"),
+        (("冒烟", "smoke", "核心回归", "主链路"), "smoke-core"),
     ]
     for kws, sid in keyword_map:
-        if sid in pack.suites and any(k in text for k in kws):
+        if sid in available and any(k in text for k in kws):
             if sid not in selected:
                 selected.append(sid)
+    for sid, suite in available.items():
+        if sid.lower() in text and sid not in selected:
+            selected.append(sid)
+        if sid in selected or compute_effective_risk(pack, suite) != "L0":
+            continue
+        matched = {s.id for s in suite.steps if any(word.lower() in text for word in s.goals)}
+        if matched:
+            selected.append(sid)
+            requested_steps[sid] = [s.id for s in dependency_steps(suite, matched)]
+            if any(k in text for k in ("前东家", "转会", "排名", "积分榜", "技术统计")):
+                review.append("资料查询仅提供相邻证据，仍需核实转会时点、排名或统计口径")
 
     if any(k in text for k in ("探索", "逛", "自由", "explore", "视觉", "白屏")):
         env_test = pack.environments.get("test")
@@ -65,19 +82,20 @@ def _deterministic_nl_plan(pack: ProjectPackConfig, instruction: str) -> dict[st
                 explore_url = f"{explore_url.rstrip('/')}/q/news"
         intent = "hybrid" if selected else "explore"
 
-    if not selected and intent == "run_suites" and available:
-        # Default to first L0 smoke/readonly suite
-        first_l0 = next((s for s in available if s.risk_level == "L0"), available[0])
-        selected.append(first_l0.suite_id)
-
-    risks = [pack.suites[s].risk_level for s in selected if s in pack.suites]
+    risks = [compute_effective_risk(pack, pack.suites[s]) for s in selected]
     risk = "L2" if "L2" in risks else ("L1" if "L1" in risks else "L0")
     steps = [f"执行声明式套件：{pack.suites[s].name}（{pack.suites[s].risk_level}）" for s in selected if s in pack.suites]
     if explore_url:
         steps.append(f"启动 AI 自主探索巡航：{explore_url}（最多 5 页）")
+    for sid, ids in requested_steps.items():
+        steps.append(f"只运行目标及依赖 {', '.join(ids)}，共 {len(ids)}/{len(available[sid].steps)} 步")
+    steps.extend(review)
     return {
         "intent": intent,
-        "summary": f"已为指令「{instruction[:40]}」规划 {len(steps)} 项动作",
+        "summary": f"已为指令「{instruction[:40]}」规划目标和依赖" if steps else "没有匹配的可执行目标，请补充业务对象与预期",
+        "coverage": "review" if not steps else ("partial" if review else "planned"),
+        "review": review,
+        "suite_steps": requested_steps,
         "plan_steps": steps,
         "selected_suite_ids": selected,
         "explore_url": explore_url,
@@ -101,7 +119,7 @@ def plan_natural_language_task(
         raise ValueError("请输入测试任务描述")
 
     fallback = _deterministic_nl_plan(pack, clean)
-    if db is None:
+    if db is None or pack.slug == "cameltv-sports" or fallback.get("suite_steps"):
         return fallback
 
     catalog = [
@@ -114,6 +132,7 @@ def plan_natural_language_task(
             "description": s.description[:140],
         }
         for s in pack.suites.values()
+        if s.suite_id in fallback["selected_suite_ids"]
     ]
     env_test = pack.environments.get("test")
     payload = {
@@ -134,10 +153,10 @@ def plan_natural_language_task(
             json_mode=True,
         )
         parsed = ai_client.parse_json_object(resp["content"])
-        valid_ids = [sid for sid in (parsed.get("selected_suite_ids") or []) if sid in pack.suites]
+        valid_ids = list(dict.fromkeys(sid for sid in (parsed.get("selected_suite_ids") or []) if sid in fallback["selected_suite_ids"]))
         intent = str(parsed.get("intent") or "run_suites")
         explore_url = str(parsed.get("explore_url") or "").strip()
-        if not valid_ids and not explore_url:
+        if set(valid_ids) != set(fallback["selected_suite_ids"]) or explore_url != fallback["explore_url"]:
             return fallback
         risks = [pack.suites[s].risk_level for s in valid_ids]
         risk = "L2" if "L2" in risks else ("L1" if "L1" in risks else "L0")

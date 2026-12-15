@@ -1,12 +1,15 @@
 """Unified QA Agent Service facade connecting DB, Project Packs, Runner, Compiler, and Diagnosis."""
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
+from collections.abc import Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,7 +31,7 @@ from app.qa_agent.change_detector import (
 )
 from app.qa_agent.explorer import crystallize_exploration_to_yaml, run_exploratory_session
 from app.qa_agent.multimodal_diagnosis import diagnose_run_failures, submit_defect_from_diagnosis
-from app.qa_agent.nl_planner import plan_natural_language_task
+from app.qa_agent.nl_planner import _deterministic_nl_plan, plan_natural_language_task
 from app.qa_agent.notifier import notify_run_result
 from app.qa_agent.react_agent import (
     crystallize_react_trace_to_yaml,
@@ -40,16 +43,23 @@ from app.qa_agent.pack_loader import (
     discover_packs,
     dump_suite_yaml,
     parse_suite_yaml,
+    stable_digest,
 )
 from app.qa_agent.preflight import run_pack_preflight
 from app.qa_agent.risk_policy import evaluate_autonomy, normalize_origin
-from app.qa_agent.runner import DeclarativeScenarioRunner, capture_live_page_dom
-from app.qa_agent.schema import ProjectPackConfig, RiskPolicyConfig, SuiteSpec, TargetBoundaryConfig
+from app.qa_agent.runner import DeclarativeScenarioRunner, RunExecutionResult, capture_live_page_dom, session_account_ref
+from app.qa_agent.schema import ProjectPackConfig, RiskPolicyConfig, StepSpec, SuiteSpec, TargetBoundaryConfig
+from app.qa_agent.verification.news import site_map
+from app.qa_agent.verification.history import record_history, report_lines
+from app.qa_agent.verification.planning import dependency_steps, goal_suite, outside_product, stored_targets
 from app.qa_agent.self_heal import patch_suite_locator, propose_self_heal_selector
 from app.services import audit_service
 
 
-def _err(code: str, msg: str, status: int = 400) -> None:
+logger = logging.getLogger(__name__)
+
+
+def _err(code: str, msg: str, status: int = 400) -> NoReturn:
     raise APIException(code=status, msg=f"{code}: {msg}", http_status=status)
 
 
@@ -80,9 +90,28 @@ def _merge_pack_with_db(pack: ProjectPackConfig, row: QaAgentPack | None) -> Pro
     return merged
 
 
+def _news_sites(pack: ProjectPackConfig) -> list[dict[str, Any]]:
+    env = pack.environments.get("test")
+    news_sites = site_map(pack, env) if env and pack.slug == "cameltv-sports" else {}
+    return [
+        {"site": key, "label": site.site_key, "node": site.node, "sports": site.news_sports, "locale": site.news_locale}
+        for key, site in news_sites.items()
+    ]
+
+
+def _suite_summary(pack: ProjectPackConfig, suite: SuiteSpec) -> dict[str, Any]:
+    decision = evaluate_autonomy(pack, suite)
+    return {
+        "suite_id": suite.suite_id, "name": suite.name, "description": suite.description,
+        "category": suite.category, "risk_level": decision.risk_level, "template_hash": decision.template_hash,
+        "environment": suite.environment, "step_count": len(suite.steps), "tags": suite.tags,
+    }
+
+
 def _pack_summary(pack: ProjectPackConfig, *, db_bound: bool = False) -> dict[str, Any]:
     return {
         "slug": pack.slug,
+        "news_sites": _news_sites(pack),
         "display_name": pack.display_name,
         "description": pack.description,
         "platforms": pack.platforms,
@@ -90,19 +119,7 @@ def _pack_summary(pack: ProjectPackConfig, *, db_bound: bool = False) -> dict[st
         "risk_policy": pack.risk_policy.model_dump(),
         "target_boundary": pack.target_boundary.model_dump(),
         "suite_count": len(pack.suites),
-        "suites": [
-            {
-                "suite_id": s.suite_id,
-                "name": s.name,
-                "description": s.description,
-                "category": s.category,
-                "risk_level": s.risk_level,
-                "environment": s.environment,
-                "step_count": len(s.steps),
-                "tags": s.tags,
-            }
-            for s in pack.suites.values()
-        ],
+        "suites": [_suite_summary(pack, suite) for suite in pack.suites.values()],
         "db_bound": db_bound,
     }
 
@@ -171,7 +188,6 @@ def _load_effective_pack(
                 continue
         return pack, row
     _err("PACK_NOT_FOUND", f"未找到项目配置包：{slug}", 404)
-    raise AssertionError("unreachable")
 
 
 def list_packs(db: Session, project_id: int, *, packs_root: Path | None = None) -> list[dict[str, Any]]:
@@ -266,7 +282,6 @@ def save_suite_to_pack(
         suite = parse_suite_yaml(yaml_spec)
     except Exception as exc:
         _err("SUITE_YAML_INVALID", f"套件 YAML 校验失败：{exc}", 422)
-        raise AssertionError("unreachable")
     decision = evaluate_autonomy(pack, suite, environment=suite.environment)
     if decision.blocked_reasons:
         _err("SUITE_POLICY_DENIED", "; ".join(decision.blocked_reasons), 422)
@@ -294,7 +309,7 @@ def save_suite_to_pack(
 
 
 def _run_to_dict(row: QaAgentRun) -> dict[str, Any]:
-    return {
+    result: dict[str, Any] = {
         "id": row.id,
         "project_id": row.project_id,
         "pack_slug": row.pack_slug,
@@ -310,7 +325,7 @@ def _run_to_dict(row: QaAgentRun) -> dict[str, Any]:
         "passed_cases": row.passed_cases,
         "failed_cases": row.failed_cases,
         "blocked_cases": row.blocked_cases,
-        "summary": row.summary_json or {},
+        "summary": {k: v for k, v in (row.summary_json or {}).items() if not k.startswith("_")},
         "cases": row.cases_json or [],
         "artifacts": row.artifacts_json or [],
         "progress": row.progress_json or {},
@@ -319,6 +334,9 @@ def _run_to_dict(row: QaAgentRun) -> dict[str, Any]:
         "finished_at": row.finished_at.isoformat() if row.finished_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
+    if result["summary"].get("goal_suites"):
+        _verify_business_artifacts(result)
+    return result
 
 
 def _profile_to_role(profile_name: str) -> str:
@@ -337,6 +355,7 @@ def _acquire_suite_account_leases(
     pack_slug: str,
     suite: SuiteSpec,
     run_id: str,
+    pack: ProjectPackConfig,
 ) -> list[dict[str, Any]]:
     """Automatically lease registered account pool slots for roles used by this suite."""
     profiles = {
@@ -349,11 +368,9 @@ def _acquire_suite_account_leases(
     registered = account_pool.list_accounts(db, project_id, pack_slug=pack_slug)
     registered_roles = {r["role"] for r in registered}
     needed_roles: list[tuple[str, str]] = []
-    seen_roles: set[str] = set()
     for pname in sorted(profiles):
         role = pname if pname in registered_roles else _profile_to_role(pname)
-        if role in registered_roles and role not in seen_roles:
-            seen_roles.add(role)
+        if role in registered_roles:
             needed_roles.append((pname, role))
 
     acquired: list[dict[str, Any]] = []
@@ -366,7 +383,9 @@ def _acquire_suite_account_leases(
                 role=role,
                 run_id=run_id,
                 ttl_seconds=600,
+                secret_ref=session_account_ref(pack.auth_profiles[pname]),
             )
+            acquired.append({**lease, "profile_name": pname})
             if not account_pool.verify_fencing_token(
                 db,
                 lease_id=lease["id"],
@@ -374,7 +393,6 @@ def _acquire_suite_account_leases(
                 fencing_token=lease["fencing_token"],
             ):
                 raise APIException(code=409, msg="STALE_FENCING_TOKEN: 账号租约校验失败", http_status=409)
-            acquired.append({**lease, "profile_name": pname})
     except Exception:
         # Roll back any partially acquired leases cleanly
         for lease in acquired:
@@ -386,10 +404,25 @@ def _acquire_suite_account_leases(
                     fencing_token=lease["fencing_token"],
                     logout_verified=True,
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Cannot release partially acquired QA lease %s (%s)", lease["id"], type(exc).__name__)
         raise
     return acquired
+
+
+def _lease_guard(
+    db: Session, leases: list[dict[str, Any]], run_id: str, *, require_registered: bool = True,
+) -> Callable[[str], bool]:
+    def verify(profile: str) -> bool:
+        if profile == "anonymous_web":
+            return True
+        lease = next((slot for slot in leases if slot["profile_name"] == profile), None)
+        if lease is None:
+            return not require_registered
+        return account_pool.verify_fencing_token(
+            db, lease_id=lease["id"], run_id=run_id, fencing_token=lease["fencing_token"],
+        )
+    return verify
 
 
 def _release_suite_account_leases(
@@ -399,12 +432,15 @@ def _release_suite_account_leases(
     run_id: str,
     auth_cleanup: list[dict[str, Any]] | None,
     crashed: bool = False,
+    restored: bool = True,
 ) -> list[dict[str, Any]]:
-    cleanup_map = {str(c.get("profile") or ""): bool(c.get("logout_verified", True)) for c in (auth_cleanup or [])}
+    cleanup_map = {str(c.get("profile") or ""): c for c in (auth_cleanup or [])}
     released: list[dict[str, Any]] = []
     for lease in leases:
         pname = str(lease.get("profile_name") or "")
-        logout_ok = (not crashed) and cleanup_map.get(pname, True)
+        cleanup = cleanup_map.get(pname, {})
+        logout_ok = not crashed and restored and cleanup.get("logout_verified") is True
+        external = not crashed and restored and cleanup.get("ownership") == "external" and cleanup.get("logout_verified") is None
         try:
             rel = account_pool.release_lease(
                 db,
@@ -412,12 +448,34 @@ def _release_suite_account_leases(
                 run_id=run_id,
                 fencing_token=lease["fencing_token"],
                 logout_verified=logout_ok,
+                external_session=external,
                 error_note="运行异常或登出校验未通过，自动隔离账号" if not logout_ok else "",
             )
-            released.append(rel)
+            released.append({k: v for k, v in rel.items() if k != "secret_ref"})
         except Exception as exc:
-            released.append({"id": lease["id"], "release_error": str(exc)[:180]})
+            released.append({"id": lease["id"], "release_error": type(exc).__name__})
     return released
+
+
+def _apply_lease_result(result: RunExecutionResult, released: list[dict[str, Any]]) -> None:
+    """A successful logout alone does not prove the account slot was returned safely."""
+    result.summary["account_leases_released"] = released
+    if all(slot.get("status") == "FREE" for slot in released):
+        return
+    reason = "账号租约未能正常释放，请核对账号池中的隔离或占用状态"
+    cleanup = next((c for c in result.cases if c["case_id"] == "CLEANUP"), None)
+    if cleanup is None:
+        result.cases.append({
+            "case_id": "CLEANUP", "title": "回滚与会话回收", "kind": "cleanup", "platform": "api",
+            "outcome": "BLOCKED", "error_code": "CLEANUP_UNVERIFIED", "reasons": [reason],
+            "assertions": [], "artifact_ids": [], "duration_ms": 0,
+        })
+        result.total_cases += 1
+        result.blocked_cases += 1
+    else:
+        cleanup["reasons"].append(reason)
+    if result.outcome in {"PASS", "PARTIAL"}:
+        result.outcome = "BLOCKED"
 
 
 def launch_suite_run(
@@ -429,9 +487,11 @@ def launch_suite_run(
     suite_id: str,
     environment: str | None = None,
     human_confirmed: bool = False,
+    expected_template_hash: str | None = None,
     mode: str = "suite",
     async_mode: bool = False,
     inline_suite: SuiteSpec | None = None,
+    selected_plan: dict[str, Any] | None = None,
     extra_vars: dict[str, Any] | None = None,
     runner: DeclarativeScenarioRunner | None = None,
     packs_root: Path | None = None,
@@ -440,27 +500,41 @@ def launch_suite_run(
     suite = inline_suite or pack.suites.get(suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"配置包 {pack_slug} 中不存在套件 {suite_id}", 404)
-        raise AssertionError("unreachable")
 
     env_name = environment or suite.environment or "test"
-    # Check if this L1 template hash was previously approved in this project
-    prior_approved_hashes = {
-        str((r.summary_json or {}).get("template_hash") or "")
-        for r in db.scalars(
-            select(QaAgentRun).where(
-                QaAgentRun.project_id == int(project_id),
-                QaAgentRun.pack_slug == pack_slug,
-                QaAgentRun.approval_status == "APPROVED",
-            )
-        )
-    }
+    plan_meta = {}
+    if selected_plan and inline_suite:
+        plan_meta["planned_scope"] = {
+            k: selected_plan[k] for k in (
+                "intent", "selected_suite_ids", "risk_level", "suite_steps", "review", "knowledge_refs",
+            ) if k in selected_plan
+        }
     decision = evaluate_autonomy(
         pack,
         suite,
         environment=env_name,
-        approved_template_hashes=prior_approved_hashes,
         human_confirmed=human_confirmed,
+        extra_vars=extra_vars,
     )
+    if expected_template_hash is not None and decision.template_hash != expected_template_hash:
+        _err("TEMPLATE_CHANGED", "请刷新并核对当前套件、环境、参数和恢复步骤后重新确认", 409)
+    if decision.risk_level == "L1" and decision.approval_status == "PENDING":
+        # Read only the last matching confirmation. Never authorize a new run from a failed recovery.
+        previous = db.scalar(
+            select(QaAgentRun).where(
+                QaAgentRun.project_id == int(project_id), QaAgentRun.pack_slug == pack_slug,
+                QaAgentRun.environment == env_name, QaAgentRun.suite_id == suite.suite_id,
+                QaAgentRun.approval_status == "APPROVED",
+                QaAgentRun.summary_json["template_hash"].as_string() == decision.template_hash,
+            ).order_by(QaAgentRun.created_at.desc(), QaAgentRun.id.desc()).limit(1)
+        )
+        if (previous is not None and previous.status == "COMPLETED" and previous.outcome == "PASS"
+                and (previous.summary_json or {}).get("evidence_mode") == (runner.evidence_mode if runner else "live")
+                and (previous.summary_json or {}).get("teardown_verified") is True):
+            decision = evaluate_autonomy(
+                pack, suite, environment=env_name, extra_vars=extra_vars,
+                approved_template_hashes={decision.template_hash},
+            )
 
     run_id = str(uuid.uuid4())
     now = datetime.now(UTC)
@@ -493,138 +567,13 @@ def launch_suite_run(
         db.flush()
         return _run_to_dict(row)
 
-    # Automatically acquire exclusive account pool leases for any registered roles used by this suite
+    # Mock templates are never sent to the application's real network transport.
+    mock_template = "local-mock-only" in suite.tags
+    if mock_template and (not runner or not runner.has_test_transport):
+        _err("MOCK_ONLY", "模拟模板只能通过本地模拟传输运行", 422)
     acquired_leases = _acquire_suite_account_leases(
-        db, project_id=project_id, pack_slug=pack.slug, suite=suite, run_id=run_id
+        db, project_id=project_id, pack_slug=pack.slug, suite=suite, run_id=run_id, pack=pack
     )
-
-    if async_mode:
-        row = QaAgentRun(
-            id=run_id,
-            project_id=int(project_id),
-            pack_slug=pack.slug,
-            suite_id=suite.suite_id,
-            suite_name=suite.name,
-            mode=mode,
-            environment=env_name,
-            risk_level=decision.risk_level,
-            approval_status=decision.approval_status,
-            approved_by=user_id if decision.approval_status == "APPROVED" else None,
-            approved_at=now if decision.approval_status == "APPROVED" else None,
-            status="RUNNING",
-            outcome="NOT_RUN",
-            total_cases=len(suite.steps),
-            summary_json={
-                "autonomy_reason": decision.reason,
-                "template_hash": decision.template_hash,
-                "account_leases": [
-                    {"lease_id": l["id"], "role": l["role"], "account_label": l["account_label"], "fencing_token": l["fencing_token"]}
-                    for l in acquired_leases
-                ],
-            },
-            cases_json=[],
-            artifacts_json=[],
-            progress_json={
-                "current_step": "正在启动异步执行…",
-                "completed_steps": 0,
-                "total_steps": len(suite.steps),
-                "percent": 0,
-                "cancel_requested": False,
-            },
-            created_by=user_id,
-            started_at=now,
-        )
-        db.add(row)
-        db.commit()
-
-        def _bg_worker() -> None:
-            bg_db = SessionLocal()
-            auth_cleanup: list[dict[str, Any]] = []
-            crashed = False
-            try:
-                exec_runner = runner or DeclarativeScenarioRunner()
-
-                def _on_prog(p: dict[str, Any]) -> None:
-                    r = bg_db.get(QaAgentRun, run_id)
-                    if r is not None:
-                        cur = dict(r.progress_json or {})
-                        cur.update(p)
-                        r.progress_json = cur
-                        bg_db.commit()
-
-                def _is_canceled() -> bool:
-                    bg_db.expire_all()
-                    r = bg_db.get(QaAgentRun, run_id)
-                    return bool(r and (r.progress_json or {}).get("cancel_requested"))
-
-                res = exec_runner.run_suite(
-                    pack,
-                    suite,
-                    run_id=run_id,
-                    environment=env_name,
-                    extra_vars=extra_vars,
-                    on_step_progress=_on_prog,
-                    is_cancelled=_is_canceled,
-                )
-                auth_cleanup = list(res.summary.get("auth_cleanup") or [])
-                released = _release_suite_account_leases(
-                    bg_db, leases=acquired_leases, run_id=run_id, auth_cleanup=auth_cleanup, crashed=False
-                )
-                r = bg_db.get(QaAgentRun, run_id)
-                if r is not None:
-                    r.status = "CANCELED" if res.outcome == "CANCELED" else "COMPLETED"
-                    r.outcome = res.outcome
-                    r.total_cases = res.total_cases
-                    r.passed_cases = res.passed_cases
-                    r.failed_cases = res.failed_cases
-                    r.blocked_cases = res.blocked_cases
-                    r.cases_json = res.cases
-                    r.artifacts_json = res.artifacts
-                    r.summary_json = {**(r.summary_json or {}), **res.summary, "account_leases_released": released}
-                    r.progress_json = {**(r.progress_json or {}), "percent": 100, "current_step": f"已完成 ({res.outcome})"}
-                    r.finished_at = datetime.now(UTC)
-                    bg_db.commit()
-            except Exception as exc:
-                crashed = True
-                if acquired_leases:
-                    _release_suite_account_leases(bg_db, leases=acquired_leases, run_id=run_id, auth_cleanup=auth_cleanup, crashed=True)
-                r = bg_db.get(QaAgentRun, run_id)
-                if r is not None:
-                    r.status = "FAILED"
-                    r.outcome = "BLOCKED"
-                    r.summary_json = {**(r.summary_json or {}), "worker_error": str(exc)[:400]}
-                    r.progress_json = {**(r.progress_json or {}), "percent": 100, "current_step": "执行异常"}
-                    r.finished_at = datetime.now(UTC)
-                    bg_db.commit()
-            finally:
-                if crashed and acquired_leases:
-                    try:
-                        bg_db.commit()
-                    except Exception:
-                        pass
-                bg_db.close()
-
-        threading.Thread(target=_bg_worker, name=f"qa-agent-run-{run_id[:8]}", daemon=True).start()
-        return _run_to_dict(row)
-
-    exec_runner = runner or DeclarativeScenarioRunner()
-    released_leases: list[dict[str, Any]] = []
-    try:
-        result = exec_runner.run_suite(pack, suite, run_id=run_id, environment=env_name, extra_vars=extra_vars)
-    except Exception:
-        if acquired_leases:
-            _release_suite_account_leases(db, leases=acquired_leases, run_id=run_id, auth_cleanup=[], crashed=True)
-        raise
-    else:
-        if acquired_leases:
-            released_leases = _release_suite_account_leases(
-                db,
-                leases=acquired_leases,
-                run_id=run_id,
-                auth_cleanup=list(result.summary.get("auth_cleanup") or []),
-                crashed=False,
-            )
-    finished = datetime.now(UTC)
 
     row = QaAgentRun(
         id=run_id,
@@ -638,33 +587,133 @@ def launch_suite_run(
         approval_status=decision.approval_status,
         approved_by=user_id if decision.approval_status == "APPROVED" else None,
         approved_at=now if decision.approval_status == "APPROVED" else None,
-        status="COMPLETED",
-        outcome=result.outcome,
-        total_cases=result.total_cases,
-        passed_cases=result.passed_cases,
-        failed_cases=result.failed_cases,
-        blocked_cases=result.blocked_cases,
+        status="RUNNING",
+        outcome="NOT_RUN",
+        total_cases=len(suite.steps),
         summary_json={
-            **result.summary,
+            **plan_meta,
             "autonomy_reason": decision.reason,
             "template_hash": decision.template_hash,
             "account_leases": [
-                {"lease_id": l["id"], "role": l["role"], "account_label": l["account_label"], "fencing_token": l["fencing_token"]}
-                for l in acquired_leases
+                {"lease_id": lease["id"], "role": lease["role"], "account_label": lease["account_label"], "fencing_token": lease["fencing_token"]}
+                for lease in acquired_leases
             ],
-            "account_leases_released": released_leases,
         },
-        cases_json=result.cases,
-        artifacts_json=result.artifacts,
-        progress_json={"percent": 100, "completed_steps": result.total_cases, "total_steps": result.total_cases, "current_step": f"已完成 ({result.outcome})"},
+        cases_json=[],
+        artifacts_json=[],
+        progress_json={
+            "current_step": "正在启动执行…",
+            "completed_steps": 0,
+            "total_steps": len(suite.steps),
+            "percent": 0,
+            "cancel_requested": False,
+        },
         created_by=user_id,
         started_at=now,
-        finished_at=finished,
     )
     db.add(row)
-    db.flush()
-    audit_service.write_audit(db, user_id=user_id, username="", project_id=project_id, action="qa_agent.run_completed", target=run_id, detail=f"{pack.slug}/{suite.suite_id}={result.outcome}")
-    return _run_to_dict(row)
+    # Persist ownership before opening a session. A terminated worker must leave an
+    # expiring lease, not an uncommitted lock that silently rolls back to FREE.
+    durable = async_mode or bool(acquired_leases)
+    if durable:
+        db.commit()
+    else:
+        db.flush()
+
+    def _execute(active_db: Session) -> QaAgentRun:
+        current = active_db.get(QaAgentRun, run_id)
+        if current is None:
+            _err("RUN_NOT_FOUND", "执行记录不存在", 404)
+
+        def _on_progress(progress: dict[str, Any]) -> None:
+            active_db.refresh(current, ["progress_json"])
+            current.progress_json = {**(current.progress_json or {}), **progress}
+            active_db.commit()
+
+        def _is_canceled() -> bool:
+            active_db.refresh(current, ["progress_json"])
+            return bool((current.progress_json or {}).get("cancel_requested"))
+
+        try:
+            exec_runner = runner or DeclarativeScenarioRunner()
+            result = exec_runner.run_suite(
+                pack, suite, run_id=run_id, environment=env_name, extra_vars=extra_vars, project_id=project_id,
+                lease_guard=_lease_guard(active_db, acquired_leases, run_id, require_registered=not mock_template),
+                approved_hash=decision.template_hash,
+                on_step_progress=_on_progress if async_mode else None,
+                is_cancelled=_is_canceled if async_mode else None,
+            )
+            current.status = "CANCELED" if result.outcome == "CANCELED" else "COMPLETED"
+        except Exception as exc:
+            if not durable:
+                raise
+            active_db.rollback()
+            current.status = "FAILED"
+            result = RunExecutionResult(
+                "BLOCKED", 1, 0, 0, 1,
+                cases=[{
+                    "case_id": "EXECUTION", "title": "执行中断", "kind": "execution", "platform": "api",
+                    "outcome": "BLOCKED", "error_code": "EXECUTION_ABORTED",
+                    "reasons": ["执行异常，无法确认本轮结果"], "assertions": [], "artifact_ids": [], "duration_ms": 0,
+                }],
+                summary={"worker_error": type(exc).__name__, "targets": stored_targets(extra_vars or {}),
+                         "teardown_verified": False},
+            )
+        released = _release_suite_account_leases(
+            active_db, leases=acquired_leases, run_id=run_id, auth_cleanup=result.summary.get("auth_cleanup"),
+            restored=result.summary.get("teardown_verified") is True, crashed=current.status == "FAILED",
+        )
+        _apply_lease_result(result, released)
+        current.outcome = result.outcome
+        current.total_cases = result.total_cases
+        current.passed_cases = result.passed_cases
+        current.failed_cases = result.failed_cases
+        current.blocked_cases = result.blocked_cases
+        current.cases_json = result.cases
+        current.artifacts_json = result.artifacts
+        current.summary_json = {**(current.summary_json or {}), **result.summary}
+        current.progress_json = {
+            **(current.progress_json or {}), "percent": 100, "completed_steps": result.total_cases,
+            "total_steps": result.total_cases, "current_step": f"已完成 ({result.outcome})",
+        }
+        current.finished_at = datetime.now(UTC)
+        record_history(active_db, current)
+        audit_service.write_audit(
+            active_db, user_id=user_id, username="", project_id=project_id, action="qa_agent.run_completed",
+            target=run_id, detail=f"{pack.slug}/{suite.suite_id}={result.outcome}",
+        )
+        if durable:
+            active_db.commit()
+        else:
+            active_db.flush()
+        return current
+
+    if not async_mode:
+        return _run_to_dict(_execute(db))
+
+    def _bg_worker() -> None:
+        with SessionLocal() as bg_db:
+            try:
+                _execute(bg_db)
+            except Exception as exc:
+                # Persistence failed after execution. Keep the ownership record fail-closed.
+                bg_db.rollback()
+                saved = bg_db.get(QaAgentRun, run_id)
+                if saved is not None and saved.status == "RUNNING":
+                    released = _release_suite_account_leases(
+                        bg_db, leases=acquired_leases, run_id=run_id, auth_cleanup=[], crashed=True,
+                    )
+                    saved.status = "FAILED"
+                    saved.outcome = "BLOCKED"
+                    saved.summary_json = {**(saved.summary_json or {}), "worker_error": type(exc).__name__,
+                                          "account_leases_released": released}
+                    saved.finished_at = datetime.now(UTC)
+                    saved.progress_json = {"percent": 100, "current_step": "结果保存失败"}
+                    bg_db.commit()
+
+    initial = _run_to_dict(row)
+    threading.Thread(target=_bg_worker, name=f"qa-agent-run-{run_id[:8]}", daemon=True).start()
+    return initial
 
 
 def list_runs(
@@ -673,6 +722,7 @@ def list_runs(
     *,
     pack_slug: str | None = None,
     suite_id: str | None = None,
+    run_ids: list[str] | None = None,
     limit: int = 40,
 ) -> list[dict[str, Any]]:
     stmt = select(QaAgentRun).where(QaAgentRun.project_id == int(project_id))
@@ -680,6 +730,8 @@ def list_runs(
         stmt = stmt.where(QaAgentRun.pack_slug == pack_slug)
     if suite_id:
         stmt = stmt.where(QaAgentRun.suite_id == suite_id)
+    if run_ids is not None:
+        stmt = stmt.where(QaAgentRun.id.in_(run_ids))
     stmt = stmt.order_by(QaAgentRun.created_at.desc()).limit(max(1, min(limit, 100)))
     return [_run_to_dict(r) for r in db.scalars(stmt)]
 
@@ -688,23 +740,64 @@ def get_run(db: Session, project_id: int, run_id: str) -> dict[str, Any]:
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     return _run_to_dict(row)
+
+
+def _verify_business_artifacts(result: dict[str, Any]) -> None:
+    """Use the same evidence decision in lists, reports and retests without rewriting stored runs."""
+    artifacts = {artifact["id"]: artifact for artifact in result["artifacts"]}
+    checked = []
+    missing = set()
+    for case in result["cases"]:
+        if not (case.get("detail") or {}).get("flow"):
+            checked.append(case)
+            continue
+        proofs = [artifacts.get(key, {}) for key in case.get("artifact_ids") or []]
+        if any(a.get("kind") == "business_observations" and _intact(a) for a in proofs):
+            checked.append(case)
+            continue
+        missing.add(case["case_id"])
+        checked.append({
+            **case, "outcome": "BLOCKED", "assertions": [], "error_code": "UNVERIFIED_ARTIFACT",
+            "reasons": ["原始核验工件缺失或摘要不符，不能确认本轮证据"],
+        })
+    if not missing:
+        return
+    result["cases"] = checked
+    result["outcome"] = "FAIL" if any(c["outcome"] == "FAIL" for c in checked) else "BLOCKED"
+    for status, key in (("PASS", "passed_cases"), ("FAIL", "failed_cases"), ("BLOCKED", "blocked_cases")):
+        result[key] = sum(c["outcome"] == status for c in checked)
+    summary = result["summary"]
+    summary["goals"] = [
+        {**goal, "outcome": "BLOCKED"} if goal["id"] in missing else goal
+        for goal in summary.get("goals", [])
+    ]
+    summary["issue_history"] = []
+    summary.pop("round_diff", None)
+    summary["evidence_warning"] = "证据缺失或已变化"
+
+
+def _intact(artifact: dict[str, Any]) -> bool:
+    try:
+        with Path(str(artifact.get("path") or "")).open("rb") as handle:
+            return hashlib.file_digest(handle, "sha256").hexdigest() == artifact.get("sha256")
+    except OSError:
+        return False
 
 
 def get_run_artifact(db: Session, project_id: int, run_id: str, artifact_id: str) -> tuple[Path, str]:
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     for art in row.artifacts_json or []:
         if art.get("id") == artifact_id:
             p = Path(str(art.get("path") or ""))
             if not p.is_file():
                 _err("ARTIFACT_FILE_MISSING", "证据文件不存在", 404)
+            if art.get("sha256") and not _intact(art):
+                _err("ARTIFACT_INTEGRITY_FAILED", "证据已变化，无法作为本轮核验依据", 409)
             return p, str(art.get("mime_type") or "application/octet-stream")
     _err("ARTIFACT_NOT_FOUND", "证据项不存在", 404)
-    raise AssertionError("unreachable")
 
 
 def diagnose_run(
@@ -718,7 +811,6 @@ def diagnose_run(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     diagnosis = diagnose_run_failures(
         db,
         project_id,
@@ -754,7 +846,6 @@ def create_defect_for_run(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     diag = row.diagnosis_json or {}
     refs = evidence_refs if evidence_refs is not None else list(diag.get("evidence_refs") or [])
     steps = reproduction_steps if reproduction_steps is not None else list(diag.get("reproduction_steps") or [])
@@ -779,7 +870,6 @@ def compute_swagger_diff(baseline_text: str, candidate_text: str) -> dict[str, A
         cand = parse_openapi_text(candidate_text)
     except Exception as exc:
         _err("OPENAPI_PARSE_ERROR", f"OpenAPI/Swagger 解析失败：{exc}", 422)
-        raise AssertionError("unreachable")
     return diff_openapi_specs(base, cand)
 
 
@@ -848,8 +938,8 @@ def compile_case_from_changes(
                     f"{json.dumps(dom_info['interactive_elements'][:25], ensure_ascii=False)}"
                 )
                 combined_req = f"{combined_req}\n\n{dom_block}".strip()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.info("Cannot read optional QA page context (%s)", type(exc).__name__)
 
     try:
         compiled = compile_executable_suite(
@@ -865,7 +955,6 @@ def compile_case_from_changes(
         )
     except ValueError as exc:
         _err("COMPILE_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
     row = QaAgentGeneratedCase(
         project_id=int(project_id),
@@ -906,13 +995,11 @@ def sandbox_run_compiled_case(
     row = db.get(QaAgentGeneratedCase, case_id)
     if row is None or row.project_id != int(project_id):
         _err("COMPILED_CASE_NOT_FOUND", "编译用例不存在", 404)
-        raise AssertionError("unreachable")
     yaml_text = yaml_override.strip() if yaml_override and yaml_override.strip() else row.yaml_spec
     try:
         suite = parse_suite_yaml(yaml_text)
     except Exception as exc:
         _err("SUITE_YAML_INVALID", f"YAML 校验失败：{exc}", 422)
-        raise AssertionError("unreachable")
     row.yaml_spec = yaml_text
     row.parsed_spec_json = suite.model_dump(mode="json")
 
@@ -955,7 +1042,6 @@ def promote_compiled_case(
     row = db.get(QaAgentGeneratedCase, case_id)
     if row is None or row.project_id != int(project_id):
         _err("COMPILED_CASE_NOT_FOUND", "编译用例不存在", 404)
-        raise AssertionError("unreachable")
     yaml_text = yaml_override.strip() if yaml_override and yaml_override.strip() else row.yaml_spec
     saved = save_suite_to_pack(db, project_id, user_id, row.pack_slug, yaml_text, packs_root=packs_root)
     row.yaml_spec = saved["yaml"]
@@ -984,7 +1070,6 @@ def cancel_run(db: Session, project_id: int, user_id: int, run_id: str) -> dict[
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "执行记录不存在", 404)
-        raise AssertionError("unreachable")
     prog = dict(row.progress_json or {})
     prog["cancel_requested"] = True
     row.progress_json = prog
@@ -1010,8 +1095,7 @@ def launch_exploration(
     artifacts_root: Path | None = None,
     packs_root: Path | None = None,
 ) -> dict[str, Any]:
-    pack, pack_row = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
-    notif_cfg = (pack_row.config_override_json or {}).get("notifications") if pack_row else None
+    pack, _ = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
     run_id = str(uuid.uuid4())
     now = datetime.now(UTC)
     result = run_exploratory_session(
@@ -1070,7 +1154,6 @@ def crystallize_exploration(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "探索运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     journeys = list((row.summary_json or {}).get("healthy_journeys") or [])
     try:
@@ -1079,7 +1162,6 @@ def crystallize_exploration(
         )
     except ValueError as exc:
         _err("CRYSTALLIZE_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
     saved = save_suite_to_pack(db, project_id, user_id, row.pack_slug, yaml_text, packs_root=packs_root) if save_to_pack else None
     return {"suite_id": spec.suite_id, "name": spec.name, "yaml": yaml_text, "saved": bool(saved)}
 
@@ -1096,12 +1178,10 @@ def propose_self_heal(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     suite = pack.suites.get(row.suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"未找到原套件 {row.suite_id}", 404)
-        raise AssertionError("unreachable")
     try:
         return propose_self_heal_selector(
             db,
@@ -1114,7 +1194,6 @@ def propose_self_heal(
         )
     except ValueError as exc:
         _err("SELF_HEAL_PROPOSE_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
 
 def apply_self_heal(
@@ -1134,12 +1213,10 @@ def apply_self_heal(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     suite = pack.suites.get(row.suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"未找到原套件 {row.suite_id}", 404)
-        raise AssertionError("unreachable")
 
     proposal: dict[str, Any] | None = None
     effective_old = old_selector
@@ -1159,7 +1236,6 @@ def apply_self_heal(
             effective_new = proposal["new_selector"]
         except ValueError as exc:
             _err("SELF_HEAL_PROPOSE_FAILED", str(exc), 422)
-            raise AssertionError("unreachable")
 
     try:
         patched_suite, patched_yaml, diff = patch_suite_locator(
@@ -1167,7 +1243,6 @@ def apply_self_heal(
         )
     except ValueError as exc:
         _err("SELF_HEAL_PATCH_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
     verification: dict[str, Any] | None = None
     if verify_run:
@@ -1210,8 +1285,8 @@ def list_project_sources(
         try:
             pack, _ = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
             endpoints = load_pack_openapi_operations(pack.pack_dir, pack.sources.openapi_files, limit=40)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.info("Cannot load optional QA endpoint catalog (%s)", type(exc).__name__)
     reqs = [
         {
             "id": doc.id,
@@ -1261,6 +1336,7 @@ def export_run_markdown(db: Session, project_id: int, run_id: str) -> dict[str, 
     for c in run["cases"]:
         reason = "; ".join(c.get("reasons") or [])[:160].replace("|", "/")
         lines.append(f"| {c['case_id']} | {c['title']} | {c['kind']} | **{c['outcome']}** | {c.get('duration_ms', 0)} | {reason} |")
+    lines.extend(report_lines(run))
     diag = run.get("diagnosis")
     if diag:
         lines.extend(
@@ -1275,6 +1351,36 @@ def export_run_markdown(db: Session, project_id: int, run_id: str) -> dict[str, 
     return {"run_id": run_id, "filename": f"qa-report-{run['pack_slug']}-{run_id[:8]}.md", "markdown": "\n".join(lines)}
 
 
+def _planned_suite(pack: ProjectPackConfig, plan: dict[str, Any]) -> SuiteSpec | None:
+    ids = plan["selected_suite_ids"]
+    review = plan.get("review") or []
+    if plan["intent"] == "verify":
+        return goal_suite(pack, ids, review)
+    if not ids or plan["risk_level"] != "L0" or plan.get("explore_url"):
+        return None
+    if len(ids) == 1 and not plan.get("suite_steps") and not review:
+        return pack.suites[ids[0]]
+    suites = [pack.suites[sid] for sid in ids]
+    if len({suite.environment for suite in suites}) > 1 or any(suite.teardown_steps for suite in suites):
+        return None
+    steps: list[StepSpec] = []
+    variables: dict[str, Any] = {}
+    for suite in suites:
+        if any(k in variables and variables[k] != v for k, v in suite.variables.items()):
+            return None
+        targets = (plan.get("suite_steps") or {}).get(suite.suite_id)
+        steps.extend(dependency_steps(suite, set(targets)) if targets else suite.steps)
+        variables.update(suite.variables)
+    if len({s.id for s in steps}) != len(steps):
+        return None
+    steps.extend(StepSpec(id=f"REVIEW-{idx}", title=reason, kind="review") for idx, reason in enumerate(review, 1))
+    return SuiteSpec(
+        suite_id=ids[0] if len(ids) == 1 else "business-plan",
+        name=" + ".join(s.name for s in suites)[:200], environment=suites[0].environment,
+        category="generated", steps=steps, variables=variables,
+    )
+
+
 def nl_dispatch(
     db: Session,
     *,
@@ -1283,6 +1389,7 @@ def nl_dispatch(
     pack_slug: str,
     instruction: str,
     execute: bool = False,
+    plan_digest: str | None = None,
     human_confirmed: bool = False,
     async_mode: bool = False,
     runner: DeclarativeScenarioRunner | None = None,
@@ -1294,13 +1401,27 @@ def nl_dispatch(
         plan = plan_natural_language_task(db, project_id, pack, instruction=instruction)
     except ValueError as exc:
         _err("NL_PLAN_FAILED", str(exc), 422)
-        raise AssertionError("unreachable")
 
+    plan["plan_digest"] = stable_digest({
+        "project_id": project_id, "user_id": user_id, "pack": pack.slug, "instruction": instruction.strip(),
+        "targets": plan.get("targets"), "review": plan.get("review"), "steps": plan.get("suite_steps"),
+        "explore_url": plan.get("explore_url"), "explore_max_pages": plan.get("explore_max_pages"),
+        "templates": [
+            evaluate_autonomy(pack, pack.suites[sid], extra_vars=plan.get("targets")).template_hash
+            for sid in plan["selected_suite_ids"]
+        ],
+        "news_sites": _news_sites(pack) if "cross-end-sync" in plan["selected_suite_ids"] else [],
+    })
     runs: list[dict[str, Any]] = []
     if execute:
+        if plan_digest and plan_digest != plan["plan_digest"]:
+            _err("PLAN_CHANGED", "目标或执行模板已改变，请重新查看计划", 409)
+        if plan["requires_confirm"] and human_confirmed and not plan_digest:
+            _err("PLAN_REQUIRED", "请先预览并确认同一份执行计划", 409)
         if plan["requires_confirm"] and not human_confirmed:
             return {"plan": plan, "executed": False, "requires_confirm": True, "runs": []}
-        for sid in plan["selected_suite_ids"]:
+        inline = _planned_suite(pack, plan)
+        for sid in ([inline.suite_id] if inline else plan["selected_suite_ids"]):
             runs.append(
                 launch_suite_run(
                     db,
@@ -1308,6 +1429,9 @@ def nl_dispatch(
                     user_id=user_id,
                     pack_slug=pack.slug,
                     suite_id=sid,
+                    inline_suite=inline,
+                    selected_plan=plan,
+                    extra_vars=plan.get("targets"),
                     human_confirmed=human_confirmed,
                     mode="nl_dispatch",
                     async_mode=async_mode,
@@ -1339,25 +1463,36 @@ def retest_failed_cases(
     runner: DeclarativeScenarioRunner | None = None,
     packs_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Re-run ONLY the failed/blocked steps from a previous run and compute first-round vs retest diff."""
+    """Repeat failed read steps with dependencies, or the entire original business/cleanup scope."""
     orig = db.get(QaAgentRun, run_id)
     if orig is None or orig.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "原执行记录不存在", 404)
-        raise AssertionError("unreachable")
-    failed_ids = [c["case_id"] for c in (orig.cases_json or []) if c.get("outcome") in {"FAIL", "BLOCKED"}]
+    original = get_run(db, project_id, run_id)
+    original_cases = original["cases"]
+    failed_ids = [c["case_id"] for c in original_cases if c.get("outcome") in {"FAIL", "BLOCKED"}]
     if not failed_ids:
         _err("NO_FAILED_CASES", "原执行记录没有失败或阻塞项，无需复测", 422)
 
     pack, _ = _load_effective_pack(db, project_id, orig.pack_slug, packs_root=packs_root)
     orig_suite = pack.suites.get(orig.suite_id)
+    goal_ids = (orig.summary_json or {}).get("goal_suites")
+    planned = (orig.summary_json or {}).get("planned_scope")
+    try:
+        if goal_ids:
+            orig_suite = goal_suite(pack, goal_ids, (orig.summary_json or {}).get("review") or [])
+        elif planned:
+            orig_suite = _planned_suite(pack, planned)
+    except (KeyError, ValueError):
+        _err("PLAN_CHANGED", "原核验目标或依赖已变化，请重新规划", 409)
     if orig_suite is None:
         _err("SUITE_NOT_FOUND", f"未找到套件 {orig.suite_id}", 404)
-        raise AssertionError("unreachable")
 
-    # Preserve resolver prerequisites + failed steps
-    subset_steps = [
-        s for s in orig_suite.steps if s.id in failed_ids or s.kind == "resolve"
-    ]
+    # A multi-client conclusion needs fresh observations of every required goal.
+    try:
+        full_scope = bool(goal_ids or planned or orig.risk_level != "L0" or {"CLEANUP", "EXECUTION"}.intersection(failed_ids))
+        subset_steps = orig_suite.steps if full_scope else dependency_steps(orig_suite, set(failed_ids))
+    except ValueError:
+        _err("PLAN_CHANGED", "原执行步骤或依赖已变化，请重新规划", 409)
     retest_suite = orig_suite.model_copy(
         update={
             "name": f"复测：{orig_suite.name}（{len(failed_ids)} 失败项）",
@@ -1371,20 +1506,31 @@ def retest_failed_cases(
         pack_slug=orig.pack_slug,
         suite_id=orig.suite_id,
         environment=orig.environment,
-        human_confirmed=True,
+        human_confirmed=False,
         mode="retest",
         inline_suite=retest_suite,
+        selected_plan=planned,
+        extra_vars=(orig.summary_json or {}).get("targets") if goal_ids or "EXECUTION" in failed_ids else None,
         runner=runner,
         packs_root=packs_root,
     )
     new_outcomes = {c["case_id"]: c["outcome"] for c in new_run["cases"]}
+    if new_run["status"] == "COMPLETED" and new_run["outcome"] == "PASS":
+        # Synthetic failure cases are absent on successful runs. Require fresh, matching cleanup evidence.
+        if "EXECUTION" in failed_ids:
+            new_outcomes["EXECUTION"] = "PASS"
+        if "CLEANUP" in failed_ids and new_run["summary"].get("teardown_verified") is True:
+            required = {s["lease_id"] for s in original["summary"].get("account_leases", [])}
+            returned = {s["id"] for s in new_run["summary"].get("account_leases_released", []) if s.get("status") == "FREE"}
+            if required == returned:
+                new_outcomes["CLEANUP"] = "PASS"
     fixed = [cid for cid in failed_ids if new_outcomes.get(cid) == "PASS"]
     still_failing = [cid for cid in failed_ids if new_outcomes.get(cid) != "PASS"]
     newly_failed = [cid for cid, out in new_outcomes.items() if cid not in failed_ids and out != "PASS"]
 
     round_diff = {
         "retest_of": orig.id,
-        "original_outcome": orig.outcome,
+        "original_outcome": original["outcome"],
         "retest_outcome": new_run["outcome"],
         "targeted_failed_count": len(failed_ids),
         "fixed_cases": fixed,
@@ -1413,11 +1559,9 @@ def mark_case_as_known_issue(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     case = next((c for c in (row.cases_json or []) if c.get("case_id") == case_id), None)
     if case is None:
         _err("CASE_NOT_FOUND", f"运行记录中未找到步骤 {case_id}", 404)
-        raise AssertionError("unreachable")
     clean_reason = (reason or "").strip()
     if len(clean_reason) < 3:
         _err("REASON_REQUIRED", "请填写已知问题原因说明（至少 3 字）", 422)
@@ -1468,13 +1612,11 @@ def trial_single_step(
     suite = pack.suites.get(suite_id)
     if suite is None:
         _err("SUITE_NOT_FOUND", f"套件 {suite_id} 不存在", 404)
-        raise AssertionError("unreachable")
     target = next((s for s in suite.steps if s.id == step_id), None)
     if target is None:
         _err("STEP_NOT_FOUND", f"步骤 {step_id} 不存在", 404)
-        raise AssertionError("unreachable")
 
-    steps = [s for s in suite.steps if s.kind == "resolve" and s.id != step_id] + [target]
+    steps = dependency_steps(suite, {target.id})
     mini_suite = suite.model_copy(
         update={
             "name": f"单步试跑：{suite.name} / {target.id}",
@@ -1489,7 +1631,7 @@ def trial_single_step(
         pack_slug=pack.slug,
         suite_id=suite.suite_id,
         environment=suite.environment,
-        human_confirmed=True if target.risk_level == "L0" else False,
+        human_confirmed=False,
         mode="step_trial",
         inline_suite=mini_suite,
         runner=runner,
@@ -1669,6 +1811,26 @@ def launch_agent_task(
     if not clean_instr:
         _err("INSTRUCTION_REQUIRED", "请输入具体的业务核验或测试指令", 422)
     pack, pack_row = _load_effective_pack(db, project_id, pack_slug, packs_root=packs_root)
+    if environment != "test" or environment not in pack.environments or pack.environments[environment].is_production:
+        _err("ENVIRONMENT_NOT_ALLOWED", "自主核验仅支持已登记的测试环境", 422)
+    if pack.slug == "cameltv-sports" and outside_product(clean_instr):
+        _err("UNRELATED_GOAL", "该请求未指向体育平台的核验目标，请明确业务对象", 422)
+    try:
+        scoped = _deterministic_nl_plan(pack, clean_instr)
+        if scoped["intent"] == "verify" or scoped.get("suite_steps"):
+            inline = _planned_suite(pack, scoped)
+            if inline:
+                return launch_suite_run(
+                    db, project_id=project_id, user_id=user_id, pack_slug=pack_slug,
+                    suite_id=inline.suite_id, inline_suite=inline, environment=environment,
+                    selected_plan=scoped,
+                    extra_vars=scoped.get("targets"), mode="nl_dispatch", async_mode=async_mode,
+                    runner=DeclarativeScenarioRunner(artifacts_root=artifacts_root,
+                                                     http_client_factory=http_client_factory, news_visitor=browser_visitor),
+                    packs_root=packs_root,
+                )
+    except ValueError as exc:
+        _err("NL_PLAN_FAILED", str(exc), 422)
     notif_cfg = (pack_row.config_override_json or {}).get("notifications") if pack_row else None
     run_id = str(uuid.uuid4())
     now = datetime.now(UTC)
@@ -1706,6 +1868,13 @@ def launch_agent_task(
     db.add(row)
     db.flush()
 
+    def _notify_agent_run(current: QaAgentRun) -> None:
+        try:
+            receipt = notify_run_result(notif_cfg, pack_name=pack.display_name, run=_run_to_dict(current))
+        except Exception as exc:
+            receipt = {"sent": False, "skipped": False, "error": type(exc).__name__}
+        current.summary_json = {**(current.summary_json or {}), "notification": receipt}
+
     def _run_in_bg() -> None:
         bg_db = SessionLocal()
         try:
@@ -1721,6 +1890,8 @@ def launch_agent_task(
                 pack,
                 run_id=run_id,
                 instruction=clean_instr,
+                user_id=user_id,
+                packs_root=packs_root,
                 environment=environment,
                 artifacts_root=artifacts_root,
                 http_client_factory=http_client_factory,
@@ -1747,32 +1918,25 @@ def launch_agent_task(
                     "react_trace": result.summary.get("react_trace") or [],
                 }
                 cur.finished_at = datetime.now(UTC)
-                try:
-                    notif_res = notify_run_result(notif_cfg, pack_name=pack.display_name, run=_run_to_dict(cur))
-                    if isinstance(cur.summary_json, dict):
-                        cur.summary_json = {**cur.summary_json, "notification": notif_res}
-                except Exception:
-                    pass
+                _notify_agent_run(cur)
                 bg_db.commit()
         except Exception as exc:
+            if not bg_db.is_active:
+                bg_db.rollback()
             cur = bg_db.get(QaAgentRun, run_id)
             if cur is not None:
                 cur.status = "FAILED"
-                cur.outcome = "FAIL"
+                cur.outcome = "BLOCKED"
                 cur.summary_json = {
                     "mode": "react_agent",
                     "instruction": clean_instr,
-                    "agent_summary": f"执行异常：{str(exc)[:240]}",
-                    "agent_answer_markdown": f"执行过程中出现异常：`{str(exc)[:300]}`",
+                    "worker_error": type(exc).__name__,
+                    "agent_summary": "执行中断，缺少本轮完整证据",
+                    "agent_answer_markdown": "执行中断，请检查取证与账号回收状态。",
                 }
-                cur.progress_json = {"percent": 100, "current_step": f"执行异常: {str(exc)[:100]}"}
+                cur.progress_json = {"percent": 100, "current_step": "执行中断"}
                 cur.finished_at = datetime.now(UTC)
-                try:
-                    notif_res = notify_run_result(notif_cfg, pack_name=pack.display_name, run=_run_to_dict(cur))
-                    if isinstance(cur.summary_json, dict):
-                        cur.summary_json = {**cur.summary_json, "notification": notif_res}
-                except Exception:
-                    pass
+                _notify_agent_run(cur)
                 bg_db.commit()
         finally:
             bg_db.close()
@@ -1793,6 +1957,8 @@ def launch_agent_task(
         pack,
         run_id=run_id,
         instruction=clean_instr,
+        user_id=user_id,
+        packs_root=packs_root,
         environment=environment,
         artifacts_root=artifacts_root,
         http_client_factory=http_client_factory,
@@ -1818,13 +1984,8 @@ def launch_agent_task(
     }
     row.finished_at = datetime.now(UTC)
     db.flush()
-    try:
-        notif_res = notify_run_result(notif_cfg, pack_name=pack.display_name, run=_run_to_dict(row))
-        if isinstance(row.summary_json, dict):
-            row.summary_json = {**row.summary_json, "notification": notif_res}
-            db.flush()
-    except Exception:
-        pass
+    _notify_agent_run(row)
+    db.flush()
     audit_service.write_audit(db, user_id=user_id, username="", project_id=project_id, action="qa_agent.react_task_completed", target=run_id, detail=clean_instr[:80])
     return _run_to_dict(row)
 
@@ -1871,7 +2032,6 @@ def crystallize_agent_run(
     row = db.get(QaAgentRun, run_id)
     if row is None or row.project_id != int(project_id):
         _err("RUN_NOT_FOUND", "运行记录不存在", 404)
-        raise AssertionError("unreachable")
     pack, _ = _load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
     summary = row.summary_json or {}
     trace = list(summary.get("react_trace") or [])
@@ -1904,7 +2064,6 @@ def crystallize_agent_run(
             )
         except ValueError as exc:
             _err("CRYSTALLIZE_FAILED", str(exc), 422)
-            raise AssertionError("unreachable")
 
     gen_row = QaAgentGeneratedCase(
         project_id=int(project_id),

@@ -75,6 +75,7 @@ related: ["test-platform-v2/CLAUDE.md", "docs/adr/README.md", "COMMANDS.md"]
 
 | 文档 | 路径 | 说明 |
 |------|------|------|
+| 体育多端核验 | [跨端业务核验](docs/sports-qa/跨端业务核验.md) | 项目包提供站点到 node 的映射，后台选中集合与球类确定预期，各端分别取证 |
 | 建设方案 | [CamelTv-测试自动化平台-建设方案.md](CamelTv-测试自动化平台-建设方案.md) | 顶层架构方案 |
 | 重构方案 | [测试平台-前后端分离重构方案.md](测试平台-前后端分离重构方案.md) | v1→v2 重构设计 |
 | v2 PRD | [test-platform-v2/docs/CamelTv测试平台-完整PRD.md](test-platform-v2/docs/CamelTv测试平台-完整PRD.md) | v2 完整产品需求 |
