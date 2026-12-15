@@ -1,7 +1,7 @@
 ---
 title: "架构决策记录 (ADR) — 索引"
 owner: "tech-lead"
-last_reviewed: "2026-07-30"
+last_reviewed: "2026-12-15"
 status: "active"
 expires: "2027-06-26"
 tags: ["adr", "architecture", "decisions", "index"]
@@ -40,6 +40,7 @@ related: ["template.md", "0001-use-python-fastapi-monostack.md", "../document-st
 | [0030](0030-image-split-build-cache.md) | AI 镜像拆分与 BuildKit 缓存 | ✅ 已采纳（Phase 4） | 2026-09 |
 | [0031](0031-ai-rag-python-dependency-layers.md) | AI/RAG Python 依赖分层 | ❌ 已被平台简化批次取代（2026-10-07） | 2026-09 |
 | [0032](0032-aiqe-v16-product-tc-baseline-mapping.md) | AIQE V1.6 产品 TC 基线与编号映射（V1.6.2 整改） | 🟡 提议中（批准人待定） | 2026-11 |
+| [0033](0033-project-scoped-business-scenarios.md) | 按项目使用可追溯的业务场景与运行证据 | 🟡 提议中（本地实现与验证） | 2026-12 |
 
 > **平台简化批次（2026-10-07）取代的 ADR**：除上表标注的 0018 / 0021 / 0031 外，未列入本索引的
 > [0009](0009-knowledge-center-agent-continuous-learning.md)（知识中心与 Agent 持续学习）与

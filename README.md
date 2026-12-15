@@ -108,6 +108,8 @@ npm run dev
 
 ## 进一步阅读
 
+在 AIQE 里规划 Camel Live 用例，可从[业务知识与自然语言测试指南](docs/sports-qa/camel-business-guide.md)进入。当前实测范围、检索诊断集和多端执行的优先级见[平台审计](docs/sports-qa/camel-platform-audit-20261215.md)。
+
 | 文档 | 说明 |
 |------|------|
 | [CLAUDE.md](CLAUDE.md) | AI 编码助手第一入口：项目全景、架构原则、导航索引 |
