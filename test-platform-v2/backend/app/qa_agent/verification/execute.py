@@ -56,6 +56,9 @@ def verify(
                 evidence,
                 step.timeout_seconds,
                 after_admin=after_admin,
+                native_channels={
+                    name: channel for name, channel in step.patrol_config.native_news_channels.items()
+                } if step.patrol_config else {},
             )
         elif flow in {"chat_recall", "halftime_recovery"}:
             key = "chat_event_id" if flow == "chat_recall" else "ad_event_id"

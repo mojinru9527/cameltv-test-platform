@@ -25,12 +25,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from collections.abc import Callable
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.aiqe.services.evidence_redactor import redact
+from app.qa_agent.ad_catalog import read_catalog
 from app.qa_agent.pack_loader import interpolate, json_path_get, stable_digest
 from app.qa_agent.restoration import Recovery, is_mutation
 from app.qa_agent.risk_policy import _is_read_post_allowed, _matches_denied_path, evaluate_autonomy, normalize_origin
@@ -253,6 +254,61 @@ def _matches_filters(item: dict[str, Any], filters: dict[str, Any]) -> bool:
     return True
 
 
+def _locale_page(
+    client: httpx.Client, url: str, headers: dict[str, str], follow: bool, row: dict[str, Any],
+) -> httpx.Response:
+    """Allow only a bounded, same-origin chain between locale paths and the root."""
+    seen = set()
+    hops: list[int] = []
+    row["redirect_statuses"] = hops
+    while True:
+        seen.add(url)
+        response = client.get(url, follow_redirects=False, headers=headers)
+        if not follow or not response.has_redirect_location:
+            return response
+        hops.append(response.status_code)
+        target = urljoin(url, response.headers["location"])
+        parsed = urlsplit(target)
+        if (normalize_origin(target) != normalize_origin(url)
+                or parsed.query or parsed.fragment or parsed.username is not None
+                or not re.fullmatch(r"/(?:[a-z]{2}(?:-[A-Z]{2})?(?:/[a-z]{2}(?:-[A-Z]{2})?)?/?)?", parsed.path)):
+            row["redirect_error"] = "超出同站语种路径范围"
+            return response
+        if target in seen or len(hops) > 2:
+            row["redirect_error"] = "重定向循环或超过两次跳转"
+            return response
+        url = target
+
+
+def _article_state_read(
+    request: Any, boundary: TargetBoundaryConfig, api: str, page_url: str, headers: dict[str, str],
+) -> bool:
+    """Test5 article-controller.refundActivityState returns state and articleId for the public Tips page."""
+    return (
+        boundary.public_article_state
+        and not headers
+        and not {"authorization", "accesstoken", "uid", "cookie"}.intersection(k.lower() for k in request.headers)
+        and api in boundary.allowed_origins and api not in boundary.prod_origins
+        and normalize_origin(page_url) in boundary.allowed_origins
+        and normalize_origin(page_url) not in boundary.prod_origins
+        and urlsplit(page_url).path == "/tips"
+        and request.method in {"GET", "OPTIONS"}
+        and request.url == api + "/camel-service/ee/article/refund_activity_state"
+        and _matches_denied_path(request.url, [d for d in boundary.denied_paths if d != "/refund"]) is None
+    )
+
+
+def _record_console_error(obs: dict[str, Any], message: Any, policy_denials: set[str]) -> None:
+    """Distinguish Chromium's own abort diagnostic from errors thrown by the page."""
+    if message.type != "error":
+        return
+    if (message.location.get("url") in policy_denials
+            and message.text == "Failed to load resource: net::ERR_FAILED"):
+        obs["policy_abort_errors"] += 1
+        return
+    obs["console_errors"].append(message.text[:300])
+
+
 def _default_browser_visit(
     url: str,
     *,
@@ -283,6 +339,8 @@ def _default_browser_visit(
         "dir": "",
         "text": "",
         "console_errors": [],
+        "policy_abort_errors": 0,
+        "blocked_resources": {},
         "failed_requests": [],
         "popups": [],
         "forbidden_popups": [],
@@ -293,8 +351,13 @@ def _default_browser_visit(
         "screenshot_png": b"",
     }
     timeout_ms = timeout_seconds * 1000
+    policy_denials: set[str] = set()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
+        # Anonymous first-party images can outlive a screenshot. Keep their
+        # requests cancellable without touching the page's API or auth session.
+        images = pw.request.new_context() if read_boundary and not headers else None
+        pending_images: set[int] = set()
         context = browser.new_context(
             viewport={"width": (viewport or {}).get("width", 1440), "height": (viewport or {}).get("height", 900)},
             extra_http_headers={} if read_boundary else headers,
@@ -304,35 +367,58 @@ def _default_browser_visit(
             origin = normalize_origin(url)
             blocked = []
 
+            def deny(route: Any, reason: str) -> None:
+                request = route.request
+                policy_denials.add(request.url)
+                key = f"{reason}:{request.resource_type}"
+                counts = obs["blocked_resources"]
+                counts[key] = counts.get(key, 0) + 1
+                route.abort()
+
             def allow_read(route: Any) -> None:
                 request = route.request
                 host = normalize_origin(request.url)
                 if host not in {origin, read_api} or not host:
-                    route.abort()
+                    deny(route, "origin")
                     return
                 readonly = request.method in {"GET", "HEAD", "OPTIONS"} or (
                     request.method == "POST" and host == read_api
                     and _is_read_post_allowed(request.url, read_boundary.allowed_read_post_paths)
                 )
-                if not readonly or _matches_denied_path(request.url, read_boundary.denied_paths):
+                denied = _matches_denied_path(request.url, read_boundary.denied_paths)
+                if not readonly or (denied and not _article_state_read(request, read_boundary, read_api, url, headers)):
                     blocked.append(request.method)
-                    route.abort()
+                    deny(route, "read_only")
                     return
                 try:
                     # Re-check each redirected request. Never forward session headers to another origin.
-                    response = route.fetch(
-                        max_redirects=0, timeout=timeout_ms,
-                        headers={**request.headers, **(headers if host == origin else {})},
-                    )
+                    if (images and host == origin and request.method == "GET" and request.resource_type == "image"
+                            and not {"authorization", "accesstoken", "uid"}.intersection(request.headers)):
+                        pending_images.add(id(route))
+                        # Anonymous pages set locale cookies too. Replay only the
+                        # request's own headers to the exact URL, never a redirect.
+                        response = images.get(
+                            request.url, headers={**request.headers, "cookie": request.headers.get("cookie", "")},
+                            max_redirects=0, timeout=timeout_ms,
+                        )
+                    else:
+                        response = route.fetch(
+                            max_redirects=0, timeout=timeout_ms,
+                            headers={**request.headers, **(headers if host == origin else {})},
+                        )
                     route.fulfill(response=response)
                 except Exception:
                     route.abort()
+                finally:
+                    pending_images.discard(id(route))
 
             context.route("**/*", allow_read)
-            context.route_web_socket("**/*", lambda ws: ws.close())
+            # An unconnected route suppresses outbound traffic. Immediate close triggers reconnect loops.
+            context.route_web_socket("**/*", lambda _ws: None)
             obs["blocked_methods"] = blocked
         page = context.new_page()
-        page.on("console", lambda msg: obs["console_errors"].append(msg.text[:300]) if msg.type == "error" else None)
+        page.on("console", lambda msg: _record_console_error(obs, msg, policy_denials))
+        page.on("pageerror", lambda err: obs["console_errors"].append(f"PageError: {str(err)[:280]}"))
         page.on(
             "response",
             lambda resp: obs["failed_requests"].append({"url": resp.url, "status": resp.status})
@@ -444,8 +530,20 @@ def _default_browser_visit(
 
             obs["screenshot_png"] = page.screenshot(full_page=False, type="png")
         finally:
-            context.close()
-            browser.close()
+            try:
+                # Close every page before removing the read guard. Drain in-flight
+                # route.fetch callbacks before Playwright stops its event loop.
+                if read_boundary:
+                    obs["pending_images_at_capture"] = len(pending_images)
+                    for opened in context.pages:
+                        if not opened.is_closed():
+                            opened.close()
+                    if images:
+                        images.dispose()
+                    context.unroute_all(behavior="wait")
+            finally:
+                context.close()
+                browser.close()
     return obs
 
 
@@ -485,29 +583,60 @@ def session_account_ref(profile: AuthProfile) -> str | None:
     return profile.secret_ref or None
 
 
-def _logout_verified(response: httpx.Response, probe: httpx.Response) -> bool:
+def _business_code(response: httpx.Response) -> int | None:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    code = body.get("status", body.get("code")) if isinstance(body, dict) else None
+    return code if type(code) is int else None
+
+
+def _verified_read(response: httpx.Response, records_path: str) -> bool:
+    """An empty collection is a valid authenticated response, a missing collection is not."""
+    if response.status_code != 200 or _business_code(response) not in (0, 200):
+        return False
+    body = response.json()
+    return (body.get("success", True) is True and type(body.get("status", 200)) is int
+            and body.get("status", 200) == 200 and type(body.get("code", 0)) is int
+            and body.get("code", 0) in (0, 200) and isinstance(json_path_get(body, records_path), list))
+
+
+def _logout_verified(response: httpx.Response, probe: httpx.Response, *, api_probe: bool = False) -> bool:
     """A logout receipt alone cannot prove that the original credentials stopped working."""
-    if not 200 <= response.status_code < 400:
+    if not 200 <= response.status_code < 400 or (api_probe and not response.is_success):
         return False
     try:
         body = response.json()
     except ValueError:
         body = {}
-    if isinstance(body, dict) and (
-        body.get("success") is False or body.get("status", 200) != 200 or body.get("code", 0) not in (0, 200)
+    if not isinstance(body, dict) or (
+        body.get("success", True) is not True or type(body.get("status", 200)) is not int
+        or body.get("status", 200) != 200 or type(body.get("code", 0)) is not int
+        or body.get("code", 0) not in (0, 200)
     ):
         return False
-    if probe.status_code in {401, 403}:
-        return True
+    if api_probe and response.status_code != 204 and not {"success", "status", "code"}.intersection(body):
+        return False
     if probe.is_redirect:
+        if api_probe:
+            return False
         location = urlsplit(probe.headers.get("location", ""))
-        return (not location.netloc or location.netloc == probe.url.netloc.decode()) and location.path == "/login"
+        return (not location.scheme or location.scheme == probe.url.scheme) and (
+            not location.netloc or location.netloc == probe.url.netloc.decode()
+        ) and location.path == "/login"
+    denied = probe.status_code in {401, 403}
     try:
         result = probe.json()
     except ValueError:
+        return denied
+    if not isinstance(result, dict) or result.get("success", False) is not False:
         return False
-    return probe.status_code == 200 and isinstance(result, dict) and (
-        result.get("status") in (401, 403) or result.get("code") in (401, 403)
+    if api_probe and isinstance(result.get("data"), dict) and "records" in result["data"]:
+        return False
+    codes = [result[field] for field in ("status", "code") if field in result]
+    return (denied or (probe.status_code == 200 and bool(codes))) and all(
+        type(code) is int and code in (401, 403) for code in codes
     )
 
 
@@ -906,6 +1035,16 @@ class DeclarativeScenarioRunner:
         auth_sessions[profile_name] = {"profile": profile, "headers": headers, "logged_in": True}
         return headers
 
+    def _check_session_access(
+        self, profile: AuthProfile, verify_url: str, session_headers: dict[str, str],
+    ) -> httpx.Response:
+        # Always send the original credentials without a logout response's cookies.
+        with self._http_client_factory(15) as client:
+            return client.request(
+                profile.verify_method, verify_url, headers=session_headers,
+                params=profile.verify_params or None, follow_redirects=False,
+            )
+
     def _cleanup_auth_sessions(
         self,
         pack: ProjectPackConfig,
@@ -933,20 +1072,40 @@ class DeclarativeScenarioRunner:
                                 "reason": "缺少登出/验证入口或租约已失效"})
                 continue
             logout_url = interpolate(profile.logout_url, env_vars=env_vars, runtime_vars=runtime_vars)
-            verify_url = interpolate(profile.verify_url, env_vars=env_vars, runtime_vars=runtime_vars)
+            verify_url = interpolate(profile.verify_url, env_vars=env_vars, runtime_vars={})
+            record: dict[str, Any] = {"profile": name, "ownership": "platform", "logout_verified": False}
+            session_headers = dict(state.get("headers") or {})
+            if profile.verify_records_path:
+                session_headers = {**pack.target_boundary.default_headers, **session_headers}
+
+            if profile.verify_records_path:
+                record["baseline_verified"] = False
+                try:
+                    before = self._check_session_access(profile, verify_url, session_headers)
+                    record.update(baseline_status=before.status_code, baseline_business=_business_code(before),
+                                  baseline_verified=_verified_read(before, profile.verify_records_path))
+                except Exception as exc:
+                    # Even an unavailable baseline must not suppress logout.
+                    record["baseline_error"] = type(exc).__name__
             try:
+                if profile.verify_records_path and lease_guard and not lease_guard(name):
+                    raise PermissionError("会话租约已失效")
                 with self._http_client_factory(15) as client:
                     method = "GET" if profile.kind == "cookie_state" else "POST"
-                    resp = client.request(method, logout_url, headers=state.get("headers") or {}, follow_redirects=False)
-                with self._http_client_factory(15) as client:
-                    probe = client.get(verify_url, headers=state.get("headers") or {}, follow_redirects=False)
-                verified = _logout_verified(resp, probe)
-                record = {"profile": name, "ownership": "platform", "logout_verified": verified,
-                          "status_code": resp.status_code, "probe_status": probe.status_code}
-                recorder.save_json(f"cleanup_{name}", "logout.json", "auth_cleanup", record)
-                results.append(record)
+                    resp = client.request(method, logout_url, headers=session_headers, follow_redirects=False)
+                record.update(status_code=resp.status_code, logout_business=_business_code(resp))
+                probe = self._check_session_access(profile, verify_url, session_headers)
+                record.update(probe_status=probe.status_code, probe_business=_business_code(probe))
+                record["logout_verified"] = record.get("baseline_verified", True) and _logout_verified(
+                    resp, probe, api_probe=bool(profile.verify_records_path),
+                )
+                if not record["logout_verified"]:
+                    record["reason"] = ("退出前未确认受保护数据可读" if not record.get("baseline_verified", True)
+                                        else "未确认退出成功且旧会话被拒绝")
             except Exception as exc:
-                results.append({"profile": name, "ownership": "platform", "logout_verified": False, "error": type(exc).__name__})
+                record["error"] = type(exc).__name__
+            recorder.save_json(f"cleanup_{name}", "logout.json", "auth_cleanup", record)
+            results.append(record)
         return results
 
     def _execute_step(
@@ -1269,8 +1428,8 @@ class DeclarativeScenarioRunner:
             art_ids.append(shot["id"])
         obs_art = recorder.save_json(step.id, "browser_obs.json", "browser_observation", obs)
         art_ids.append(obs_art["id"])
-        if step.actions and obs.get("blocked_methods"):
-            return {"outcome": "BLOCKED", "error_code": "BROWSER_READ_ONLY", "reasons": ["交互超出只读范围"],
+        if obs.get("blocked_methods"):
+            return {"outcome": "BLOCKED", "error_code": "BROWSER_READ_ONLY", "reasons": ["页面请求超出只读范围"],
                     "assertions": [], "artifact_ids": art_ids}
 
         assertions = [
@@ -1295,7 +1454,12 @@ class DeclarativeScenarioRunner:
             "reasons": [a["error"] for a in failed_asserts],
             "assertions": assertions,
             "artifact_ids": art_ids,
-            "detail": {"url": url, "final_url": obs.get("final_url"), "http_status": obs.get("http_status"), "title": obs.get("title")},
+            "detail": {
+                "url": url, "final_url": obs.get("final_url"), "http_status": obs.get("http_status"),
+                "title": obs.get("title"), "blocked_resources": obs.get("blocked_resources", {}),
+                "policy_abort_errors": obs.get("policy_abort_errors", 0),
+                "pending_images_at_capture": obs.get("pending_images_at_capture", 0),
+            },
         }
 
     def _run_admin_menu_patrol(
@@ -1513,20 +1677,29 @@ class DeclarativeScenarioRunner:
                         "error": "",
                     }
                     try:
-                        resp = client.get(target_url, follow_redirects=False, headers={
-                            **pack.target_boundary.default_headers, **auth_headers,
-                            "node": site.node, "Accept-Language": locale,
-                        })
+                        resp = _locale_page(
+                            client, target_url,
+                            {**pack.target_boundary.default_headers, **auth_headers,
+                             "node": site.node, "Accept-Language": locale},
+                            cfg.follow_locale_redirects, row,
+                        )
                         row["http_status"] = resp.status_code
+                        row["final_path"] = resp.url.path
                         html = resp.text[:300000]
+                        language = re.search(r"""<html\b[^>]*\slang=["']([\w-]+)["']""", html, re.I)
+                        row["html_lang"] = language[1] if language else ""
                         title_m = _TITLE_RE.search(html)
                         row["title"] = title_m.group(1).strip()[:120] if title_m else ""
                         if not resp.is_success:
                             row["status"] = "FAIL"
-                            row["error"] = f"HTTP {resp.status_code}"
+                            row["error"] = f"HTTP {resp.status_code} {row.get('redirect_error', '')}".strip()
                         elif not html.strip():
                             row["status"] = "FAIL"
                             row["error"] = "Empty HTML response"
+                        elif (cfg.follow_locale_redirects and (row["redirect_statuses"] or language)
+                              and row["html_lang"].lower() != locale.lower()):
+                            row["status"] = "FAIL"
+                            row["error"] = "落地页语种缺失或与目标不符"
                         if cfg.check_undefined_iframe and _UNDEFINED_IFRAME_RE.search(html):
                             row["undefined_iframe"] = True
                             row["status"] = "FAIL"
@@ -1595,41 +1768,40 @@ class DeclarativeScenarioRunner:
         occluded_hits: list[str] = []
         art_ids: list[str] = []
 
-        # 1. Check ad config API & asset reachability
+        missing: list[str] = []
+        catalog_summary: dict[str, Any] = {}
         if cfg.ads_api_url:
-            ads_url = interpolate(cfg.ads_api_url, env_vars=env_vars, runtime_vars=runtime_vars)
-            try:
-                with self._http_client_factory(step.timeout_seconds) as client:
-                    resp = client.request(
-                        (cfg.ads_api_method or "POST").upper(),
-                        ads_url,
-                        headers={**pack.target_boundary.default_headers, **auth_headers},
-                        json=cfg.ads_api_body or {},
-                    )
-                    if resp.status_code >= 400:
-                        findings.append({"type": "ADS_API_ERROR", "url": ads_url, "status": resp.status_code})
-                    else:
-                        body_text = resp.text
-                        urls = set(re.findall(r"https?://[^\s\"'<>]+", body_text))
-                        for u in sorted(urls):
-                            if any(dom.lower() in u.lower() for dom in cfg.forbidden_domains):
-                                forbidden_hits.append(u)
-                            if cfg.check_asset_urls and re.search(r"\.(png|jpg|jpeg|webp|gif|svg)(\?|$)", u, re.I):
-                                try:
-                                    aresp = client.head(u, timeout=8)
-                                    if aresp.status_code >= 400:
-                                        broken_assets.append(f"{u} (HTTP {aresp.status_code})")
-                                except Exception as exc:
-                                    broken_assets.append(f"{u} ({exc})")
-            except Exception as exc:
-                findings.append({"type": "ADS_API_EXCEPTION", "url": ads_url, "error": str(exc)})
+            catalog = read_catalog(
+                cfg, interpolate(cfg.ads_api_url, env_vars=env_vars, runtime_vars=runtime_vars),
+                normalize_origin(env_vars.get("api_url", "")), pack.target_boundary,
+                auth_headers, self._http_client_factory, step.timeout_seconds,
+            )
+            catalog_summary = {
+                "http": catalog.http_status, "business": catalog.business_status,
+                "positions": catalog.positions, "assets_checked": catalog.checked,
+            }
+            broken_assets.extend(catalog.broken)
+            forbidden_hits.extend(catalog.forbidden)
+            missing.extend(catalog.unavailable)
+        elif cfg.check_asset_urls:
+            missing.append("缺少广告目录接口")
+        catalog_missing = list(dict.fromkeys(missing))
+        page_missing: list[str] = []
+        if not cfg.page_urls:
+            page_missing.append("缺少广告巡检页面")
 
         # 2. Browser check for popunders, undefined iframes, and UI occlusion on target pages
         for raw_page in cfg.page_urls:
             purl = interpolate(raw_page, env_vars=env_vars, runtime_vars=runtime_vars)
+            if (normalize_origin(purl) not in allowed_origins
+                    or _matches_denied_path(purl, pack.target_boundary.denied_paths)):
+                page_missing.append("广告巡检页面超出允许范围")
+                continue
             try:
                 obs = self._browser_visitor(
                     purl,
+                    read_boundary=pack.target_boundary,
+                    read_api=normalize_origin(env_vars.get("api_url", "")),
                     viewport=step.viewport or {"width": 1440, "height": 900},
                     wait_selector=step.wait_selector,
                     actions=[],
@@ -1643,6 +1815,12 @@ class DeclarativeScenarioRunner:
                 if png:
                     shot = recorder.save_bytes(step.id, "ads_page.png", "screenshot", "image/png", png)
                     art_ids.append(shot["id"])
+                if (obs.get("http_status") != 200 or not png or obs.get("blocked_methods")
+                        or normalize_origin(obs.get("final_url") or "") != normalize_origin(purl)
+                        or urlsplit(obs.get("final_url") or "").path.rstrip("/") != urlsplit(purl).path.rstrip("/")):
+                    page_missing.append("广告巡检页面加载、只读范围或截图未确认")
+                if not any(obs.get("visible_selectors", {}).get(s) for s in cfg.critical_selectors):
+                    page_missing.append("未定位到可见的广告遮挡检查目标")
                 if obs.get("forbidden_popups"):
                     forbidden_hits.extend(obs["forbidden_popups"])
                 if obs.get("undefined_iframes"):
@@ -1650,13 +1828,16 @@ class DeclarativeScenarioRunner:
                 if obs.get("occluded_selectors"):
                     occluded_hits.extend([f"{purl}:{s}" for s in obs["occluded_selectors"]])
             except Exception as exc:
-                findings.append({"type": "BROWSER_PATROL_ERROR", "page": purl, "error": str(exc)})
+                page_missing.append(f"广告页面读取失败 {type(exc).__name__}")
 
+        missing = list(dict.fromkeys([*catalog_missing, *page_missing]))
         report_art = recorder.save_json(
             step.id,
             "ads_compliance.json",
             "ads_compliance",
             {
+                "catalog": catalog_summary,
+                "missing": missing,
                 "broken_assets": broken_assets,
                 "forbidden_hits": forbidden_hits,
                 "occluded_hits": occluded_hits,
@@ -1671,8 +1852,8 @@ class DeclarativeScenarioRunner:
                 "path": "ads.assets",
                 "expected": [],
                 "actual": broken_assets,
-                "status": "FAIL" if broken_assets else "PASS",
-                "error": f"Broken ad assets: {broken_assets[:5]}" if broken_assets else "",
+                "status": "FAIL" if broken_assets else "BLOCKED" if catalog_missing else "PASS",
+                "error": f"Broken ad assets: {broken_assets[:5]}" if broken_assets else "，".join(catalog_missing),
                 "oracle_ref": step.oracle_ref,
             },
             {
@@ -1680,8 +1861,9 @@ class DeclarativeScenarioRunner:
                 "path": "ads.forbidden_domains",
                 "expected": [],
                 "actual": forbidden_hits,
-                "status": "FAIL" if forbidden_hits else "PASS",
-                "error": f"Forbidden ad/popunder domains detected: {forbidden_hits[:5]}" if forbidden_hits else "",
+                "status": "FAIL" if forbidden_hits else "BLOCKED" if missing else "PASS",
+                "error": (f"Forbidden ad/popunder domains detected: {forbidden_hits[:5]}"
+                          if forbidden_hits else "，".join(missing)),
                 "oracle_ref": step.oracle_ref,
             },
             {
@@ -1689,19 +1871,22 @@ class DeclarativeScenarioRunner:
                 "path": "ads.occlusion",
                 "expected": [],
                 "actual": occluded_hits,
-                "status": "FAIL" if occluded_hits else "PASS",
-                "error": f"Critical UI elements occluded by overlays: {occluded_hits[:5]}" if occluded_hits else "",
+                "status": "FAIL" if occluded_hits else "BLOCKED" if missing else "PASS",
+                "error": (f"Critical UI elements occluded by overlays: {occluded_hits[:5]}"
+                          if occluded_hits else "，".join(missing)),
                 "oracle_ref": step.oracle_ref,
             },
         ]
-        reasons = [a["error"] for a in assertions if a["status"] != "PASS"] + [str(f) for f in findings]
+        violations = [a["error"] for a in assertions if a["status"] == "FAIL"] + [str(f) for f in findings]
+        reasons = list(dict.fromkeys([*violations, *missing]))
         return {
-            "outcome": "FAIL" if reasons else "PASS",
-            "error_code": "ADS_COMPLIANCE_VIOLATION" if reasons else "",
+            "outcome": "FAIL" if violations else "BLOCKED" if missing else "PASS",
+            "error_code": "ADS_COMPLIANCE_VIOLATION" if violations else "ADS_EVIDENCE_MISSING" if missing else "",
             "reasons": reasons,
             "assertions": assertions,
             "artifact_ids": art_ids,
-            "detail": {"broken_assets": broken_assets, "forbidden_hits": forbidden_hits, "occluded_hits": occluded_hits, "findings": findings},
+            "detail": {"catalog": catalog_summary, "missing": missing, "broken_assets": broken_assets,
+                       "forbidden_hits": forbidden_hits, "occluded_hits": occluded_hits, "findings": findings},
         }
 
     def _run_cross_end_check(

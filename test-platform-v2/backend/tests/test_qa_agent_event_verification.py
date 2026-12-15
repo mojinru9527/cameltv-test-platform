@@ -287,6 +287,17 @@ def test_a_missing_control_event_names_each_unobserved_client(replay):
     assert {a["path"] for a in result.cases[0]["assertions"]} == {"管理端", "PC", "H5", "ANDROID", "IOS"}
 
 
+@pytest.mark.parametrize("suite", [CHAT, HALF])
+def test_a_missing_event_id_keeps_each_requested_client_blocked(replay, suite):
+    run, _, _, _, _ = replay
+    result = run(suite, event_id="", clients=["pc", "h5", "android"])
+    assert result.outcome == "BLOCKED"
+    records = result.cases[0]["assertions"]
+    assert [item["path"] for item in records] == ["管理端", "PC", "H5", "ANDROID"]
+    assert all(item["status"] == "BLOCKED" for item in records)
+    assert "event_id" in records[0]["actual"]
+
+
 @pytest.mark.parametrize(
     ("prompt", "refs"),
     [

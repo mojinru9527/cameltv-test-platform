@@ -7,6 +7,7 @@ import { BusinessChecks } from '../BusinessChecks'
 
 const pack = {
   slug: 'cameltv-sports',
+  native_news_nodes: { android: 'app' },
   suites: ['cross-end-sync', 'chat-recall-reconnect', 'halftime-ad-recovery'].map(suite_id => ({
     suite_id, environment: 'test', risk_level: 'L0',
   })),
@@ -29,6 +30,8 @@ function renderForm() {
 describe('多端业务核验', () => {
   it('只提交站点与球类目标，后台判定上线网站', () => {
     const submit = renderForm()
+    expect(screen.getByText(/iPhone 待接入 Windows 真机自动化/)).toBeTruthy()
+    expect(screen.getByText(/Android 原生应用单独核验 app 节点/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText(/资讯 ID/), { target: { value: '  abc-123  ' } })
     fireEvent.change(screen.getByLabelText('前端球类栏目'), { target: { value: 'basketball' } })
     fireEvent.click(screen.getByLabelText(/bball.is · node bball1/))

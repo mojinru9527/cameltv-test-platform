@@ -110,6 +110,7 @@ class Article:
             and required_value(row, "groupId") == self.group_id
             and required_value(row, "language") == self.language
             and sport_name(row.get("sportType")) == self.sport
+            and ("nodes" not in row or selected_nodes(row["nodes"]) == self.nodes)
             and normalize_title(required_value(row, "sport_live_news_title")) == self.title
         )
 
@@ -193,6 +194,13 @@ def query_body(language: str, sport: str, *, key: str = "", size: int = 15) -> d
     }
 
 
+def aggregate_query_body(language: str) -> dict[str, Any]:
+    """Unfiltered reference only. This must never replace a sport-specific visibility check."""
+    body = query_body(language, "football")
+    body["queryList"] = [q for q in body["queryList"] if q["key"] != "sportType"]
+    return body
+
+
 def read_page(response: Any, limit: int, *, size: int | None = None) -> tuple[list[dict[str, Any]], int]:
     if response.status_code != 200 or len(response.content) > limit:
         raise Unavailable("查询未成功或响应被截断")
@@ -200,7 +208,15 @@ def read_page(response: Any, limit: int, *, size: int | None = None) -> tuple[li
         body = response.json()
     except ValueError as exc:
         raise Unavailable("查询未返回有效 JSON，请检查登录态") from exc
-    if not isinstance(body, dict) or body.get("status") != 200 or not isinstance(body.get("data"), dict):
+    if (
+        not isinstance(body, dict)
+        or type(body.get("status")) is not int
+        or body["status"] != 200
+        or type(body.get("code", 0)) is not int
+        or body.get("code", 0) not in (0, 200)
+        or body.get("success", True) is not True
+        or not isinstance(body.get("data"), dict)
+    ):
         raise Unavailable("查询业务状态或数据结构异常")
     data = body["data"]
     rows, total = data.get("records"), data.get("total")

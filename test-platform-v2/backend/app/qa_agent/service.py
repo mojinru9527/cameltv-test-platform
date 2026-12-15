@@ -109,9 +109,15 @@ def _suite_summary(pack: ProjectPackConfig, suite: SuiteSpec) -> dict[str, Any]:
 
 
 def _pack_summary(pack: ProjectPackConfig, *, db_bound: bool = False) -> dict[str, Any]:
+    news = pack.suites.get("cross-end-sync")
+    config = news.steps[0].patrol_config if news and len(news.steps) == 1 else None
     return {
         "slug": pack.slug,
         "news_sites": _news_sites(pack),
+        "native_news_nodes": (
+            {platform: channel.node for platform, channel in config.native_news_channels.items()}
+            if config and config.verification == "news_visibility" else {}
+        ),
         "display_name": pack.display_name,
         "description": pack.description,
         "platforms": pack.platforms,

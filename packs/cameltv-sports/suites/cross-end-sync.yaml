@@ -19,3 +19,8 @@ steps:
     patrol_config:
       verification: news_visibility
       entity_type: sports_news
+      native_news_channels:
+        android:
+          node: app
+          news_locale: en
+          news_sports: [football, basketball]

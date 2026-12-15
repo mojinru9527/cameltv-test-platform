@@ -81,6 +81,7 @@ function TargetForm({ pack, suite, onRun, busy }: Omit<Props, 'onSelect' | 'acti
   const news = id === NEWS
   const ad = id === AD
   const options = pack.news_sites ?? []
+  const nativeNodes = pack.native_news_nodes
   const [sites, setSites] = useState<string[]>(() => options.some(s => s.site === 'g3_tv') ? ['g3_tv'] : [])
   const [sport, setSport] = useState('')
   const [newsId, setNewsId] = useState('')
@@ -145,6 +146,14 @@ function TargetForm({ pack, suite, onRun, busy }: Omit<Props, 'onSelect' | 'acti
         </p>
       )}
       <Choices title="观察端" selected={clients} options={CLIENTS} onChange={setClients} />
+      <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+        {news && nativeNodes?.android && <p>Android 原生应用单独核验 {nativeNodes.android} 节点。网站按各自映射的 node 检查。</p>}
+        <p>
+          {!nativeNodes?.ios && 'iPhone 待接入 Windows 真机自动化。'}
+          {news && nativeNodes?.ios && <>iPhone 原生应用单独核验 {nativeNodes.ios} 节点。</>}
+          选择 iOS 时需独立设备证据，H5 结果仅计入 H5。
+        </p>
+      </div>
       <Choices title="辅助对账" selected={sources} options={{ konfi: ad ? 'Konfi（必需）' : 'Konfi', db: '数据库', log: '日志' }}
         onChange={setSources} requiredKey={ad ? 'konfi' : undefined} />
       {fields.length > 0 && (

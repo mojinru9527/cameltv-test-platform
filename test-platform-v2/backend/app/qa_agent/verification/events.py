@@ -133,12 +133,13 @@ def check_event(checks: Checks, evidence: Evidence, params: dict[str, Any]) -> N
         if chat
         else ("match_id", "phase", "slot_id", "activity_id", "activity_version", "stream_id")
     )
-    target = object_keys(params, "event_id", *fields)
-    target["object_type"] = "room_message" if chat else "halftime_ad"
-    target["object_key"] = target["message_id" if chat else "activity_id"]
-    checks.target.update({**target, "clients": clients})
     role = "moderator" if chat else "operator"
+    checks.target["clients"] = clients
     try:
+        target = object_keys(params, "event_id", *fields)
+        target["object_type"] = "room_message" if chat else "halftime_ad"
+        target["object_key"] = target["message_id" if chat else "activity_id"]
+        checks.target.update(target)
         event = evidence.get("event", role, target)
         at, budget = _event_window(event)
     except Exception as exc:

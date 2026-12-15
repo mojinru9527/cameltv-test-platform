@@ -52,6 +52,7 @@ export interface QaPackSummary {
   suite_count: number
   suites: QaSuiteSummary[]
   news_sites?: QaNewsSite[]
+  native_news_nodes?: Partial<Record<'android' | 'ios', string>>
   db_bound: boolean
 }
 

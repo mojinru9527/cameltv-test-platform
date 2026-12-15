@@ -65,6 +65,7 @@ class TargetBoundaryConfig(BaseModel):
         ]
     )
     allowed_read_post_paths: list[str] = Field(default_factory=list)
+    public_article_state: bool = False
     admin_read_menu_paths: list[str] = Field(default_factory=list)
     allow_private_cidrs: list[str] = Field(default_factory=list)
     max_response_bytes: int = Field(default=4 * 1024 * 1024, ge=65536, le=16 * 1024 * 1024)
@@ -88,6 +89,9 @@ class AuthProfile(BaseModel):
     login_url: str = ""
     logout_url: str = ""
     verify_url: str = ""
+    verify_method: Literal["GET", "POST"] = "GET"
+    verify_params: dict[str, str] = Field(default_factory=dict)
+    verify_records_path: str = ""
     referer: str = ""
     method: str = "POST"
     secret_ref: str = ""
@@ -159,6 +163,14 @@ class MatrixSiteItem(BaseModel):
     news_sports: list[Literal["football", "basketball"]] = Field(default_factory=list)
 
 
+class NativeNewsChannel(BaseModel):
+    """A native build has its own publishing node, independent of the chosen websites."""
+
+    node: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    news_locale: str
+    news_sports: list[Literal["football", "basketball"]] = Field(min_length=1, max_length=2)
+
+
 class PatrolConfig(BaseModel):
     """Configuration payload for batch patrol step kinds."""
 
@@ -171,11 +183,14 @@ class PatrolConfig(BaseModel):
     sites: list[MatrixSiteItem] = Field(default_factory=list)
     rtl_locales: list[str] = Field(default_factory=lambda: ["ar"])
     check_undefined_iframe: bool = True
+    follow_locale_redirects: bool = False
     check_browser_sample: bool = False
     # ads_compliance
     ads_api_url: str = ""
     ads_api_method: str = "POST"
     ads_api_body: dict[str, Any] = Field(default_factory=dict)
+    ads_device_header: Literal["deviceId", ""] = ""
+    ads_asset_origins: list[str] = Field(default_factory=list)
     page_urls: list[str] = Field(default_factory=list)
     forbidden_domains: list[str] = Field(default_factory=list)
     critical_selectors: list[str] = Field(default_factory=list)
@@ -183,6 +198,7 @@ class PatrolConfig(BaseModel):
     # cross_end_check
     entity_type: str = ""
     verification: Literal["news_visibility", "chat_recall", "halftime_recovery", ""] = ""
+    native_news_channels: dict[Literal["android", "ios"], NativeNewsChannel] = Field(default_factory=dict)
     sources: dict[str, dict[str, str]] = Field(default_factory=dict)
     field_mappings: list[dict[str, str]] = Field(default_factory=list)
 

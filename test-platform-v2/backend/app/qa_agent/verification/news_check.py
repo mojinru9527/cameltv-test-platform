@@ -11,7 +11,7 @@ import httpx
 
 from app.qa_agent.pack_loader import stable_digest
 from app.qa_agent.risk_policy import normalize_origin
-from app.qa_agent.schema import EnvironmentProfile, MatrixSiteItem, ProjectPackConfig
+from app.qa_agent.schema import EnvironmentProfile, MatrixSiteItem, NativeNewsChannel, ProjectPackConfig
 from app.qa_agent.verification.checks import Checks, Unavailable, collect_parallel, now_ms
 from app.qa_agent.verification.events import reconcile
 from app.qa_agent.verification.news import (
@@ -36,14 +36,17 @@ def _public(
     factory: HttpFactory,
     pack: ProjectPackConfig,
     env: EnvironmentProfile,
-    site: MatrixSiteItem,
+    site: MatrixSiteItem | NativeNewsChannel,
     article: Article,
     sport: str,
     timeout: int,
     *,
     first_only: bool = False,
+    device: str = "",
 ) -> dict[str, Any]:
     headers = {**pack.target_boundary.default_headers, "node": site.node, "Accept-Language": site.news_locale}
+    if device:
+        headers["Device"] = device.upper()
     endpoint = env.api_url.rstrip("/") + VISIBLE_LIST
     with factory(timeout) as client:
 
@@ -80,7 +83,7 @@ def _public(
             "scoped": scoped,
             "identity": not hits or article.same_record(hits[0]),
             "page_keys": {str(r["news_id"]) for r in rows},
-            "source_ref": stable_digest([site.node, sport, article.language, rows, hits, total])[:16],
+            "source_ref": stable_digest([site.node, device, sport, article.language, rows, hits, total])[:16],
             "exact_query": exact_query,
             "total": total,
             "observed_ms": now_ms(),
@@ -251,12 +254,14 @@ def _observe_site(
     visit: Callable[..., dict[str, Any]],
     evidence: Evidence,
     site_id: str,
-    site: MatrixSiteItem,
+    site: MatrixSiteItem | NativeNewsChannel,
     sports: list[str],
     article: Article,
     clients: list[str],
     timeout: int,
+    device_ids: dict[str, set[str]],
 ) -> None:
+    native_client = clients[0] if isinstance(site, NativeNewsChannel) else ""
     scopes: dict[str, dict[str, Any]] = {}
     jobs: dict[str, Callable[[], dict[str, Any]]] = {}
     for sport in sports:
@@ -273,7 +278,7 @@ def _observe_site(
             checks.add("站点栏目", label, "未配置该球类或该稿语言的可比页面", None, **scope)
             continue
         scopes[sport] = scope
-        jobs[sport] = partial(_public, factory, pack, env, site, article, sport, timeout)
+        jobs[sport] = partial(_public, factory, pack, env, site, article, sport, timeout, device=native_client)
         for client in clients:
             if client in {"android", "ios"}:
                 jobs[f"{sport}/{client}"] = partial(
@@ -295,7 +300,7 @@ def _observe_site(
     if not scopes:
         return
     for client in clients:
-        if client in {"pc", "h5"}:
+        if client in {"pc", "h5"} and isinstance(site, MatrixSiteItem):
             jobs[client] = partial(
                 visit,
                 site.test_url.rstrip("/") + site.news_path,
@@ -325,12 +330,13 @@ def _observe_site(
         expected = article.expected(sport, site.node)
         label = "应展示" if expected else "应隐藏"
         public = results[sport]
-        devices: set[str] = set()
+        devices = device_ids.setdefault(sport, set())
         for source in ["api", *clients]:
             browser = source in {"pc", "h5"}
             data = public if source == "api" else results[source if browser else f"{sport}/{source}"]
+            source_label = f"{native_client.upper()} API" if source == "api" and native_client else source.upper()
             if isinstance(data, Unavailable):
-                checks.add(source.upper(), label, str(data), None, role="viewer", **scope)
+                checks.add(source_label, label, str(data), None, role="viewer", **scope)
                 continue
             ok: bool | None
             extra: dict[str, Any] = {}
@@ -339,14 +345,14 @@ def _observe_site(
                 ok = data["identity"] and data["visible"] == expected and data["scoped"]
                 actual = "可见" if data["visible"] else "精查无此稿"
                 if not data["identity"]:
-                    actual = "记录 id、标题、球类、语言或翻译组不一致"
+                    actual = "记录 id、标题、球类、上线网站、语言或翻译组不一致"
                 elif not ok:
                     actual = (
                         "误展示"
                         if data["visible"] and not expected
                         else ("返回了其他球类或语言的资讯" if not data["scoped"] else "漏展示")
                     )
-            elif browser:
+            elif browser and isinstance(site, MatrixSiteItem):
                 _web_checks(
                     checks,
                     data,
@@ -381,7 +387,7 @@ def _observe_site(
                     extra = {key: data[key] for key in ("source_ref", "version_ref")}
                     extra["device_ref"] = stable_digest(device)[:12]
             checks.add(
-                source.upper(), label, actual, ok, role="viewer", observed_ms=data.get("observed_ms"), **scope, **extra
+                source_label, label, actual, ok, role="viewer", observed_ms=data.get("observed_ms"), **scope, **extra
             )
 
 
@@ -396,6 +402,8 @@ def check_news(
     evidence: Evidence,
     timeout: int,
     after_admin: Callable[[], None] | None = None,
+    *,
+    native_channels: dict[str, NativeNewsChannel],
 ) -> None:
     sites = site_map(pack, env)
     aliases = site_aliases(sites)
@@ -435,8 +443,8 @@ def check_news(
         form.update({"language": LANGUAGES[first.news_locale], "sport_live_news_show": "1", "audit_status": 1})
         if len(sports) == 1:
             form["sportType"] = sports[0]
-    with factory(timeout) as client:
-        response = client.post(
+    with factory(timeout) as admin_client:
+        response = admin_client.post(
             env.admin_url.rstrip("/") + ADMIN_QUERY,
             data=form,
             follow_redirects=False,
@@ -482,6 +490,8 @@ def check_news(
             ]
         )[:16],
     )
+    web_clients = [c for c in clients if c in {"pc", "h5"}]
+    device_ids: dict[str, set[str]] = {}
     for site_id in keys:
         site = sites[site_id]
         if params.get("locale") and params["locale"] != site.news_locale:
@@ -489,7 +499,8 @@ def check_news(
             continue
         requested_sports: list[str] = sports if selected is not None else list(site.news_sports)
         _observe_site(
-            checks, pack, env, factory, visit, evidence, site_id, site, requested_sports, article, clients, timeout
+            checks, pack, env, factory, visit, evidence, site_id, site, requested_sports, article, web_clients,
+            timeout, device_ids,
         )
         for sport in requested_sports:
             if sport not in site.news_sports or LANGUAGES.get(site.news_locale) != article.language:
@@ -508,3 +519,19 @@ def check_news(
                     "language": article.language,
                 },
             )
+    # A single app observation cannot stand in for multiple websites, or vice versa.
+    for client in clients:
+        if client in web_clients:
+            continue
+        channel = native_channels.get(client)
+        if not channel:
+            reason = "iPhone 待接入 Windows 真机并确认 node" if client == "ios" else "缺少原生应用 node 映射"
+            checks.add(client.upper(), "独立原生渠道", reason, None, role="viewer", client=client)
+            continue
+        if params.get("locale") and params["locale"] != channel.news_locale:
+            checks.add(client.upper(), "目标语种资讯页", "该应用未配置所请求的语种", None, client=client)
+            continue
+        _observe_site(
+            checks, pack, env, factory, visit, evidence, "app", channel,
+            sports if selected is not None else list(channel.news_sports), article, [client], timeout, device_ids,
+        )

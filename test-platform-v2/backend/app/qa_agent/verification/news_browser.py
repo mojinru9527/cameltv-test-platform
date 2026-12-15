@@ -78,7 +78,8 @@ def visit_news(
                 service_workers="block",
             )
             ctx.route("**/*", route_request)
-            ctx.route_web_socket("**/*", lambda ws: ws.close())
+            # Keep the read-only socket route disconnected without triggering the site's retry loop.
+            ctx.route_web_socket("**/*", lambda _ws: None)
             page = ctx.new_page()
             resp = page.goto(url, wait_until="domcontentloaded", timeout=remaining())
             if not resp or resp.status != 200 or normalize_origin(page.url) != origin:

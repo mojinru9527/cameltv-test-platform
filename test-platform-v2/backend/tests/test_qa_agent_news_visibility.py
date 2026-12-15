@@ -248,7 +248,7 @@ def test_reject_unusable_admin_evidence(run, article, field, value):
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("field", ["id", "groupId", "sport_live_news_title"])
+@pytest.mark.parametrize("field", ["id", "groupId", "sport_live_news_title", "nodes"])
 def test_identity_mismatch_in_same_public_key_is_a_failure(run, article, field):
     execute, state, _ = run
     state["public"] = [{**article, field: "changed"}]
@@ -283,7 +283,8 @@ def test_never_infer_absence_from_the_first_page(run, article):
 
 
 def test_unmapped_site_and_unavailable_native_client_never_fall_back(run):
-    execute, _, calls = run
+    execute, state, calls = run
+    state["auto"] = True
     assert execute(site="unknown").outcome == "BLOCKED"
     assert not calls
     assert execute(clients=["pc", "h5", "android", "ios"]).outcome == "BLOCKED"
@@ -390,8 +391,12 @@ def test_first_paint_mixing_survives_clean_tab_switches(run):
         ("missing", "FAIL"),
     ],
 )
-def test_native_news_requires_scoped_independent_evidence(run, scenario, outcome):
+def test_native_news_requires_scoped_independent_evidence(run, scenario, outcome, pack, article, monkeypatch):
     execute, state, _ = run
+    # Only this test has a provisioned iPhone mapping.
+    channels = pack.suites["cross-end-sync"].steps[0].patrol_config.native_news_channels
+    monkeypatch.setitem(channels, "ios", channels["android"].model_copy(deep=True))
+    article["nodes"].append("app")
     seen = []
 
     def reader(source, scope):
@@ -399,7 +404,7 @@ def test_native_news_requires_scoped_independent_evidence(run, scenario, outcome
         seen.append(scope.copy())
         platform = scope["client"]
         if scenario == "another_site":
-            scope["site"] = "camel_is"  # shares the node, not the page
+            scope["site"] = "camel_is"
         if scenario == "wrong_sport":
             scope["sport"] = "football"
         return {
@@ -421,8 +426,46 @@ def test_native_news_requires_scoped_independent_evidence(run, scenario, outcome
     result = execute(sites=["www.camel1.live"], clients=["pc", "h5", "android", "ios"])
     assert result.outcome == outcome, result.cases
     assert {s["role"] for s in seen} == {"viewer:android", "viewer:ios"}
-    assert all(s["site"] == "g3_tv" and s["node"] == "camel" and s["record_id"] == "1001" for s in seen)
+    assert all(s["site"] == "app" and s["node"] == "app" and s["record_id"] == "1001" for s in seen)
     assert "private-id" not in str(result.cases) and "private-ref" not in str(result.cases)
+
+
+@pytest.mark.parametrize("app_selected", [True, False])
+def test_native_channel_is_scoped_once_across_websites(run, article, app_selected):
+    execute, state, calls = run
+    state["auto"] = True
+    if app_selected:
+        article["nodes"].append("app")
+    scopes = []
+
+    def observe(source, scope):
+        scopes.append(scope)
+        return {
+            "scope": scope, "observed_ms": now_ms(), "complete": True,
+            "ref": "independent-capture", "service_version": "build",
+            "summary": {"platform": "android", "device_id": "phone", "native": True,
+                        "visible": app_selected, "title": "Next game"},
+        }
+
+    state["reader"] = observe
+    result = execute(sites=["主站", "g4_camel2"], clients=["pc", "android"])
+    assert result.outcome == "PASS", result.cases
+    assert len(scopes) == 1 and scopes[0]["node"] == "app"
+    assert [(r.headers["node"], r.headers["device"]) for r in calls[1:]] == [
+        ("camel", "WEB"), ("camel2", "WEB"), ("app", "ANDROID")
+    ]
+    native = [a for a in result.cases[0]["assertions"] if a["path"].startswith("ANDROID")]
+    assert len(native) == 2
+    assert all(a["scope"]["node_selected"] is app_selected for a in native)
+
+
+def test_unconfigured_iphone_is_pending_and_never_uses_a_web_node(run):
+    execute, state, calls = run
+    state["reader"] = lambda *_: pytest.fail("missing native node must not trigger a device probe")
+    result = execute(sites=["主站"], clients=["ios"])
+    assert result.outcome == "BLOCKED"
+    assert "iPhone" in str(result.cases) and "Windows" in str(result.cases)
+    assert [r.headers["node"] for r in calls[1:]] == ["camel"]
 
 
 @pytest.mark.parametrize(

@@ -52,7 +52,7 @@ business_rules:
     detail: football/match/lineup 与 team_stats/list 在部分中小联赛或赛前阶段返回 HTTP 200 且 data=null 属正常空态，不应误判为接口故障。
   - id: RULE-ADS-POST-CONTRACT
     title: 广告活动接口须用 POST 请求
-    detail: /account-service/ee/ads/activity/get 实网确认为 POST 接口（GET 会返回业务码 400），验证广告素材可达性须走 POST。
+    detail: Test5 只读 POST /account-service/ee/ads/activity/get 需要 deviceId 头及平台、球类、页面范围，比赛页还需 matchId。业务 200 但无广告位或素材时阻塞，不证明广告合规或中场关停。
   - id: RULE-ADMIN-TYPO-KNOWN
     title: 运营后台已知 P3 菜单错别字
     detail: 风控管理域下菜单名称「聊天文案百名单」存在错别字（应为「白名单」），路径 ee/account/ChatWhiteText/index 正常返回 HTTP 200。

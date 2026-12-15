@@ -115,6 +115,12 @@ def evaluate_autonomy(
                         blocked.append(f"AUTH_ORIGIN_MISMATCH: {step.id} 凭据来源不匹配")
                 if profile.kind == "http_login" and profile.cleanup_required and (not profile.logout_url or not profile.verify_url):
                     blocked.append(f"AUTH_CLEANUP_MISSING: {step.id} 需要登出及失效验证")
+                probe = interpolate(profile.verify_url, env_vars=env_vars, runtime_vars={})
+                if probe and (_matches_denied_path(probe, boundary.denied_paths)
+                              or (profile.verify_method == "POST" and (
+                                  not profile.verify_records_path or profile.kind != "http_login"
+                                  or not _is_read_post_allowed(probe, boundary.allowed_read_post_paths)))):
+                    blocked.append(f"AUTH_PROBE_UNSAFE: {step.id} 退出验证需要只读接口")
         if step.patrol_config and step.patrol_config.verification and (env_name != "test" or is_prod):
             blocked.append("VERIFICATION_SCOPE_MISMATCH: 多端核验仅在测试环境开放")
         raw_urls: list[str] = []

@@ -24,6 +24,7 @@ steps:
     patrol_config:
       rtl_locales: ["ar"]
       check_undefined_iframe: true
+      follow_locale_redirects: true
       sites:
         - node: camel
           site_key: "camel(tv)"
