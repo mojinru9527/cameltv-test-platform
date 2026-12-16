@@ -164,7 +164,7 @@ items:
   - docs/aiqe/v1.6/e2e/platform-results.json
   - docs/aiqe/v1.6/evidence/evidence-index.json
   - scripts/aiqe/build_evidence_index.py
-  - .github/workflows/aiqe-v16-gates.yml
+  - docs/aiqe/v1.6/governance/history/aiqe-v16-gates.yml
   inputs:
     index: docs/aiqe/v1.6/evidence/evidence-index.json
     require_tcs: 10
@@ -184,7 +184,7 @@ items:
     --tested-commit-sha/--runtime-type/--driver-image-digest/--started-at/--finished-at
     生成索引后复核。
   note: >-
-    CI 已改为平台 E2E 产物 → build_evidence_index.py；矩阵快照显式标注 not_runtime_evidence。
+    归档工作流曾用平台 E2E 产物生成索引。主干精简后，仍需提供当前提交的真实执行记录。
 - id: P1-2
   issue_id: P1-2
   requirement_id: V16-025-R1
@@ -195,10 +195,10 @@ items:
   rule_checked_at: '2026-11-28'
   evidence:
   - scripts/aiqe/check_traceability.py
-  - .github/workflows/aiqe-v16-gates.yml
+  - docs/aiqe/v1.6/governance/history/aiqe-v16-gates.yml
   inputs:
     assertions:
-    - path: .github/workflows/aiqe-v16-gates.yml
+    - path: docs/aiqe/v1.6/governance/history/aiqe-v16-gates.yml
       kind: text
       must_contain:
       - '--strict-warnings'
@@ -214,12 +214,12 @@ items:
   verified_at: null
   review: null
   downgrade_reason: >-
-    CI 工作流已包含 --strict-warnings --check-baseline（内容级断言通过），但缺真实
+    归档工作流包含 --strict-warnings --check-baseline。当前主干未运行这两项检查，仍缺真实
     GitHub review，按 FIX-012 必须降级。
   blocked_by: 缺真实 GitHub review（reviewer_login/review_id/reviewed_commit_sha）
   owner: qa-lead
   unblock_action: 由非作者 Reviewer 复核 CI 命令与 strict 输出并写入 review 信息。
-  note: 证据类型化后 strict = 0 error / 0 warning；CI 以 strict + baseline 模式运行。
+  note: 历史文件断言只检验当时的命令。当前主干检查及线上规则须另行核实。
 - id: P1-3
   issue_id: P1-3
   requirement_id: V16-025-R1

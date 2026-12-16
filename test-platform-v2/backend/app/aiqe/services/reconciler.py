@@ -253,14 +253,11 @@ def reconcile(
                 job.finished_at = _now()
                 stats.scanned_jobs += 1
                 stats.expired_jobs.append(int(job.id))
-                try:
-                    from app.aiqe.services import lease as lease_service
+                from app.aiqe.services import lease as lease_service
 
-                    lease_service.bump_fencing_token(
-                        db, node.id, token=int(job.attempt or 0) + 1
-                    )
-                except (LookupError, Exception):
-                    pass
+                # Requeue and invalidation must commit together. A failed fence must
+                # abort the transaction before this node becomes available again.
+                lease_service.bump_fencing_token(db, node.id, token=int(job.attempt or 0) + 1)
                 attempts = int(node.attempt_count or 0)
                 if attempts < int(requeue_limit) and run.status == "RUNNING":
                     node.status = "PENDING"

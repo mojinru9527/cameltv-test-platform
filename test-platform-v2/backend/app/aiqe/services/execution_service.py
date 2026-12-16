@@ -279,12 +279,12 @@ def _upload_binary_artifact(
     extra_fields: Iterable[str] = (),
 ) -> str | None:
     if file.artifact_type in TEXT_ARTIFACT_TYPES:
+        text = file.content.decode("utf-8", errors="replace")
         try:
-            text = file.content.decode("utf-8", errors="ignore")
-            try:
-                parsed = json.loads(text)
-            except (TypeError, ValueError):
-                parsed = text
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = text
+        try:
             return _upload_text_artifact(
                 db,
                 run=run,
@@ -297,7 +297,9 @@ def _upload_binary_artifact(
                 extra_fields=extra_fields,
             )
         except Exception:
-            pass
+            # Never let a failed redactor or upload fall through to the raw binary store.
+            logger.warning("Text evidence rejected during sanitization or storage")
+            return None
     if run.source_type == "sports_qa" and file.artifact_type == "trace":
         from app.services.sports_qa_evidence import sanitize_trace
         try:
@@ -407,6 +409,11 @@ def persist_execution_evidence(
         )
         if artifact_id:
             artifact_ids.append(artifact_id)
+        else:
+            execution.detail.setdefault("evidence_errors", []).append("ARTIFACT_NOT_PERSISTED")
+            if execution.status == "PASSED":
+                execution.status = "BLOCKED"
+                execution.error_class = "EVIDENCE_NOT_PERSISTED"
     if run.source_type == "sports_qa":
         # put_artifact's legacy path does not persist its redaction_status argument.
         # These bytes have already passed the redactors above; scope the projection
@@ -457,7 +464,7 @@ def _emit_security_denials(
 
         metrics.inc("aiqe_ssrf_blocked_total", {"project_id": run.project_id, "driver": node.driver_key})
     except Exception:
-        pass
+        logger.debug("Browser denial metric unavailable")
 
 
 def finalize_node(
@@ -767,7 +774,7 @@ def _block_node_for_policy(
                 "aiqe_target_policy_unavailable_total", {"project_id": run.project_id}
             )
     except Exception:
-        pass
+        logger.debug("Target decision metric unavailable")
     snapshot = policy.snapshot()
     node.output_ref = {**(node.output_ref or {}), "policy": snapshot}
     if attempt is not None:
@@ -1165,7 +1172,7 @@ def complete_from_external_report(
 
             metrics.inc("aiqe_job_fencing_rejected_total", {"project_id": run.project_id})
         except Exception:
-            pass
+            logger.debug("Fencing rejection metric unavailable")
         _event(
             db,
             run.id,
@@ -1194,7 +1201,7 @@ def complete_from_external_report(
 
             metrics.inc("aiqe_job_lease_expired_total", {"project_id": run.project_id})
         except Exception:
-            pass
+            logger.debug("Lease expiry metric unavailable")
         _event(
             db,
             run.id,

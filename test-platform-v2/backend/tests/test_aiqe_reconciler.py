@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from app.aiqe.models.run import NodeRun, StepAttempt, TestRun
 from app.aiqe.services.reconciler import reconcile
 from app.models.execution_job import ExecutionJob
@@ -43,7 +45,7 @@ def _seed(db, *, job_status="running", lease_delta=-3600, node_status="RUNNING")
 
 def test_expired_lease_requeues_node_and_expires_job(db_session):
     # AUD-006：租约过期先重排（未超过 requeue_limit），不是直接 ERROR。
-    run, node, job, attempt = _seed(db_session)
+    run, node, job, _ = _seed(db_session)
     stats = reconcile(db_session, stale_seconds=60)
     db_session.commit()
     db_session.expire_all()
@@ -57,6 +59,23 @@ def test_expired_lease_requeues_node_and_expires_job(db_session):
     job = db_session.get(ExecutionJob, job.id)
     assert job.status == "expired"
     assert job.error_message == "LEASE_EXPIRED"
+
+
+def test_expired_lease_does_not_requeue_when_fencing_fails(db_session, monkeypatch):
+    from app.aiqe.services import lease
+
+    _, node, job, _ = _seed(db_session)
+
+    def unavailable(*args, **kwargs):
+        raise LookupError("missing fencing state")
+
+    monkeypatch.setattr(lease, "bump_fencing_token", unavailable)
+    with pytest.raises(LookupError):
+        reconcile(db_session, stale_seconds=60)
+    assert node.status == "RUNNING"
+    db_session.rollback()
+    assert node.execution_job_id == job.id
+    assert job.status == "running"
 
 
 def test_sports_serial_successor_is_not_a_missing_job(db_session):
@@ -85,7 +104,7 @@ def test_failed_job_closes_node(db_session):
 
 
 def test_stale_pending_job_blocks_node(db_session):
-    run, node, job, _ = _seed(
+    run, node, _, _ = _seed(
         db_session, job_status="pending", lease_delta=3600, node_status="READY"
     )
     reconcile(db_session, stale_seconds=60)
@@ -99,7 +118,7 @@ def test_stale_pending_job_blocks_node(db_session):
 
 
 def test_all_nodes_terminal_finalizes_run(db_session):
-    run, node, job, attempt = _seed(db_session, job_status="success", lease_delta=3600)
+    run, node, _, attempt = _seed(db_session, job_status="success", lease_delta=3600)
     node.status = "PASSED"
     attempt.status = "PASSED"
     db_session.commit()

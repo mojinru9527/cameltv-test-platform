@@ -123,7 +123,7 @@ fixes:
       - scripts/aiqe/build_evidence_index.py
       - scripts/aiqe/validators/provenance.py
       - test-platform-v2/backend/tests/test_aiqe_v162_provenance_closure.py
-      - .github/workflows/aiqe-v16-gates.yml
+      - docs/aiqe/v1.6/governance/history/aiqe-v16-gates.yml
     reason: >-
       tested SHA 为事实源；pr_head/merge/release SHA 分字段；environment/duration/
       digest/artifact hash 冲突保留原始值并 fail-closed；CI 改为 artifact SHA + PR/merge 旁路字段。
@@ -143,7 +143,7 @@ fixes:
     evidence:
       - scripts/aiqe/check_branch_protection.py
       - scripts/aiqe/update_branch_protection.py
-      - .github/workflows/aiqe-v16-gates.yml
+      - docs/aiqe/v1.6/governance/history/aiqe-v16-gates.yml
       - docs/aiqe/v1.6/governance/branch-protection.json
       - test-platform-v2/backend/tests/test_aiqe_v162_governance.py
     reason: >-

@@ -27,6 +27,7 @@ Playwright 的 `context.route` 只覆盖浏览器发起的初始请求；**HTTP 
 """
 from __future__ import annotations
 
+import logging
 import select
 import socket
 import threading
@@ -109,14 +110,17 @@ class BrowserEgressProxy:
     def stop(self) -> None:
         server, thread = self._server, self._thread
         self._server = self._thread = None
-        if server is not None:
-            try:
-                server.shutdown()
-                server.server_close()
-            except Exception:
-                pass
-        if thread is not None:
-            thread.join(timeout=5)
+        try:
+            if server is not None:
+                try:
+                    server.shutdown()
+                finally:
+                    server.server_close()
+        finally:
+            if thread is not None:
+                thread.join(timeout=5)
+                if thread.is_alive():
+                    raise RuntimeError("Browser proxy did not stop in time")
 
     @property
     def proxy_url(self) -> str:
@@ -143,7 +147,8 @@ class BrowserEgressProxy:
             path = parts.path or "/"
             port = parts.port or (443 if parts.scheme == "https" else 80)
         except ValueError:
-            pass
+            # Keep a partial parse from being reported as a verified destination.
+            host, path, port = "", "", 0
         entry = {
             "kind": "egress",
             "code": code,
@@ -165,7 +170,8 @@ class BrowserEgressProxy:
             try:
                 self._on_denial(entry)
             except Exception:
-                pass
+                # Record loss of the optional notification without losing the denial.
+                entry["notification_failed"] = True
 
     def validate_target(
         self, *, authority: str, default_port: int, method: str, kind: str
@@ -263,11 +269,11 @@ def _make_handler(proxy: BrowserEgressProxy) -> type:
                 client.setblocking(True)
                 _relay(client, upstream)
             finally:
+                self.close_connection = True
                 try:
                     upstream.close()
                 except OSError:
-                    pass
-            self.close_connection = True
+                    logging.getLogger(__name__).debug("CONNECT upstream socket did not close normally")
 
         def _handle_absolute(self) -> None:
             method = self.command
@@ -411,11 +417,11 @@ def _make_handler(proxy: BrowserEgressProxy) -> type:
                 upstream.sendall((request_line + headers + "\r\n").encode("utf-8", "ignore"))
                 _relay(self.connection, upstream)
             finally:
+                self.close_connection = True
                 try:
                     upstream.close()
                 except OSError:
-                    pass
-            self.close_connection = True
+                    logging.getLogger(__name__).debug("HTTP upstream socket did not close normally")
 
         def do_GET(self):
             self._handle_absolute()

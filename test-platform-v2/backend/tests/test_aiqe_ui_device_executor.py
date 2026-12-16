@@ -1,10 +1,12 @@
 """M10-347b：playwright / appium 执行器测试（mock 浏览器/设备，真实逻辑由本地实测覆盖）。"""
 from __future__ import annotations
 
+import socket
 import sys
 import types
 
 import httpx
+import pytest
 
 from app.aiqe.security import ExecutionCapabilities, PolicyDecision, TargetPolicy
 from app.aiqe.services import node_executor
@@ -76,6 +78,11 @@ def test_playwright_is_dispatched(monkeypatch):
 
 
 def test_playwright_missing_browser_blocks(monkeypatch):
+    def resolved(host, port, **kwargs):
+        assert host == "example.com" and port == 443
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolved)
     monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
     out = node_executor._execute_playwright(
         {"url": "https://example.com"}, policy_context=_allow_policy()
@@ -84,10 +91,50 @@ def test_playwright_missing_browser_blocks(monkeypatch):
     assert out.error_class == "BROWSER_UNAVAILABLE"
 
 
+def test_playwright_resolution_failure_blocks_before_browser(monkeypatch):
+    def unavailable(host, port, **kwargs):
+        raise socket.gaierror("offline")
+
+    monkeypatch.setattr(socket, "getaddrinfo", unavailable)
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
+    out = node_executor._execute_playwright(
+        {"url": "https://example.com"}, policy_context=_allow_policy()
+    )
+    assert out.status == "BLOCKED"
+    assert out.error_class == "DNS_RESOLUTION_FAILED"
+
+
 def test_playwright_requires_url():
     out = node_executor._execute_playwright({}, policy_context=_allow_policy())
     assert out.status == "FAILED"
     assert out.error_class == "INPUT_INVALID"
+
+
+@pytest.mark.parametrize("status", ["SUCCEEDED", "FAILED"])
+def test_browser_cleanup_attempts_every_resource_and_cannot_turn_into_a_pass(monkeypatch, status):
+    from app.aiqe.drivers.playwright_driver import PlaywrightDriver
+
+    released = []
+
+    class Broken:
+        def close(self, *args):
+            released.append(True)
+            raise RuntimeError("sensitive browser output")
+
+        stop = close
+        __exit__ = close
+
+    def execute(driver, spec):
+        driver._context = driver._browser = driver._cm = driver._proxy = Broken()
+        return types.SimpleNamespace(status=status, data={}, evidence=[], error_class="ACTION_FAILED")
+
+    monkeypatch.setattr(PlaywrightDriver, "execute", execute)
+    out = node_executor._execute_playwright({"url": "https://example.com"}, policy_context=_allow_policy())
+    assert len(released) == 4
+    assert out.status == ("BLOCKED" if status == "SUCCEEDED" else "FAILED")
+    assert out.error_class == ("BROWSER_CLEANUP_UNVERIFIED" if status == "SUCCEEDED" else "ACTION_FAILED")
+    assert len(out.detail["cleanup_errors"]) == 4
+    assert "sensitive browser output" not in repr(out)
 
 
 def test_playwright_without_policy_blocks():
@@ -113,6 +160,24 @@ def test_appium_dispatched_and_passes(monkeypatch):
     assert out.detail["clicked"] is True
     assert out.detail["expect_text_found"] is True
     assert out.detail["source_len"] > 0
+
+
+@pytest.mark.parametrize("failure", ["exception", "error_body"])
+def test_device_driver_never_passes_unconfirmed_release(monkeypatch, failure):
+    class Detached(_FakeAppiumClient):
+        def delete(self, path):
+            if failure == "exception":
+                raise httpx.ReadTimeout("release not confirmed")
+            return _Resp({"value": {"error": "unknown error"}})
+
+    monkeypatch.setattr(httpx, "Client", Detached)
+    out = node_executor._execute_appium(
+        {"appium_url": "http://127.0.0.1:4723", "app_package": "com.camelrn", "expect_text": "CAMEL"},
+        policy_context=_allow_policy(),
+    )
+    assert out.status == "BLOCKED"
+    assert out.error_class == "DEVICE_CLEANUP_UNVERIFIED"
+    assert out.detail["session_released"] is False
 
 
 def test_appium_rejects_non_local_service_url():

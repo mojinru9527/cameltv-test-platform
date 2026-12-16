@@ -484,7 +484,8 @@ def complete_node(
             )
             resource_lock.release(db, str(resource), token)
         except resource_lock.LockUnavailable:
-            pass
+            # A live holder owns this resource. Only release locks acquired above.
+            continue
 
     run = db.scalar(select(TestRun).where(TestRun.id == run_id).with_for_update())
     if run is None:

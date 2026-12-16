@@ -53,3 +53,32 @@ def test_binary_scan_detects_secret_and_clean_binary():
 def test_redact_json_text_handles_non_json():
     assert "a@b.com" not in redactor.redact_json_text("not json a@b.com")
     assert '"password": "***"' in redactor.redact_json_text('{"password": "x"}')
+
+
+def test_sports_runner_discards_outputs_when_storage_state_is_damaged():
+    from app.aiqe.schemas.contracts import EvidenceFile
+    from app.aiqe.services.node_executor import NodeExecution
+    from app.services.sports_qa_evidence import redact_runner_execution
+
+    for raw in ("{", "[]", '{"cookies":[null]}', '{"origins":[{"localStorage":null}]}'):
+        local = {"note": "runner-session-marker"}
+        record = NodeExecution(
+            status="PASSED", detail=local, data=local, observation=local,
+            evidence=[EvidenceFile(name="trace.txt", artifact_type="log", mime_type="text/plain",
+                                   content=b"runner-session-marker")],
+        )
+        result = redact_runner_execution(record, {"sports_storage_state": raw})
+        assert result.status == "BLOCKED" and result.error_class == "SPORTS_AUTH_STATE_INVALID"
+        assert not result.evidence and not result.detail and not result.data and result.observation is None
+
+
+def test_sports_runner_redacts_session_across_observation_and_result():
+    from app.aiqe.services.node_executor import NodeExecution
+    from app.services.sports_qa_evidence import redact_runner_execution
+
+    local = {"note": "runner-session-marker", "count": 1}
+    record = NodeExecution(status="PASSED", detail=local, data=local, observation=local)
+    result = redact_runner_execution(record, {"sports_storage_state": '{"cookies":[{"value":"runner-session-marker"}]}'})
+    assert result.status == "PASSED"
+    for value in (result.detail, result.data, result.observation):
+        assert value == {"note": "***", "count": 1}
