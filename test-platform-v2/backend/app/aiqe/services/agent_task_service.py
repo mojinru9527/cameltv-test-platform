@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -407,7 +408,7 @@ def run_task(
                 {"project_id": row.project_id, "reason": "AGENT_FAILED"},
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Agent failure metric unavailable")
     elif statuses and all(status == "COMPLETED" for status in statuses.values()):
         row.status = "COMPLETED"
     elif any(status == "WAITING_HUMAN" for status in statuses.values()):
@@ -524,7 +525,7 @@ def _mark_change_impact_not_proven(
             {"project_id": row.project_id, "reason": A5_NOT_PROVEN},
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Agent verification metric unavailable")
 
 
 def _annotate_execution(execution: AgentExecution, detail: str) -> None:

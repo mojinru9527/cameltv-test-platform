@@ -9,9 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import APIException
-from app.models.qa_agent import QaAgentSchedule
+from app.models.qa_agent import QaAgentRun, QaAgentSchedule
 from app.qa_agent.notifier import notify_run_result
+from app.qa_agent.pack_loader import stable_digest
 from app.qa_agent.risk_policy import evaluate_autonomy
+from app.qa_agent.verification.history import recurring_matrix_key
 from app.services import audit_service
 
 
@@ -22,6 +24,9 @@ def _as_utc(dt: datetime | None) -> datetime | None:
 
 
 def _schedule_dict(row: QaAgentSchedule) -> dict[str, Any]:
+    last = _as_utc(row.last_run_at)
+    upcoming = _as_utc(row.next_run_at)
+    created = _as_utc(row.created_at)
     return {
         "id": row.id,
         "project_id": row.project_id,
@@ -36,9 +41,9 @@ def _schedule_dict(row: QaAgentSchedule) -> dict[str, Any]:
         "max_runs": row.max_runs,
         "total_runs": row.total_runs,
         "last_run_id": row.last_run_id,
-        "last_run_at": _as_utc(row.last_run_at).isoformat() if row.last_run_at else None,
-        "next_run_at": _as_utc(row.next_run_at).isoformat() if row.next_run_at else None,
-        "created_at": _as_utc(row.created_at).isoformat() if row.created_at else None,
+        "last_run_at": last.isoformat() if last else None,
+        "next_run_at": upcoming.isoformat() if upcoming else None,
+        "created_at": created.isoformat() if created else None,
     }
 
 
@@ -62,6 +67,7 @@ def create_schedule(
     interval_minutes: int = 60,
     max_runs: int = 0,
     human_confirmed: bool = False,
+    template_hash: str | None = None,
     packs_root: Path | None = None,
 ) -> dict[str, Any]:
     from app.qa_agent import service as qa_service
@@ -72,6 +78,10 @@ def create_schedule(
         raise APIException(code=404, msg=f"套件 {suite_id} 不存在", http_status=404)
 
     decision = evaluate_autonomy(pack, suite, environment=environment, human_confirmed=human_confirmed)
+    if {"local-mock-only", "requires-event"}.intersection(suite.tags):
+        raise APIException(code=422, msg="本地模拟或需要事件标识的套件无法直接定时巡检", http_status=422)
+    if (template_hash is not None or (human_confirmed and decision.risk_level != "L0")) and template_hash != decision.template_hash:
+        raise APIException(code=409, msg="TEMPLATE_CHANGED: 请核对巡检套件、环境和回滚配置后重新确认", http_status=409)
     if not decision.allowed:
         raise APIException(code=422, msg=f"定时任务未通过分级自治策略：{decision.reason}", http_status=422)
 
@@ -129,6 +139,15 @@ def trigger_schedule(
         db.flush()
         raise APIException(code=409, msg="SCHEDULE_BUDGET_EXHAUSTED: 已达到最大定时轮数上限并自动暂停", http_status=409)
 
+    pack, _ = qa_service._load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
+    suite = pack.suites.get(row.suite_id)
+    if not suite:
+        raise APIException(code=404, msg="定时套件已不存在", http_status=404)
+    decision = evaluate_autonomy(pack, suite, environment=row.environment)
+    if (decision.risk_level != "L0" or row.approved_by is not None) and (
+        not row.approved_by or row.approved_template_hash != decision.template_hash
+    ):
+        raise APIException(code=409, msg="定时套件内容或环境已改变，需要重新审批", http_status=409)
     run_dict = qa_service.launch_suite_run(
         db,
         project_id=project_id,
@@ -137,11 +156,13 @@ def trigger_schedule(
         suite_id=row.suite_id,
         environment=row.environment,
         human_confirmed=bool(row.approved_by is not None),
+        expected_template_hash=decision.template_hash,
         mode="schedule",
         runner=runner,
         packs_root=packs_root,
     )
     now = datetime.now(UTC)
+    previous_id = row.last_run_id
     row.last_run_id = run_dict["id"]
     row.last_run_at = now
     row.total_runs += 1
@@ -151,13 +172,28 @@ def trigger_schedule(
     db.flush()
 
     # Fire configured Webhook / Feishu / DingTalk notification (non-blocking)
-    notify_res = {"sent": False, "skipped": True}
+    notify_res: dict[str, Any] = {"sent": False, "skipped": True}
     try:
         pack, pack_row = qa_service._load_effective_pack(db, project_id, row.pack_slug, packs_root=packs_root)
         notif_cfg = (pack_row.config_override_json or {}).get("notifications") if pack_row else None
-        notify_res = notify_run_result(notif_cfg, pack_name=pack.display_name, run=run_dict)
-    except Exception:
-        pass
+        # Only coalesce identical, previously delivered matrix alerts for this exact schedule.
+        pattern = recurring_matrix_key(run_dict)
+        fingerprint = stable_digest([row.id, pattern, notif_cfg]) if pattern and notif_cfg else ""
+        last = db.get(QaAgentRun, previous_id) if previous_id and fingerprint else None
+        repeated = (last is not None and last.project_id == row.project_id
+                    and (last.summary_json or {}).get("_delivered_alert") == fingerprint)
+        if repeated and all(i["state"] == "ongoing" for i in run_dict["summary"]["issue_history"]):
+            notify_res = {"sent": False, "skipped": True, "reason": "与上次已送达的站点异常相同"}
+        else:
+            notify_res = notify_run_result(notif_cfg, pack_name=pack.display_name, run=run_dict)
+            repeated = False
+        if fingerprint and (repeated or notify_res.get("sent")):
+            saved = db.get(QaAgentRun, run_dict["id"])
+            if saved:
+                saved.summary_json = {**(saved.summary_json or {}), "_delivered_alert": fingerprint}
+                db.flush()
+    except Exception as exc:
+        notify_res = {"sent": False, "skipped": False, "error": type(exc).__name__}
     return {"schedule": _schedule_dict(row), "run": run_dict, "notification": notify_res}
 
 

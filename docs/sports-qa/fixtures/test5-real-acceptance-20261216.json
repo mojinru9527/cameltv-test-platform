@@ -1,0 +1,2785 @@
+{
+  "environment": "Test5",
+  "account_scope": "Web",
+  "app": "pending_separate_access",
+  "iphone": "pending_windows_connection",
+  "origin_main": "285f0959d29eca582e8c12bdecf232392e58197b",
+  "chat": {
+    "account_scope": "web",
+    "operation": "体育直播/自动封禁敏感词管理",
+    "moderator_permission": "FOREVER",
+    "command": "2026-12-16T13:10:25.643+08:00",
+    "ack": "2026-12-16T13:10:25.798+08:00",
+    "event_sha256": "6350ac3d392b1b66df3d496869424d3f97982891dc1ff0339125c873ffd41cd5",
+    "match": "ednm9kt2n0kxryo",
+    "control_match": "23xmv1tpej1zmg8",
+    "viewer_observations": {
+      "pc": {
+        "before": "2026-12-16T13:10:24.789+08:00",
+        "absent": "2026-12-16T13:10:26.784+08:00",
+        "after_ack_ms": 986,
+        "history": [
+          1,
+          0,
+          0
+        ],
+        "room_matched": true,
+        "new_socket": true,
+        "received_frames": 4,
+        "image_sha256": {
+          "before": "e83a9d48200a319c30ecb0edab689423440befb5d1822434951e7247b56c7062",
+          "after": "90bd29ce48ff3efef95e5fed67309c1f2d852a54558395e3b953f91b37b07507"
+        }
+      },
+      "h5": {
+        "before": "2026-12-16T13:10:24.791+08:00",
+        "absent": "2026-12-16T13:10:26.781+08:00",
+        "after_ack_ms": 983,
+        "history": [
+          1,
+          0,
+          0
+        ],
+        "room_matched": true,
+        "new_socket": true,
+        "received_frames": 4,
+        "image_sha256": {
+          "before": "e3439e7489d52cc77b6e7b60c1b4f49e0882bd8371267fbb33a78ae014dee403",
+          "after": "a0d4c6ee3cbd4852d43ebf07cbe9cb861e1b5b1d204dbe1870fc6174e2322b2d"
+        }
+      }
+    },
+    "negative_control": "same_id_retained",
+    "control_removed": true,
+    "temporary_rules_removed": 3,
+    "mute_receipts": [
+      {
+        "speaker": "c01-control",
+        "prior_rows": 0,
+        "deleted": 0,
+        "sha256": "4a5e3260165a0bb392a0b3fdb0f79d14552f695881cb3c65e96871febf87c0f0"
+      },
+      {
+        "speaker": "c01-sender",
+        "prior_rows": 0,
+        "deleted": 0,
+        "sha256": "59732eec26d0ecc74d9e1a172c842081451bb510b0f5e22c56b175e973e9950f"
+      },
+      {
+        "speaker": "c02-sender",
+        "prior_rows": 0,
+        "deleted": 0,
+        "sha256": "0113bfa31fa28e138dddf2339fca22fd901786bbbe3e457135ae66ee32908d08"
+      }
+    ],
+    "eligible_marker_only": true,
+    "first_observation": "inconclusive_missing_pc_preimage",
+    "stream_switch": null,
+    "event_budget": null,
+    "ws_payload_decoded": false,
+    "coverage": {
+      "verified": [
+        "two_web_views",
+        "history",
+        "authenticated_reentry",
+        "negative_control",
+        "cleanup"
+      ],
+      "pending": [
+        "video_overlay",
+        "fullscreen",
+        "stream_switch",
+        "confirmed_budget"
+      ]
+    }
+  },
+  "ads": [
+    {
+      "id": 387,
+      "match": "y0or5jh94nd0qwz",
+      "phase": "pre_match",
+      "slot": 9,
+      "material": 194,
+      "node": "camel",
+      "sport": "football",
+      "start": "2026-12-16 12:38:52",
+      "end": "2026-12-16 12:39:16",
+      "observations": {
+        "PC": true,
+        "H5": true
+      },
+      "unrelated_control": true,
+      "final": "END",
+      "other_unchanged": true,
+      "post_no_ad": 4,
+      "close": {
+        "attempted": false,
+        "http": null,
+        "type": null,
+        "accepted_data": null,
+        "prior_end": null,
+        "ack_ms": null,
+        "receipts": []
+      },
+      "viewers": {
+        "pc": {
+          "material_samples": 0,
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": null,
+          "background": null,
+          "foreground": null
+        },
+        "h5": {
+          "material_samples": 0,
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": null,
+          "background": null,
+          "foreground": null
+        }
+      },
+      "sha256": "ffd8d2a0a3cfa2f3bbce62a0f2eaf2cd4fb1f6c23877c719da88842f9d958890"
+    },
+    {
+      "id": 388,
+      "match": "y0or5jh94nd0qwz",
+      "phase": "halftime",
+      "slot": 9,
+      "material": 194,
+      "node": "camel",
+      "sport": "football",
+      "start": "2026-12-16 14:51:00",
+      "end": "2026-12-16 14:51:32",
+      "observations": {
+        "PC": true,
+        "H5": true
+      },
+      "unrelated_control": true,
+      "final": "END",
+      "other_unchanged": true,
+      "post_no_ad": 4,
+      "close": {
+        "attempted": true,
+        "http": 200,
+        "type": "NoneType",
+        "accepted_data": false,
+        "prior_end": 1797404180,
+        "ack_ms": 1797403881278,
+        "receipts": [
+          "36641e7a3f00cc8744c62b79ec5dde4b612f9bf941e41b1cb929eb6d3748c79e",
+          "d078978c352b624b61af6dd3ebdedc8c0901256c28d57f147118756b6a8e1dec",
+          "48c52db6ac55d0d821181428d3cebb4f7ba15ab9fe7fae3e9d68c1c932d21245",
+          "6c39497cbfc2f69329e5a8c792b8b0226c78d0edc04de5d6e7a79cf2bef24d8b"
+        ],
+        "after": null,
+        "state": 3,
+        "remaining_seconds": null,
+        "requested": "2026-12-16T14:51:21.239+08:00",
+        "confirmed_at": "2026-12-16T14:51:21.278+08:00",
+        "first_clock_read": "2026-12-16T14:51:22.118+08:00",
+        "stop_started": "2026-12-16T14:51:24.738+08:00",
+        "timer_cleared_at_halftime": true,
+        "verified_before_stop": true,
+        "prior_remaining_seconds": 290,
+        "elapsed_to_first_clock_read_ms": 840,
+        "post_readback_remaining_until_original_end": 284,
+        "operator_confirmed": true,
+        "operator_receipt": "c4829f4f58e037fd86b8a965a1cb2cca785da545288a36dc7aae7fd993764dc7",
+        "public_receipt": "5f17afdfc0b22cd7d173ac98f9bbef91ff1c759eaf6891c75199f2f2341b045e",
+        "control_match": "y39mp1hd5699moj",
+        "control_before": 204,
+        "control_after": 200,
+        "control_deadline_unchanged": true,
+        "independent_check_sha256": "86b44eeb1e902e796ce40912b76c9fc5a74129ccb558b6708fd088d5fe29407c",
+        "event_sha256": "dcedc0fb51efb8c9aceaca9904db110e8987d39ac1ffa5df742eee063b4f9c6b",
+        "second_half_readback": {
+          "at": "2026-12-16T15:32:45.181+08:00",
+          "state": 4,
+          "target_timer_cleared": true,
+          "control_original_expired": true,
+          "control_remaining": -2281,
+          "sha256": "e21349985a4cad1e4ce1b1071daf5cf093efa94c27c2f65f1ba44547a899ae6c"
+        }
+      },
+      "viewers": {
+        "pc": {
+          "material_samples": 0,
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": false,
+          "background": null,
+          "foreground": null,
+          "browser_match": true,
+          "receipt_count": 2,
+          "catalog_sha256": "fe86973caa03551b0a1f1c30bba9946191c2d19bb60d53d0cb39e8d4b4dc93a6"
+        },
+        "h5": {
+          "material_samples": 0,
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": false,
+          "background": null,
+          "foreground": null,
+          "browser_match": true,
+          "receipt_count": 2,
+          "catalog_sha256": "9763620f8b1ec69d69419a2d4881e487a0b6913d9c097c1935ce8614a144da76"
+        }
+      },
+      "sha256": "098f1dbefd2416d9952d3d94ffa81e9d81899916279a83c26ce823402da25256",
+      "verified_logout": 3,
+      "backend_stopped": "2026-12-16T14:51:26.107+08:00",
+      "stream_count": 0,
+      "observed": "delivery_and_clock",
+      "playback": "BLOCKED"
+    },
+    {
+      "id": 389,
+      "match": "pxwrxlhl15o9ryk",
+      "phase": "halftime",
+      "slot": 9,
+      "material": 194,
+      "node": "camel",
+      "sport": "football",
+      "start": "2026-12-16 16:52:24",
+      "end": "2026-12-16 16:53:03",
+      "observations": {
+        "PC": true,
+        "H5": true
+      },
+      "unrelated_control": true,
+      "final": "END",
+      "other_unchanged": true,
+      "post_no_ad": 4,
+      "close": {
+        "attempted": false,
+        "http": null,
+        "type": null,
+        "accepted_data": null,
+        "prior_end": null,
+        "ack_ms": null,
+        "receipts": []
+      },
+      "viewers": {
+        "pc": {
+          "material_samples": 0,
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": null,
+          "background": null,
+          "foreground": null,
+          "browser_match": true,
+          "receipt_count": 1,
+          "visible_samples": 0,
+          "prior_samples": 197,
+          "material_requests": 0,
+          "media_error": "ERR_CERT_DATE_INVALID",
+          "sha256": "aa3eca636f5f8ba315d20d44e89218a4b04689cde141d767dce9171fccacbc7b",
+          "banner_component": true,
+          "visual_label": "Halftime AD",
+          "screen_at": "2026-12-16T16:52:52.276+08:00",
+          "image_sha256": {
+            "before": "736dad1b4646d675d244143c554ec8ed334b636b14557cff3578d9422e8b455d"
+          },
+          "original_method": "asset_url_only",
+          "asset_url_matched": false
+        },
+        "h5": {
+          "material_samples": 0,
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": null,
+          "background": null,
+          "foreground": null,
+          "browser_match": true,
+          "receipt_count": 1,
+          "visible_samples": 0,
+          "prior_samples": 131,
+          "material_requests": 0,
+          "media_error": "ERR_CERT_DATE_INVALID",
+          "sha256": "b562d287e16584bc274ae024e34ce75f2468effe7420b2a3b292364cd9749f1f",
+          "banner_component": true,
+          "visual_label": "Halftime AD",
+          "screen_at": "2026-12-16T16:52:52.777+08:00",
+          "image_sha256": {
+            "before": "d3173f9f0f70e52baea947e96bc2b15bb9fca24146ca96ffde58cd66f07794aa"
+          },
+          "original_method": "asset_url_only",
+          "asset_url_matched": false
+        }
+      },
+      "sha256": "005f3dd9f99acf31ad825aee917270c876f4648caa6e306f364b2e8240723dc6",
+      "verified_logout": 3,
+      "control_match": "dn1m1gh9e2zzmoe",
+      "backend_stopped": "2026-12-16T16:52:56.338+08:00",
+      "stream_count": 1,
+      "observed": "banner_before_stop",
+      "playback": "BLOCKED",
+      "event_sha256": "148fcf9732c09e0c521dbf2f5682ee62b42f80757cb8dbc665230096d6651b8c",
+      "activated": "2026-12-16T16:52:35.958+08:00",
+      "manual_close": false,
+      "original_timers_unchanged": true,
+      "independent_check_sha256": "55b54445f05bdf8d73cca70c3b1033493c48fac169322cd6e1f1475aa89127ef"
+    },
+    {
+      "id": 390,
+      "match": "x7lm7phj1y9pm2w",
+      "phase": "halftime",
+      "slot": 9,
+      "material": 194,
+      "node": "camel",
+      "sport": "football",
+      "start": "2026-12-16 17:21:32",
+      "end": "2026-12-16 17:22:33",
+      "observations": {
+        "PC": true,
+        "H5": true
+      },
+      "unrelated_control": true,
+      "final": "END",
+      "other_unchanged": true,
+      "post_no_ad": 4,
+      "close": {
+        "attempted": true,
+        "http": 200,
+        "type": "NoneType",
+        "accepted_data": false,
+        "prior_end": 1797413271,
+        "ack_ms": 1797412922072,
+        "receipts": [
+          "713af1d40a167ecff48cbf204678c0e422f40c925e3c71c2921ce2d81f4e4da0",
+          "99e0d7435795a76f47dba42db4cb291afac68d8282f11701e40cc82308adbf29",
+          "63510b04d4c0299483d9e49e521593ccc12361cadfd48d7088eaed534129d9ba",
+          "403e43760a2dd8bb9d9e8797e4a0f9496ecabf2afac44aa400e4aa122ff4cb02"
+        ],
+        "after": null,
+        "state": 3,
+        "remaining_seconds": null,
+        "requested": "2026-12-16T17:22:02.035+08:00",
+        "confirmed_at": "2026-12-16T17:22:02.072+08:00",
+        "first_clock_read": "2026-12-16T17:22:02.891+08:00",
+        "stop_started": "2026-12-16T17:22:25.891+08:00",
+        "timer_cleared_at_halftime": true,
+        "verified_before_stop": true,
+        "prior_remaining_seconds": 340,
+        "elapsed_to_first_clock_read_ms": 819,
+        "post_readback_remaining_until_original_end": 314,
+        "operator_confirmed": true,
+        "operator_receipt": "a7e31a8b091fc0979b7dbdc1103e0bdd974010fe3a856db1c37de2ecd97cd82e",
+        "public_receipt": "82bda7cac5f61380b57a912b022f1b9c80bddbd1f9c975cd11b4f930fbd5aeab",
+        "control_match": "4wyrn4hyexnpq86",
+        "control_before": 175,
+        "control_after": 173,
+        "control_deadline_unchanged": true,
+        "independent_check_sha256": "2898f70b437cc391d788ccd9cf8ac23652fb014254008352f981a03d24040325",
+        "event_sha256": "08a17a397c581ed18ed0936ade85cfb04f5e8530306c4d8c16690e98c3bc6a97",
+        "public_read_before": "2026-12-16T17:22:01.257+08:00",
+        "public_read_after": "2026-12-16T17:22:03.490+08:00",
+        "control_after_deadline": {
+          "time": "2026-12-16T17:25:05.487+08:00",
+          "control_remaining": -9,
+          "prior_target_remaining": 156,
+          "target_cleared": true,
+          "sha256": "297bde25d5acb8493534b3d5a28f835e08942bb53aedb7cc865b31b5ee3236f1"
+        },
+        "both_deadlines_past": {
+          "time": "2026-12-16T17:28:12.638+08:00",
+          "control_remaining": -196,
+          "prior_target_remaining": -31,
+          "target_cleared": true,
+          "sha256": "de5ff19b9fd60b4c24500650f97b75e884100093d2646c1d96eedd5c890be593"
+        },
+        "control_resumed_first": {
+          "at": "2026-12-16T17:33:24.012+08:00",
+          "state": 3,
+          "control_state": 4,
+          "target_timer_cleared": true,
+          "control_original_expired": true,
+          "control_remaining": -507,
+          "sha256": "04d7871e6c208c8afb1bcf1c58cf847b67fd203480068935f9a80e34c9c71f03"
+        },
+        "second_half_readback": {
+          "at": "2026-12-16T17:37:06.525+08:00",
+          "state": 4,
+          "control_state": 4,
+          "target_timer_cleared": true,
+          "control_original_expired": true,
+          "control_remaining": -730,
+          "sha256": "f6aaf324250987371a430fffb9f0e9e507fa5414e80fa297aa3148ece7b9450c"
+        }
+      },
+      "viewers": {
+        "pc": {
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": false,
+          "background": "hidden",
+          "foreground": "visible",
+          "browser_match": true,
+          "receipt_count": 1,
+          "catalog_sha256": "bd89359383ac8fac9c45674793966cd774e2e124424bbb5763549c33ecb2d1e5",
+          "sha256": "fe9082a692bb5a74e696ba7abef307a47dae340fdfbc2d18c10b520a81c75ad5",
+          "media_error": "ERR_CERT_DATE_INVALID",
+          "image_sha256": {
+            "before": "159841b0f1d25fd949648ce234eeeb84a5c40b5bc1db507909cd5c0209edf255",
+            "after": "84b23941d51949dbd06f92a2f705771dadde8bfb400a023c481d220495aa391d",
+            "foreground": "84b23941d51949dbd06f92a2f705771dadde8bfb400a023c481d220495aa391d"
+          },
+          "pre_close_samples": 116,
+          "before_ack_last_visible": "2026-12-16T17:22:01.974+08:00",
+          "after_ack_samples": 207,
+          "first_not_visible_ms": 707,
+          "stable_absence_before_stop": true,
+          "verified_background_transition": true,
+          "ad_after_return": false,
+          "browser_received": "2026-12-16T17:21:48.249+08:00",
+          "screenshot_before": "Halftime AD / AD LOADING",
+          "full_creative_confirmed": false,
+          "video_frames_after": 0,
+          "fully_loaded_at_close": null,
+          "overlay_before_campaign": {
+            "danmaku_visible": false,
+            "controls_available": false
+          },
+          "sample_times": {
+            "before": "2026-12-16T17:21:51.183+08:00",
+            "after": "2026-12-16T17:22:12.113+08:00",
+            "foreground": "2026-12-16T17:22:19.009+08:00"
+          }
+        },
+        "h5": {
+          "media_requests": 0,
+          "first_frame": null,
+          "later_frame": null,
+          "frame_progress": false,
+          "material_visible_at_end": false,
+          "background": "hidden",
+          "foreground": "visible",
+          "browser_match": true,
+          "receipt_count": 1,
+          "catalog_sha256": "10e54c340973f76ec874b1dcae8bc7f4ebdbb73b0ef12ef37d1c6732945df003",
+          "sha256": "abf26395c452d06a6f83f182dfe4ebd8eb2d3022f70f2408756fe0e2845a4d37",
+          "media_error": "ERR_CERT_DATE_INVALID",
+          "image_sha256": {
+            "before": "dda311a9aef2cfe30a6d14cbfcae203db7c66dff67026bab51cb0e716507a2d2",
+            "after": "c184b7ed7e2016136b15de38760f00cd17d451e24fc17842718742ba649386e8",
+            "foreground": "c184b7ed7e2016136b15de38760f00cd17d451e24fc17842718742ba649386e8"
+          },
+          "pre_close_samples": 114,
+          "before_ack_last_visible": "2026-12-16T17:22:02.031+08:00",
+          "after_ack_samples": 208,
+          "first_not_visible_ms": 763,
+          "stable_absence_before_stop": true,
+          "verified_background_transition": true,
+          "ad_after_return": false,
+          "browser_received": "2026-12-16T17:21:48.313+08:00",
+          "screenshot_before": "Halftime AD / AD LOADING",
+          "full_creative_confirmed": false,
+          "video_frames_after": 0,
+          "fully_loaded_at_close": null,
+          "overlay_before_campaign": {
+            "danmaku_visible": false,
+            "controls_available": false
+          },
+          "sample_times": {
+            "before": "2026-12-16T17:21:51.470+08:00",
+            "after": "2026-12-16T17:22:12.457+08:00",
+            "foreground": "2026-12-16T17:22:25.596+08:00"
+          }
+        }
+      },
+      "sha256": "c25de1fe85d7ba9426e4df71a93b11fae57b39caffd3911984843b5f374b3d61",
+      "verified_logout": 3,
+      "backend_stopped": "2026-12-16T17:22:27.280+08:00",
+      "stream_count": 1,
+      "observed": "delivery_and_clock",
+      "playback": "BLOCKED",
+      "previous_count": 8,
+      "activated": "2026-12-16T17:21:43.785+08:00",
+      "visual_surfaces_cleared": true,
+      "display_checked_before_command": true
+    }
+  ],
+  "languages": {
+    "run_id": "c16ad717-6a3a-4129-bbcc-44953066cd90",
+    "total": 29,
+    "passed": 25,
+    "issues": [
+      {
+        "site_key": "camel1_g6(camello)",
+        "node": "camel1_g6",
+        "locale": "en",
+        "http_status": 404,
+        "status": "FAIL",
+        "rtl_ok": true,
+        "undefined_iframe": false
+      },
+      {
+        "site_key": "bball.is",
+        "node": "bball1",
+        "locale": "es",
+        "http_status": 404,
+        "status": "FAIL",
+        "rtl_ok": true,
+        "undefined_iframe": false
+      },
+      {
+        "site_key": "camel1_id(camelscore.id)",
+        "node": "camel1_id",
+        "locale": "id",
+        "http_status": 308,
+        "status": "FAIL",
+        "rtl_ok": true,
+        "undefined_iframe": false
+      },
+      {
+        "site_key": "camel1_id(camelscore.id)",
+        "node": "camel1_id",
+        "locale": "en",
+        "http_status": 404,
+        "status": "FAIL",
+        "rtl_ok": true,
+        "undefined_iframe": false
+      }
+    ],
+    "regression": {
+      "run_ids": [
+        "56e37ef8-6cd6-4e24-929c-6d07eb7f4901",
+        "f7c158ab-12e2-4a75-a3f7-d0b9586bf59f",
+        "78b8e692-a7b5-4a5d-b29d-1314f9210597",
+        "c16ad717-6a3a-4129-bbcc-44953066cd90"
+      ],
+      "same_scope": true,
+      "verified_persisted": true,
+      "groups": [
+        {
+          "new": 4
+        },
+        {
+          "ongoing": 4
+        },
+        {
+          "ongoing": 4
+        },
+        {
+          "ongoing": 4
+        }
+      ],
+      "cluster": "a03788788e04f6987dce01996f67deeacb015e3f5008b1222a8038708ff875f2",
+      "sha256": "c0bd3d2fc34cc37e67d26a779f000e0031c5e849f7505e51b76b12b165d11022"
+    }
+  },
+  "public_config": {
+    "matched": 12,
+    "read": 12,
+    "same": true
+  },
+  "l1": {
+    "run_id": "093e4090-c4e7-48ea-8a79-3840adf8e35e",
+    "passed": 8,
+    "blocked": 1,
+    "compensations": 2,
+    "restored": true,
+    "original_result": "BLOCKED",
+    "reconciled": "FREE",
+    "rerun": false
+  },
+  "news": {
+    "basketball": {
+      "run_id": "8e66ec5a-f61c-4342-b44b-6d6662cb1225",
+      "sha256": "acf8dab23137e88719d905b63ddbda1e9a6a90ef23b4cb7aa44f389fcb579163",
+      "target_id": "lanqiu",
+      "sport": "basketball",
+      "nodes": [
+        "bball1",
+        "camel"
+      ],
+      "assertions": {
+        "PASS": 45,
+        "FAIL": 16,
+        "BLOCKED": 6
+      },
+      "sites": {
+        "g3_tv": {
+          "football": {
+            "node": "camel",
+            "expected": "hide",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 5,
+              "FAIL": 4
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "88548adb99acd1d1"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "5aa851f19be05bee"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "5d9cb5a858754026"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "80c842b67a26751d"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "78b6bcbe21a6e09f"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "c7b8d9369494d383"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "ecc07134c3bddc02"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "3257b40449947376"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "0f8077b93f822db4"
+              }
+            ]
+          },
+          "basketball": {
+            "node": "camel",
+            "expected": "show",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 5
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "9791fb08b3b07766"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "80e1a9eb34e9898b"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "f533fff20006205f"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "8f3a940d07741512"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "908449a281548fb5"
+              }
+            ]
+          }
+        },
+        "g2_score": {
+          "football": {
+            "node": "camel1_g2",
+            "expected": "hide",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 1,
+              "BLOCKED": 2,
+              "FAIL": 2
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "db9f5ad965c03433"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel1_g2",
+                "node_source": "general",
+                "ref": "fbde4dc49c770988"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 4,
+                "visible": 15,
+                "ref": "bbad58ca75bc2bd3"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel1_g2",
+                "node_source": "general",
+                "ref": "d968fab17e6e9216"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 4,
+                "visible": 15,
+                "ref": "b45e649a2e670ebd"
+              }
+            ]
+          }
+        },
+        "g4_camel2": {
+          "football": {
+            "node": "camel2",
+            "expected": "hide",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 9
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "474a60c01f796911"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "general",
+                "ref": "123feb7aae95d695"
+              },
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "0012c9b8cc2c1ab9"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "4f33f9c3b70423ce"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "a4bc1e76cb7ecf27"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "general",
+                "ref": "197479871d80c637"
+              },
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "ee9bfe741dbb90b9"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "385017b6989af922"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "2ea24f9b4c5c85c6"
+              }
+            ]
+          },
+          "basketball": {
+            "node": "camel2",
+            "expected": "hide",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 3
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "bcd82748d93acd89"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 0,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "c7a80f9473626f19"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 0,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "53023ba527ad1366"
+              }
+            ]
+          }
+        },
+        "g5_goals365": {
+          "football": {
+            "node": "camel1_g5",
+            "expected": "hide",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 1,
+              "BLOCKED": 2,
+              "FAIL": 2
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "602bceecb85ed048"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel1_g5",
+                "node_source": "general",
+                "ref": "24d40a299c3c5b76"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 4,
+                "visible": 15,
+                "ref": "fd45c746f462258f"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel1_g5",
+                "node_source": "general",
+                "ref": "c6d63a29cbe38efd"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 4,
+                "visible": 15,
+                "ref": "3b8bc047916f4ff0"
+              }
+            ]
+          }
+        },
+        "to_camel3": {
+          "football": {
+            "node": "camel3",
+            "expected": "hide",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 1,
+              "FAIL": 4
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "323f5eab9b17ca20"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel3",
+                "node_source": "general",
+                "ref": "37b98d577e073f5a"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "b43d5514fe98e228"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel3",
+                "node_source": "general",
+                "ref": "ad319e6287ea6419"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "0a7cdf678875e61a"
+              }
+            ]
+          }
+        },
+        "g6_camello": {
+          "football": {
+            "node": "camel1_g6",
+            "expected": "hide",
+            "article": "lanqiu-es",
+            "results": {
+              "PASS": 3
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "629e87de7953845f"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 2,
+                "request_node": "camel1_g6",
+                "node_source": "general",
+                "ref": "a9a9db2153d7b616"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 2,
+                "request_node": "camel1_g6",
+                "node_source": "general",
+                "ref": "e3c395911e69a3cd"
+              }
+            ]
+          }
+        },
+        "bball1": {
+          "basketball": {
+            "node": "bball1",
+            "expected": "show",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 3
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "a90ed1dc366c5d47"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 11,
+                "request_node": "bball1",
+                "node_source": "list",
+                "ref": "ad92512290ce4846"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 11,
+                "request_node": "bball1",
+                "node_source": "list",
+                "ref": "ea53226fa0b01283"
+              }
+            ]
+          }
+        },
+        "score_id": {
+          "football": {
+            "node": "camel1_id",
+            "expected": "hide",
+            "article": "lanqiu-id",
+            "results": {
+              "PASS": 1,
+              "BLOCKED": 2
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "b9e3e776819baa54"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "ref": "2f3a6c80ee1fa27f"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "ref": "21c5e3b2ca0b222a"
+              }
+            ]
+          }
+        },
+        "camel_is": {
+          "football": {
+            "node": "camel",
+            "expected": "hide",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 5,
+              "FAIL": 4
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "5549cd2e3ffaaaac"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "cb39a16798753fde"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "2410c7ee825562aa"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "3e9e76e022d730dd"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "5adc906a40690bc2"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "6ec59e9f675e9d4b"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "d30a587ba5fd1e86"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "c32b96966887adae"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "66f97cc8b249cfa2"
+              }
+            ]
+          },
+          "basketball": {
+            "node": "camel",
+            "expected": "show",
+            "article": "lanqiu",
+            "results": {
+              "PASS": 5
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "de40b1eb5fb2679e"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "4da53871314605d8"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "07f74c4b173eb3ba"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "b12033221656ab8a"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "d73c3fcddf5cef36"
+              }
+            ]
+          }
+        }
+      },
+      "other_assertions": {
+        "PASS": 3
+      }
+    },
+    "football": {
+      "run_id": "7e36a950-e8d3-4927-871b-86a8f2228c9f",
+      "sha256": "2b9b5d4be512764658779b80ea15741ee1f418b83e37d71e5a2f20bb457c8d52",
+      "target_id": "llllllaoao",
+      "sport": "football",
+      "nodes": [
+        "app",
+        "bball1",
+        "camel",
+        "camel1_g1",
+        "camel1_g2",
+        "camel1_g5",
+        "camel1_g6",
+        "camel1_id",
+        "camel2",
+        "camel2_to"
+      ],
+      "assertions": {
+        "PASS": 52,
+        "FAIL": 12,
+        "BLOCKED": 3
+      },
+      "sites": {
+        "g3_tv": {
+          "football": {
+            "node": "camel",
+            "expected": "show",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 7,
+              "FAIL": 2
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "7db6d956b2ca7884"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "0b1c30ab5a38135f"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "698ff7a0d0167225"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "0581f2719c394e1a"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "01a591e24218352a"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "70bb7f07ce1bdf2b"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "765b9ba6b63465a5"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "63d7248cba7e6ce4"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "073b2ac386ee9c41"
+              }
+            ]
+          },
+          "basketball": {
+            "node": "camel",
+            "expected": "hide",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 5
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "23fc2aeb0e3594d6"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "29dcbbe07be6e56c"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "9cbd436de0303afc"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "1d791c5b1f6cf443"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "bb6fa31b080a8f51"
+              }
+            ]
+          }
+        },
+        "g2_score": {
+          "football": {
+            "node": "camel1_g2",
+            "expected": "show",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 3,
+              "FAIL": 2
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "5d133a03a965eb47"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel1_g2",
+                "node_source": "general",
+                "ref": "4dd70490b5c54919"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 4,
+                "visible": 15,
+                "ref": "0e6ad5a318dea065"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel1_g2",
+                "node_source": "general",
+                "ref": "6bb6372cc6239bbb"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 4,
+                "visible": 15,
+                "ref": "8350adcfe05f6e50"
+              }
+            ]
+          }
+        },
+        "g4_camel2": {
+          "football": {
+            "node": "camel2",
+            "expected": "show",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 9
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "d0929289b8c285a4"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "general",
+                "ref": "15e529d17b17f696"
+              },
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "0fe837bb4d4b0208"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "de743426f4aa6df1"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "c2e63d5c0cb92f37"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "general",
+                "ref": "e68d813e1698ce38"
+              },
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "29920349b4df6a88"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 3,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "98793670d8c376f2"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 3,
+                "ref": "4cd0f72acfb3f74f"
+              }
+            ]
+          },
+          "basketball": {
+            "node": "camel2",
+            "expected": "hide",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 3
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "5b5bdcc25af2694f"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 0,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "610862acdfcbf7c9"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 0,
+                "request_node": "camel2",
+                "node_source": "list",
+                "ref": "2f7820eec80b8929"
+              }
+            ]
+          }
+        },
+        "g5_goals365": {
+          "football": {
+            "node": "camel1_g5",
+            "expected": "show",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 3,
+              "FAIL": 1,
+              "BLOCKED": 1
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "6adf6330dc7e0163"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel1_g5",
+                "node_source": "general",
+                "ref": "a0e1e02a2b112e3c"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 4,
+                "visible": 15,
+                "ref": "935cfc90318bdd82"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": null,
+                "node_source": null,
+                "ref": "2abc65f11e817868"
+              },
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "cc74eaff34e7ff03"
+              }
+            ]
+          }
+        },
+        "to_camel3": {
+          "football": {
+            "node": "camel3",
+            "expected": "hide",
+            "article": "llllllaoao",
+            "results": {
+              "FAIL": 5
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "FAIL",
+                "ref": "c0c68e2c9049e6cd"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel3",
+                "node_source": "general",
+                "ref": "862bc3d4758edd36"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "8e17bab868503bdf"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel3",
+                "node_source": "general",
+                "ref": "51dfce23c31c4332"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "69ef19f017288096"
+              }
+            ]
+          }
+        },
+        "g6_camello": {
+          "football": {
+            "node": "camel1_g6",
+            "expected": "show",
+            "article": "llllllaoao-es",
+            "results": {
+              "PASS": 3
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "5aaace53f58a57ca"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 2,
+                "request_node": "camel1_g6",
+                "node_source": "general",
+                "ref": "b345d497ed1ae43f"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 2,
+                "request_node": "camel1_g6",
+                "node_source": "general",
+                "ref": "c36548df586d1dc9"
+              }
+            ]
+          }
+        },
+        "bball1": {
+          "basketball": {
+            "node": "bball1",
+            "expected": "hide",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 3
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "ce5286712cdbfc2b"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 11,
+                "request_node": "bball1",
+                "node_source": "list",
+                "ref": "27a84097ace582d7"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 11,
+                "request_node": "bball1",
+                "node_source": "list",
+                "ref": "886f9cc112d23d73"
+              }
+            ]
+          }
+        },
+        "score_id": {
+          "football": {
+            "node": "camel1_id",
+            "expected": "show",
+            "article": "llllllaoao-id",
+            "results": {
+              "PASS": 1,
+              "BLOCKED": 2
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "2a302648f14765e6"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "ref": "5a450ed6b12198c7"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "BLOCKED",
+                "ref": "4336886c89faa520"
+              }
+            ]
+          }
+        },
+        "camel_is": {
+          "football": {
+            "node": "camel",
+            "expected": "show",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 7,
+              "FAIL": 2
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "3d5afda26cff10d6"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "f4f31e00c37542b9"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "822d284487b9031a"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "4b53dcce3daee5ae"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "f6caccfc05ee41bf"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "initial",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "general",
+                "ref": "f5a2596f9bff842b"
+              },
+              {
+                "phase": "initial",
+                "result": "FAIL",
+                "mixed": 5,
+                "visible": 15,
+                "ref": "f7088f73b9b7e065"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "target_links": 1,
+                "link_count": 15,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "cbf6da178b08267b"
+              },
+              {
+                "phase": "returned",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 15,
+                "ref": "23fb6dc2c2d73cff"
+              }
+            ]
+          },
+          "basketball": {
+            "node": "camel",
+            "expected": "hide",
+            "article": "llllllaoao",
+            "results": {
+              "PASS": 5
+            },
+            "API": [
+              {
+                "phase": "public",
+                "result": "PASS",
+                "ref": "03821ce81828ecc0"
+              }
+            ],
+            "PC": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "3dd044426462989e"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "bb482cf06aa9140c"
+              }
+            ],
+            "H5": [
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "target_links": 0,
+                "link_count": 11,
+                "request_node": "camel",
+                "node_source": "list",
+                "ref": "27c9e38ad87d0384"
+              },
+              {
+                "phase": "switched",
+                "result": "PASS",
+                "mixed": 0,
+                "visible": 11,
+                "ref": "b04970729afa9f66"
+              }
+            ]
+          }
+        }
+      },
+      "other_assertions": {
+        "PASS": 3
+      }
+    },
+    "node_conflict": {
+      "site": "score_id",
+      "expected": "camel1_id",
+      "actual": "camel",
+      "source": "general",
+      "samples": 4,
+      "focused_recheck": [
+        {
+          "article": "lanqiu-id",
+          "run_id": "5b71ee9c-c9bc-4344-b38b-741793804970",
+          "outcome": "BLOCKED",
+          "viewers": [
+            "PC",
+            "H5"
+          ],
+          "sha256": "8515cd68b32bdb2242f62a1ba5c5a7bf1c3bc4d8e43efc52c088c1c5d130ef53"
+        },
+        {
+          "article": "llllllaoao-id",
+          "run_id": "eb95d15f-5406-4c2e-b425-c669bfa2185b",
+          "outcome": "BLOCKED",
+          "viewers": [
+            "PC",
+            "H5"
+          ],
+          "sha256": "80c452208ba132d9a69b6191d3daac544a69bd257b10113166ac19dafeb97a2c"
+        }
+      ],
+      "additional_observations": 4
+    }
+  },
+  "reviewed_at": "2026-12-16",
+  "timezone": "Asia/Shanghai",
+  "unavailable": [
+    "konfi_admin_version",
+    "business_db",
+    "elk"
+  ],
+  "web_quality": {
+    "live_groups": {
+      "smoke": {
+        "id": "626e1e05-0d22-4d5e-8d1f-8462a479f0ca",
+        "suite_id": "smoke-core",
+        "passed_cases": 9,
+        "http_steps": 5,
+        "web_steps": 2,
+        "artifact_count": 16,
+        "artifact_digest": "e8a8f22cde829ee3e1d8bba66bc311170abc34796e5b62e69e26931718f6fa57"
+      },
+      "basket": {
+        "id": "06d96127-7032-4ac9-bcd7-1871cfc0f859",
+        "suite_id": "sports-channels-and-basketball",
+        "passed_cases": 10,
+        "http_steps": 5,
+        "web_steps": 4,
+        "artifact_count": 19,
+        "artifact_digest": "69a81d3ccfe0916ad2c22af81a2a6fce1c8b9ac675cc41ffe5a7afb1e5399923"
+      },
+      "full": {
+        "id": "eafdb913-0ff8-4c2b-a2aa-f38315d150f6",
+        "suite_id": "sports-extended-27",
+        "passed_cases": 15,
+        "http_steps": 10,
+        "web_steps": 5,
+        "artifact_count": 30,
+        "artifact_digest": "6ad9958f8c2f2df8ac96a85e256c16389513f451b802fdd1b6d4a0ad69a3c07d"
+      },
+      "team": {
+        "id": "1822dfc9-b0aa-4c33-a7b3-4b05b9265167",
+        "suite_id": "sports-extended-27",
+        "passed_cases": 2,
+        "http_steps": 2,
+        "web_steps": 0,
+        "artifact_count": 4,
+        "artifact_digest": "f53204ec951e87c16988b5cced7e39e7194cc008f93a3c81b8dd409d2e637352"
+      },
+      "player": {
+        "id": "6492e5c9-4903-4449-919f-07d610984fd9",
+        "suite_id": "sports-extended-27",
+        "passed_cases": 2,
+        "http_steps": 2,
+        "web_steps": 0,
+        "artifact_count": 4,
+        "artifact_digest": "52b21706ebe6a6966aa9741c93c88832051698e4aed5517ded9face6bffaaaf7"
+      },
+      "competition": {
+        "id": "005e46c0-60df-4df5-8f09-b0ff06c3490c",
+        "suite_id": "sports-extended-27",
+        "passed_cases": 2,
+        "http_steps": 2,
+        "web_steps": 0,
+        "artifact_count": 4,
+        "artifact_digest": "3d1f6d2ec9d9302f249d9de3f4d3071303cc0d3ae527b4308583b703f9d1cf28"
+      }
+    },
+    "pruning": {
+      "full_requests": 10,
+      "full_pages": 5,
+      "scoped_requests": 2,
+      "scoped_pages": 0,
+      "objectives": 3,
+      "requests_equal": 6,
+      "exact_data_and_assertions": 4,
+      "equivalent": 6,
+      "differences": {
+        "EXT-B07-PLAYER-BASIC": "competitions_order",
+        "EXT-B05-COMP-BY-NAME": "cur_time"
+      },
+      "sha256": "472e812c6316d6b61eb9bfe7e803b9c3387f92bae62683049835044e0361e027"
+    },
+    "planning": {
+      "project_index": {
+        "knowledge_source": 4,
+        "knowledge_chunk": 4,
+        "knowledge_vector": 4,
+        "requirement_document": 0,
+        "lanhu_evidence_job": 0
+      },
+      "plans": [
+        {
+          "tag": "news",
+          "selected": [
+            "cross-end-sync"
+          ],
+          "rules": [
+            "CT-NEWS"
+          ],
+          "mode_hits": {
+            "keyword": 3,
+            "vector": 3,
+            "hybrid": 3
+          },
+          "clients": [
+            "pc",
+            "h5"
+          ],
+          "candidates": 3,
+          "ai_used": false,
+          "risk": "L0"
+        },
+        {
+          "tag": "room",
+          "selected": [
+            "chat-recall-reconnect"
+          ],
+          "rules": [
+            "CT-CHAT-RECALL"
+          ],
+          "mode_hits": {
+            "keyword": 3,
+            "vector": 3,
+            "hybrid": 3
+          },
+          "clients": [
+            "pc",
+            "h5"
+          ],
+          "candidates": 3,
+          "ai_used": false,
+          "risk": "L0"
+        },
+        {
+          "tag": "ad",
+          "selected": [
+            "halftime-ad-recovery"
+          ],
+          "rules": [
+            "CT-ADS-HALF",
+            "CT-SYNC"
+          ],
+          "mode_hits": {
+            "keyword": 3,
+            "vector": 3,
+            "hybrid": 3
+          },
+          "clients": [
+            "pc",
+            "h5"
+          ],
+          "candidates": 3,
+          "ai_used": false,
+          "risk": "L0"
+        },
+        {
+          "tag": "combined",
+          "selected": [
+            "cross-end-sync",
+            "chat-recall-reconnect",
+            "halftime-ad-recovery"
+          ],
+          "rules": [
+            "CT-NEWS",
+            "CT-CHAT-RECALL",
+            "CT-ADS-HALF"
+          ],
+          "mode_hits": {
+            "keyword": 3,
+            "vector": 3,
+            "hybrid": 3
+          },
+          "clients": [
+            "pc",
+            "h5"
+          ],
+          "candidates": 3,
+          "ai_used": false,
+          "risk": "L0"
+        }
+      ],
+      "sha256": "5fb2fb049caca3877a1c9ff53c6c5f987c2b75f5bc3381e17468d54144c59795"
+    },
+    "narrow": [
+      {
+        "id": "9a1d8c27-077d-4111-a5ce-40d81e477dec",
+        "suite_id": "multi-site-i18n",
+        "outcome": "FAIL",
+        "artifact_count": 1,
+        "artifact_digest": "79c248310680defaf50a05b13f327fc14b2fc33fd6a873e7b2bc95d49d1ada7c",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "indo",
+        "repeat": false,
+        "first_step": "FAIL",
+        "review": false,
+        "scope": [
+          [
+            "score_id",
+            "id"
+          ]
+        ],
+        "issues": [
+          "new"
+        ],
+        "digest": null,
+        "results": [
+          {
+            "site_key": "camel1_id(camelscore.id)",
+            "node": "camel1_id",
+            "locale": "id",
+            "http_status": 308,
+            "status": "FAIL",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [
+              308
+            ],
+            "html_lang": "",
+            "agrees_with_full": true
+          }
+        ]
+      },
+      {
+        "id": "a28c14da-499a-4f77-bc25-1419b78a0882",
+        "suite_id": "multi-site-i18n",
+        "outcome": "FAIL",
+        "artifact_count": 1,
+        "artifact_digest": "79c248310680defaf50a05b13f327fc14b2fc33fd6a873e7b2bc95d49d1ada7c",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "indo",
+        "repeat": true,
+        "first_step": "FAIL",
+        "review": false,
+        "scope": [
+          [
+            "score_id",
+            "id"
+          ]
+        ],
+        "issues": [
+          "ongoing"
+        ],
+        "digest": null,
+        "results": [
+          {
+            "site_key": "camel1_id(camelscore.id)",
+            "node": "camel1_id",
+            "locale": "id",
+            "http_status": 308,
+            "status": "FAIL",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [
+              308
+            ],
+            "html_lang": "",
+            "agrees_with_full": true
+          }
+        ]
+      },
+      {
+        "id": "dad83905-3912-48a7-b7d9-126299d334bb",
+        "suite_id": "multi-site-i18n",
+        "outcome": "PASS",
+        "artifact_count": 1,
+        "artifact_digest": "178ff17a08a7a2b6880ed0b21a9438ba32a580b615c487c24d44d2e5ce0b6eb0",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "main",
+        "repeat": false,
+        "first_step": "PASS",
+        "review": false,
+        "scope": [
+          [
+            "g3_tv",
+            "ar"
+          ],
+          [
+            "camel_is",
+            "ar"
+          ]
+        ],
+        "issues": [],
+        "digest": null,
+        "results": [
+          {
+            "site_key": "camel(tv)",
+            "node": "camel",
+            "locale": "ar",
+            "http_status": 200,
+            "status": "PASS",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [],
+            "html_lang": "ar",
+            "agrees_with_full": true
+          },
+          {
+            "site_key": "camel.is",
+            "node": "camel",
+            "locale": "ar",
+            "http_status": 200,
+            "status": "PASS",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [],
+            "html_lang": "ar",
+            "agrees_with_full": true
+          }
+        ]
+      },
+      {
+        "id": "77f85a89-618d-47ea-87f0-6f166c1f6b97",
+        "suite_id": "multi-site-i18n",
+        "outcome": "FAIL",
+        "artifact_count": 1,
+        "artifact_digest": "5b35dccb2da1ef94a40b11c6c9adaf4b92619e80f6ad1811df463e1fb99736ef",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "english",
+        "repeat": false,
+        "first_step": "FAIL",
+        "review": false,
+        "scope": [
+          [
+            "g6_camello",
+            "en"
+          ],
+          [
+            "score_id",
+            "en"
+          ]
+        ],
+        "issues": [
+          "new",
+          "new"
+        ],
+        "digest": null,
+        "results": [
+          {
+            "site_key": "camel1_g6(camello)",
+            "node": "camel1_g6",
+            "locale": "en",
+            "http_status": 404,
+            "status": "FAIL",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [
+              307
+            ],
+            "html_lang": "",
+            "agrees_with_full": true
+          },
+          {
+            "site_key": "camel1_id(camelscore.id)",
+            "node": "camel1_id",
+            "locale": "en",
+            "http_status": 404,
+            "status": "FAIL",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [],
+            "html_lang": "",
+            "agrees_with_full": true
+          }
+        ]
+      },
+      {
+        "id": "7cb02a43-da57-4c87-aa00-b9919feee697",
+        "suite_id": "multi-site-i18n",
+        "outcome": "FAIL",
+        "artifact_count": 1,
+        "artifact_digest": "2c9a03d120d457c25709de4bd55920a5222ae985e011aa6a72a32cac684f8751",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "bb",
+        "repeat": false,
+        "first_step": "FAIL",
+        "review": false,
+        "scope": [
+          [
+            "bball1",
+            "es"
+          ]
+        ],
+        "issues": [
+          "new"
+        ],
+        "digest": null,
+        "results": [
+          {
+            "site_key": "bball.is",
+            "node": "bball1",
+            "locale": "es",
+            "http_status": 404,
+            "status": "FAIL",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [],
+            "html_lang": "",
+            "agrees_with_full": true
+          }
+        ]
+      },
+      {
+        "id": "fabc47f1-cc37-4de4-bbf4-eec587c799ba",
+        "suite_id": "multi-site-i18n",
+        "outcome": "PARTIAL",
+        "artifact_count": 1,
+        "artifact_digest": "ebd9d59cec701f1f660d278cae9435374041060b341634f85e77933eae7054a9",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "date",
+        "repeat": false,
+        "first_step": "PASS",
+        "review": true,
+        "scope": [
+          [
+            "g3_tv",
+            "ar"
+          ]
+        ],
+        "issues": [],
+        "digest": null,
+        "results": [
+          {
+            "site_key": "camel(tv)",
+            "node": "camel",
+            "locale": "ar",
+            "http_status": 200,
+            "status": "PASS",
+            "rtl_ok": true,
+            "undefined_iframe": false,
+            "redirect_statuses": [],
+            "html_lang": "ar",
+            "agrees_with_full": true
+          }
+        ]
+      },
+      {
+        "id": "c2c78fde-ece1-4362-9549-08156001daab",
+        "suite_id": "sports-extended-27",
+        "outcome": "PARTIAL",
+        "artifact_count": 2,
+        "artifact_digest": "b3b8a9b6de37cd1e8a10b490a6e32b69158f2f5dbf0a82becfec95ef2356e33b",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "team",
+        "repeat": false,
+        "first_step": "PASS",
+        "review": true,
+        "scope": null,
+        "issues": [],
+        "digest": null
+      },
+      {
+        "id": "7fcf9f31-53b3-4644-9154-958e0e833760",
+        "suite_id": "sports-extended-27",
+        "outcome": "PARTIAL",
+        "artifact_count": 2,
+        "artifact_digest": "5a861f2ac414726380d4109aef15d9febbb0beb46aad56d3d03be2995eccfe7c",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "tag": "team",
+        "repeat": true,
+        "first_step": "PASS",
+        "review": true,
+        "scope": null,
+        "issues": [],
+        "digest": null
+      }
+    ],
+    "audit_preview": {
+      "summary": {
+        "business": 56,
+        "in_scope": 5,
+        "in_scope_top3": 5,
+        "unrelated": 14,
+        "misrouted_unrelated": 0,
+        "misrouted_other": 0,
+        "used_model": 0,
+        "other": 51,
+        "intent": {
+          "run_suites": 51,
+          "verify": 5
+        },
+        "coverage": {
+          "review": 41,
+          "partial": 14,
+          "planned": 1
+        },
+        "risk": {
+          "L0": 56
+        },
+        "datasets": [
+          "e4fb02c7bb9598f9d67fcd1d1af5851ec336036a3eadcbd6494258990ce02ee9",
+          "ff2195838955ff5acb13ed11c98e6bf46d6f4d2c269ee082bffdc830a2eac8e4"
+        ]
+      },
+      "only_planned": "Q19",
+      "focused": [
+        "Q09",
+        "Q15",
+        "Q22",
+        "Q30",
+        "B18"
+      ],
+      "sha256": "670b923577c7981cc2743041b094645f7c757eb6ca277465ed84808ba881cebc"
+    },
+    "channel_checks": [
+      {
+        "id": "89dc88b0-65d0-4362-ad52-e3e59bb2a217",
+        "suite_id": "sports-channels-and-basketball",
+        "outcome": "PASS",
+        "artifact_count": 2,
+        "artifact_digest": "57cbe84f4a11e91fed8a2a33c6726f1d7151cd2de1e0be9a8b15085b301a57af",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "http_steps": 0,
+        "web_steps": 1,
+        "tag": "football",
+        "review": false,
+        "cases": [
+          {
+            "case_id": "WEB-REPLAY-01",
+            "outcome": "PASS",
+            "full_outcome": "PASS"
+          }
+        ]
+      },
+      {
+        "id": "70a011b2-72e9-4f03-b3ea-2821c0d5bc75",
+        "suite_id": "sports-channels-and-basketball",
+        "outcome": "PASS",
+        "artifact_count": 2,
+        "artifact_digest": "5586afaf3451976395b900a68b702b1086192a24a32cd46c7a61778ea94c183a",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "http_steps": 0,
+        "web_steps": 1,
+        "tag": "basket",
+        "review": false,
+        "cases": [
+          {
+            "case_id": "WEB-REPLAY-BASK-01",
+            "outcome": "PASS",
+            "full_outcome": "PASS"
+          }
+        ]
+      },
+      {
+        "id": "6017ec61-1a9e-4db6-a003-bca9c67f6691",
+        "suite_id": "sports-channels-and-basketball",
+        "outcome": "PARTIAL",
+        "artifact_count": 4,
+        "artifact_digest": "57bbe643ea3ffb2b0ff0222573dc22310862648c79de6823a297afb10d338cf1",
+        "risk_level": "L0",
+        "evidence_mode": "live",
+        "http_steps": 0,
+        "web_steps": 2,
+        "tag": "progress",
+        "review": true,
+        "cases": [
+          {
+            "case_id": "WEB-REPLAY-01",
+            "outcome": "PASS",
+            "full_outcome": "PASS"
+          },
+          {
+            "case_id": "WEB-REPLAY-BASK-01",
+            "outcome": "PASS",
+            "full_outcome": "PASS"
+          }
+        ]
+      }
+    ],
+    "video_check": {
+      "football_samples": [
+        {
+          "time": "2026-12-16T15:40:11+08:00",
+          "active": 6,
+          "checked": 6,
+          "incomplete": 0,
+          "candidates": 0,
+          "sha256": "e5f07ae7c70a983ddea4cb45a68770e2471e556346288f5e24f8e41864384496"
+        },
+        {
+          "time": "2026-12-16T15:45:04+08:00",
+          "active": 7,
+          "checked": 7,
+          "incomplete": 0,
+          "candidates": 0,
+          "sha256": "f6ca0f350746e0a346eb79c0be6672c4bea2c09313bc6d031f8fabe3158e64a0"
+        },
+        {
+          "time": "2026-12-16T16:00:10+08:00",
+          "active": 5,
+          "checked": 5,
+          "incomplete": 0,
+          "candidates": 0,
+          "sha256": "ce6d46adfa4837d06911a85d9eec48a9dc65f4d30c5ccdab5fb241b57ea2d212"
+        },
+        {
+          "time": "2026-12-16T16:01:19+08:00",
+          "active": 8,
+          "checked": 8,
+          "incomplete": 0,
+          "candidates": 0,
+          "sha256": "658b091635b7771b12e03822eddf1e766bbe3bea4f8e498accdb037cf047c214"
+        },
+        {
+          "time": "2026-12-16T16:10:04+08:00",
+          "active": 8,
+          "checked": 8,
+          "incomplete": 0,
+          "candidates": 0,
+          "sha256": "2742f42848ceb77fa11ecc50f69381c03956a1602295154d9325d15ca31ab210"
+        },
+        {
+          "time": "2026-12-16T16:19:39+08:00",
+          "active": 8,
+          "checked": 8,
+          "incomplete": 0,
+          "candidates": 0,
+          "sha256": "8d5394134f0b3202d85841a29d14e3ce2555f8829ccbe8bcc2fccc999b4b6136"
+        },
+        {
+          "time": "2026-12-16T16:30:04+08:00",
+          "active": 8,
+          "checked": 8,
+          "incomplete": 0,
+          "candidates": 1,
+          "sha256": "85c8c74362e54d1cc69db9ae2a03ec9f3bba75a379af56f362c2e291c12e2bf5"
+        },
+        {
+          "time": "2026-12-16T16:40:10+08:00",
+          "active": 11,
+          "checked": 11,
+          "incomplete": 0,
+          "candidates": 5,
+          "sha256": "4bb217379edbdaad4ac011ca5bdebfccf60d27aef3074f30ebfb61a9bf5aa17a"
+        },
+        {
+          "time": "2026-12-16T16:50:14+08:00",
+          "active": 11,
+          "checked": 11,
+          "incomplete": 0,
+          "candidates": 5,
+          "sha256": "68a7f18bdffeab8822bbb3a16e2012ce23d5bc9573cc9319dae4eeb9d46d248d"
+        },
+        {
+          "time": "2026-12-16T17:10:07+08:00",
+          "active": 8,
+          "checked": 8,
+          "incomplete": 0,
+          "candidates": 5,
+          "sha256": "bf78827b26efd696410315a693145e8fe21f39d07f2d84ccac16eb93a0d3ab86"
+        }
+      ],
+      "distinct_checked": 14,
+      "distinct_with_candidate": 5,
+      "public_room_check": {
+        "match": "x7lm7phj1y9pm2w",
+        "at": "2026-12-16T09:16:03.523+00:00",
+        "same_room": true,
+        "clients": [
+          "PC",
+          "H5"
+        ],
+        "state": 2,
+        "browser_player_observations": 4,
+        "banners": 0,
+        "event_acceptance": "BLOCKED",
+        "sha256": "f55bce15ac587017a45577c118a3b229bb4c7360641ee25ee1be01f017173e38",
+        "after_stop": {
+          "at": "2026-12-16T09:32:04.936+00:00",
+          "same_room_as_first": true,
+          "clients": [
+            "PC",
+            "H5"
+          ],
+          "state": 3,
+          "cleared_timer": true,
+          "browser_player_observations": 4,
+          "banners": 0,
+          "event_acceptance": "BLOCKED",
+          "sha256": "e094982b4d312c2f760f2561366f27e1e85f9150416a1ced4b2e08a5caa608d4"
+        }
+      },
+      "live_transport": {
+        "match": "pxwrxlhl15o9ryk",
+        "together": "8c8a35dad941a90e39338f493b6efe6c438ae11a5289df6d84fefcd7e93846bb",
+        "observers": {
+          "pc": {
+            "observed_at": "2026-12-16T16:40:19.821+08:00",
+            "method": "click",
+            "match_bound": true,
+            "logged_in": true,
+            "sdk_http": 200,
+            "license_http": 200,
+            "video_frames": 0,
+            "ready_state": 0,
+            "first_request_failure": "net::ERR_CERT_DATE_INVALID",
+            "background_then_foreground": true,
+            "frames_after_foreground": 0,
+            "sha256": "9bf175b3fd6a2c5b21c23f22054a256f73094c9cac9d1464bd0998b8aa975f53",
+            "observation_sha256": "531d016d89835da276d70b3461dc2137e4784b14f0316d948ec4affc2bc70fcd",
+            "verified_credential_release": "60e594374baae2ceee3a91e43a839d71e3c058de47715a6a68c25bff20ede60d",
+            "dual_session_release": "cf8c39d29b9e6fd3ae9f221f2ddd4ee2aa4d153777af74311c538cf0df8cd93b"
+          },
+          "h5": {
+            "observed_at": "2026-12-16T16:41:31.614+08:00",
+            "method": "tap",
+            "match_bound": true,
+            "logged_in": true,
+            "sdk_http": 200,
+            "license_http": 200,
+            "video_frames": 0,
+            "ready_state": 0,
+            "first_request_failure": "net::ERR_CERT_DATE_INVALID",
+            "background_then_foreground": true,
+            "frames_after_foreground": 0,
+            "sha256": "e6a3f225c8d1f5ea2432c6a9671d539ea6460cf98600a05f4de237b334942035",
+            "observation_sha256": "61438026abbf3574f6930cd331e6c28aa1b531e9c73a7caab5c951366400c006",
+            "verified_credential_release": "b1b691a307e7a56e3f2ebe2c613da8adc9393dd7684f32e4942e304eaba222da",
+            "dual_session_release": "ceb508daeb05bd089ba6e4530c496f91d2a5aede5b6179992097e8e14ea95ebb"
+          }
+        },
+        "candidate_inventory": "4bb217379edbdaad4ac011ca5bdebfccf60d27aef3074f30ebfb61a9bf5aa17a",
+        "sampled": 11,
+        "with_single_stream": 5,
+        "unauthenticated_checks": {
+          "hls_certificate_failure": 5,
+          "flv_http_403": 5,
+          "sha256": {
+            "pxwrxlhl15o9ryk": "8e63865f6f0b1e186c58bdb522a7e6ea1f3c1329575b847aebbd2306784f44e5",
+            "dn1m1gh9e2zzmoe": "75e11f82c453c5a0fb37169475b9cebb83893469e9d105af68fadbeaf17786fe",
+            "y39mp1hd5znomoj": "37051bc65411e1b61bcb4ee7371b0f80324050df0feba9eba60fc976df1ef0f6",
+            "x7lm7phj1y9pm2w": "ed165184f6e341aebaca10fcef769b2b66a1c4e4782e8258baf132004bc7e563",
+            "4wyrn4hyexnpq86": "63479bff288ebb32c0c7e5bf08299127e2d11937908b5dc738376d665e86b1df"
+          },
+          "certificate_reason": "certificate has expired",
+          "tls_verify_code": 10,
+          "diagnosed": "2026-12-16T08:58:53+00:00",
+          "tls_evidence_sha256": "8aaba713cba71cf8dd78515db5811263f1fdde62b0bfd15b93651da1baff25ab"
+        },
+        "playback": "BLOCKED",
+        "native_tested": false
+      }
+    },
+    "operation_log": {
+      "exact_records": 0,
+      "operator_filtered": true,
+      "session_closed": true,
+      "sha256": "f58be4307a2f807a8084715e2ad34a74a2dd3d50616b2eb20ded4c37bfb52c94",
+      "follow_up": {
+        "activities": [
+          389,
+          390
+        ],
+        "filter": "operator_and_match_id",
+        "exact_records": 0,
+        "session_closed": true,
+        "sha256": "ce36589af15efab303d15b1a43177d8005150349468b1313f9c73ae7ff3b77cc"
+      }
+    }
+  }
+}

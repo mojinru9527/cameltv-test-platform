@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable, Mapping
@@ -243,7 +244,7 @@ class BoundToolRegistry(ToolRegistry):
                     {"project_id": self._project_id, "tool": tool_name},
                 )
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("Tool availability metric unavailable")
             raise ToolUnavailable(f"工具无真实实现: {tool_name}")
         return self._wrap(str(agent_key), spec)
 

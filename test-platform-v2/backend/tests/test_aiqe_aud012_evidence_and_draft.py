@@ -8,14 +8,15 @@
 """
 from __future__ import annotations
 
-import hashlib
 import io
 import json
+import struct
 import zipfile
+import zlib
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aiqe.models.run import NodeRun, RunAssertionResult, StepAttempt, TestRun
@@ -139,7 +140,7 @@ def test_parse_ref_rejects_unknown_prefix():
 
 
 def test_resolves_existing_refs_in_scope(db_session):
-    run, node, attempt, assertion = _run_with_failure(db_session)
+    run, node, attempt, _ = _run_with_failure(db_session)
     event_id = _event(db_session, run)
     refs = [
         f"node:{node.id}",
@@ -259,7 +260,7 @@ def test_draft_redacts_secrets(db_session):
 
 # ── 3. 复现包 ───────────────────────────────────────────
 def test_bundle_contains_required_sections_and_no_secret(db_session):
-    run, node, attempt, _assertion = _run_with_failure(db_session, key="RUN-REPRO-4")
+    run, node, _, _ = _run_with_failure(db_session, key="RUN-REPRO-4")
     event_id = _event(db_session, run)
     draft = build_defect_draft(
         db_session,
@@ -370,3 +371,42 @@ def test_api_rejects_invalid_evidence_and_cross_project(db_session):
         from app.main import app
 
         app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("initial", ["PASSED", "FAILED"])
+def test_text_evidence_cannot_fall_back_to_raw_bytes(monkeypatch, caplog, initial):
+    from app.aiqe.schemas.contracts import EvidenceFile
+    from app.aiqe.services import execution_service
+    from app.aiqe.services.node_executor import NodeExecution
+
+    def reject(*args, **kwargs):
+        raise ValueError("unfiltered-private-record")
+
+    saved = []
+    monkeypatch.setattr(execution_service, "_upload_text_artifact", reject)
+    monkeypatch.setattr(execution_service, "put_artifact", lambda *args, **kwargs: saved.append(kwargs))
+    file = EvidenceFile(name="dom.html", artifact_type="dom", content=b"unfiltered-private-record")
+    execution = NodeExecution(status=initial, evidence=[file])
+    ids = execution_service.persist_execution_evidence(
+        None, run=SimpleNamespace(source_type="manual"), node=None, attempt=None, execution=execution,
+    )
+    assert not saved and not ids
+    assert execution.status == ("BLOCKED" if initial == "PASSED" else "FAILED")
+    assert execution.detail["evidence_errors"] == ["ARTIFACT_NOT_PERSISTED"]
+    assert "unfiltered-private-record" not in caplog.text
+
+
+def test_sports_screenshot_checks_compressed_metadata_and_rejects_truncation():
+    from app.services.execution_evidence_store import EvidenceStoreError
+    from app.services.sports_qa_png import SIGNATURE, scan_png
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+    image = chunk(b"IDAT", zlib.compress(bytes(4))) + chunk(b"IEND", b"")
+    assert scan_png(header + image) == []
+    note = chunk(b"zTXt", b"Comment\x00\x00" + zlib.compress(b"private-test-value"))
+    assert scan_png(header + note + image, known_secrets=["private-test-value"])
+    with pytest.raises(EvidenceStoreError):
+        scan_png(header + image[:-2])

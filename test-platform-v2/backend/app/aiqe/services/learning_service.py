@@ -15,6 +15,7 @@ V1.6.2（FIX-006）加固：
 """
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -285,7 +286,7 @@ def evaluate_candidate(
                 {"project_id": row.project_id, "reason": str(reasons[0] if reasons else "REJECT")[:40]},
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Benchmark rejection metric unavailable")
     row.updated_at = datetime.now(UTC)
     db.flush()
     return row
@@ -480,7 +481,7 @@ def publish_candidate(
 
         metrics_registry.inc("aiqe_learning_publish_total", {"project_id": row.project_id})
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Learning publication metric unavailable")
     db.flush()
     return pattern
 
@@ -498,7 +499,7 @@ def revoke_candidate(
 
         metrics_registry.inc("aiqe_learning_rollback_total", {"project_id": row.project_id})
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("Learning rollback metric unavailable")
     row.approval_reason = str(reason or row.approval_reason or "")[:500]
     pattern = db.scalar(
         select(BugPattern).where(BugPattern.source_candidate_id == row.id)

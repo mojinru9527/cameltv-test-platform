@@ -1,4 +1,4 @@
-"""FIX-013 / FIX-014 治理整改集成测试。
+"""FIX-013 / FIX-014 历史治理规则回归与现行主干检查。
 
 FIX-013：AIQE 专项聚合门禁纳入 Main Ruleset
 - ``check_branch_protection.py --check`` 精确校验 4 个 required context（含
@@ -15,6 +15,7 @@ FIX-014：验收记录绑定真实 GitHub Reviewer 身份
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -26,7 +27,8 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO_ROOT / "scripts/aiqe"
-WORKFLOW_PATH = REPO_ROOT / ".github/workflows/aiqe-v16-gates.yml"
+WORKFLOW_PATH = REPO_ROOT / "docs/aiqe/v1.6/governance/history/aiqe-v16-gates.yml"
+CURRENT_GATE = REPO_ROOT / ".github/workflows/main-quality-gate.yml"
 CHECK_BRANCH_PROTECTION = SCRIPTS / "check_branch_protection.py"
 UPDATE_BRANCH_PROTECTION = SCRIPTS / "update_branch_protection.py"
 ACCEPTANCE_RECORDS = SCRIPTS / "acceptance_records.py"
@@ -57,6 +59,31 @@ ACCEPTANCE = _load("governance_acceptance_records", ACCEPTANCE_RECORDS)
 
 WORKFLOW = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 JOBS = WORKFLOW["jobs"]
+
+
+def test_pre_slimming_governance_workflow_is_the_pinned_historical_version():
+    # Last version before 285f095. This fixture cannot assert current GitHub checks or product acceptance.
+    content = WORKFLOW_PATH.read_text(encoding="utf-8").encode()
+    assert hashlib.sha256(content).hexdigest() == "37031b0aa5d5c451421be8d34ea35a6b6891ac28915a75d58b4b20f524bb222d"
+
+
+def test_active_main_gate_covers_both_clients_and_qa_guards():
+    active = yaml.safe_load(CURRENT_GATE.read_text(encoding="utf-8"))
+    triggers = active["on"] if "on" in active else active[True]
+    assert "main" in triggers["pull_request"]["branches"]
+    jobs = active["jobs"]
+    for job, checks in {
+        "backend-clean-checkout": [
+            "pytest", "test_qa_agent_live_moderation.py", "test_qa_agent_event_verification.py",
+            "test_qa_agent_news_visibility.py", "test_qa_agent_live_contracts.py", "test_route_layer_orm_ban.py",
+        ],
+        "frontend-clean-checkout": ["tsc -b", "vitest run", "vite build"],
+    }.items():
+        assert not jobs[job].get("continue-on-error") and "if" not in jobs[job]
+        commands = "\n".join(s.get("run", "") for s in jobs[job]["steps"]
+                             if not s.get("continue-on-error") and "if" not in s)
+        for check in checks:
+            assert check in commands
 
 
 def _validators():
@@ -162,7 +189,7 @@ def test_check_requires_exact_aiqe_context():
     errors = CHECK.validate(missing_aiqe)
     assert any(branch_validator.AIQE_AGGREGATE_CHECK in item for item in errors), errors
 
-    extra = _payload(branch_validator, required_checks=checks + ["额外观察检查"])
+    extra = _payload(branch_validator, required_checks=[*checks, "额外观察检查"])
     assert CHECK.validate(extra) == []
 
 
@@ -265,7 +292,6 @@ def test_capture_records_ruleset_detail_sources_and_snapshot(monkeypatch):
 
 
 def test_capture_requires_token(monkeypatch):
-    branch_validator, _ = _validators()
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("GH_TOKEN", raising=False)
     try:

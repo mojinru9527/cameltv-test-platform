@@ -114,6 +114,37 @@ def test_collect_changes_builds_symbols_routes_components(repo):
     assert "auth:module" in components
 
 
+def test_batch_diff_preserves_renames_utf8_binary_and_pinned_source(repo, monkeypatch):
+    path, _, base = repo
+    _git(path, "mv", "app/api.py", "app/比赛 详情.py")
+    _git(path, "rm", "app/auth.py")
+    (path / "图片.dat").write_bytes(b"\x00\x01\xff\x00")
+    (path / "说明.md").write_text("用例\n", encoding="utf-8")
+    for i in range(35):
+        (path / f"例子{i}.ts").write_text(f"export function test{i}() {{}}\n", encoding="utf-8")
+    _git(path, "add", ".")
+    _git(path, "commit", "-q", "-m", "batch")
+    head = _git(path, "rev-parse", "HEAD")
+    (path / "例子1.ts").write_text("export const uncommitted = 2", encoding="utf-8")
+    calls = []
+    run = subprocess.run
+
+    def tracked(args, **kwargs):
+        calls.append(args[3])
+        return run(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", tracked)
+    files, symbols, routes, _, components = collect_changes(str(path), base, head)
+    by_path = {item.path: item for item in files}
+    assert by_path["app/比赛 详情.py"].status.startswith("R")
+    assert by_path["例子1.ts"].added == 1
+    assert by_path["图片.dat"].added == by_path["图片.dat"].removed == 0
+    assert by_path["app/auth.py"].status == "D" and "app/auth.py" not in symbols
+    assert "GET /sports/matches" in routes and "说明:module" in components
+    assert symbols["例子1.ts"] == ["test1"] and symbols["例子34.ts"] == ["test34"]
+    assert calls == ["diff", "cat-file", "cat-file"]
+
+
 # ── 2. 强制集合 + AI 不可删除 ───────────────────────────
 def _seed_contract_cases(db):
     contract = RequirementContract(

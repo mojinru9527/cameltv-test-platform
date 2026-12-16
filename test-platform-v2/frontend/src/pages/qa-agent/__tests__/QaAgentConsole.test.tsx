@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   fetchQaPacks: vi.fn(),
+  createQaSchedule: vi.fn(),
+  fetchQaPackDetail: vi.fn(),
   fetchQaRuns: vi.fn(),
   fetchQaRunDetail: vi.fn(),
   fetchQaKnowledgeOverview: vi.fn(),
@@ -24,6 +26,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/api/qaAgent', () => ({
   fetchQaPacks: (...a: unknown[]) => mocks.fetchQaPacks(...a),
+  fetchQaPackDetail: (...a: unknown[]) => mocks.fetchQaPackDetail(...a),
+  createQaSchedule: (...a: unknown[]) => mocks.createQaSchedule(...a),
+  fetchQaAccounts: async () => [],
+  fetchQaSchedules: async () => [],
+  syncQaLanhu: async () => ({ jobs: [] }),
   fetchQaRuns: (...a: unknown[]) => mocks.fetchQaRuns(...a),
   fetchQaRunDetail: (...a: unknown[]) => mocks.fetchQaRunDetail(...a),
   fetchQaKnowledgeOverview: (...a: unknown[]) => mocks.fetchQaKnowledgeOverview(...a),
@@ -47,7 +54,9 @@ vi.mock('sonner', () => ({
   toast: { success: mocks.toastSuccess, warning: mocks.toastWarning, error: mocks.toastError },
 }))
 
+vi.mock('@/pages/schedule', () => ({ default: () => null }))
 const { default: TasksPage } = await import('../TasksPage')
+const { default: ProjectSetupPage } = await import('../ProjectSetupPage')
 
 describe('TasksPage（资深测试 AI Agent 任务中心 V4.5）', () => {
   beforeEach(() => {
@@ -64,7 +73,7 @@ describe('TasksPage（资深测试 AI Agent 任务中心 V4.5）', () => {
         suite_count: 3,
         suites: [
           { suite_id: 'admin-66-menus', name: '运营后台 16 域 66 菜单批量自动巡检（L0）', description: '全量后台巡检', category: 'patrol', risk_level: 'L0', environment: 'test', step_count: 1, tags: ['admin', '66-menus'] },
-          { suite_id: 'prod-check', name: '生产只读巡检（L2）', description: '需人工确认', category: 'i18n', risk_level: 'L2', environment: 'prod_readonly', step_count: 1, tags: ['prod'] },
+          { suite_id: 'prod-check', name: '生产只读巡检（L2）', description: '需人工确认', category: 'i18n', risk_level: 'L2', environment: 'prod_readonly', template_hash: 'd'.repeat(64), step_count: 1, tags: ['prod'] },
           { suite_id: 'l1-mock-hidden', name: '模拟离线套件', description: '仅本地单测', category: 'regression', risk_level: 'L1', environment: 'test', step_count: 2, tags: ['l1', 'local-mock-only'] },
         ],
         db_bound: true,
@@ -139,8 +148,89 @@ describe('TasksPage（资深测试 AI Agent 任务中心 V4.5）', () => {
     await waitFor(() => expect(mocks.launchQaRun).toHaveBeenCalledWith(expect.objectContaining({ suite_id: 'admin-66-menus' })))
 
     fireEvent.click(buttons[1])
-    await waitFor(() => expect(screen.getByText(/L2 受控写操作确认/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/L2 高风险任务确认/)).toBeTruthy())
     expect(mocks.launchQaRun).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchQaKnowledgeOverview).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchQaRunDetail).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '确认并立即执行' }))
+    await waitFor(() => expect(mocks.launchQaRun).toHaveBeenLastCalledWith(
+      expect.objectContaining({ human_confirmed: true, template_hash: 'd'.repeat(64), suite_id: 'prod-check' }),
+    ))
+  })
+
+  it('计划绑定完整指令，改动球类后必须重新预览，不能截断尾部条件', async () => {
+    const response = {
+      executed: false, requires_confirm: false, runs: [],
+      plan: {
+        intent: 'verify', summary: '同一篇稿件逐端核验', plan_digest: 'a'.repeat(64),
+        plan_steps: ['主站投放检查'], selected_suite_ids: ['cross-end-sync'], risk_level: 'L0', ai_used: false,
+      },
+    }
+    mocks.nlDispatchQa.mockResolvedValue(response)
+    render(<MemoryRouter><TasksPage /></MemoryRouter>)
+    const input = await screen.findByLabelText('业务核验目标')
+    const preview = screen.getByRole('button', { name: '多套件规划' })
+    const prompt = '主站资讯' + '测试'.repeat(300) + '篮球'
+    fireEvent.change(input, { target: { value: prompt } })
+    fireEvent.click(preview)
+    const start = await screen.findByRole('button', { name: '按此计划执行套件' })
+    expect(mocks.nlDispatchQa).toHaveBeenCalledWith(expect.objectContaining({ instruction: prompt, execute: false }))
+    fireEvent.change(input, { target: { value: prompt.replace('篮球', '足球') } })
+    expect(document.contains(start)).toBe(false)
+    fireEvent.click(preview)
+    fireEvent.click(await screen.findByRole('button', { name: '按此计划执行套件' }))
+    await waitFor(() => expect(mocks.nlDispatchQa).toHaveBeenLastCalledWith(
+      expect.objectContaining({ plan_digest: response.plan.plan_digest, execute: true, instruction: prompt.replace('篮球', '足球') }),
+    ))
+    fireEvent.change(input, { target: { value: '稿'.repeat(1601) } })
+    expect((preview as HTMLButtonElement).disabled).toBe(true)
+    expect((input as HTMLInputElement).value).toHaveLength(1601)
+    expect(screen.getByRole('alert').textContent).toMatch(/超过 1600/)
+  })
+
+  it('多条运行中的记录只发一次批量轮询，完成后停止刷新', async () => {
+    const makeRuns = (status: string) => ['job-1', 'job-2'].map(id => ({
+      id, suite_id: 'cross-end-sync', suite_name: '资讯 ' + id, mode: 'suite', status,
+      outcome: status === 'RUNNING' ? 'NOT_RUN' : 'PASS', total_cases: 1, passed_cases: 0, failed_cases: 0,
+      blocked_cases: 0, cases: [], artifacts: [], summary: {}, progress: {},
+    }))
+    mocks.fetchQaRuns.mockResolvedValueOnce(makeRuns('RUNNING')).mockResolvedValue(makeRuns('COMPLETED'))
+    render(<MemoryRouter><TasksPage /></MemoryRouter>)
+    await waitFor(() => expect(mocks.fetchQaRuns).toHaveBeenCalledTimes(2), { timeout: 3500 })
+    expect(mocks.fetchQaRuns).toHaveBeenLastCalledWith({ run_ids: 'job-1,job-2', limit: 100 }, expect.any(AbortSignal))
+    expect(mocks.fetchQaRunDetail).not.toHaveBeenCalled()
+    expect(screen.queryByText('执行中 RUNNING')).toBeNull()
+  })
+
+  it('巡检授权绑定当前环境和模板，变更轮次或套件时清除确认', async () => {
+    const [pack] = await mocks.fetchQaPacks()
+    mocks.fetchQaPackDetail.mockResolvedValue({
+      ...pack, sources: { business_rules: [] },
+      suites: [...pack.suites, { suite_id: 'event', name: '需要具体事件', tags: ['requires-event'] }],
+    })
+    render(<MemoryRouter initialEntries={['/?tab=schedule']}><ProjectSetupPage /></MemoryRouter>)
+    await screen.findByRole('option', { name: /生产只读巡检/ })
+    expect(screen.queryByRole('option', { name: /模拟离线|需要具体事件/ })).toBeNull()
+    const change = (value: string) => fireEvent.change(screen.getByLabelText('巡检套件'), { target: { value } })
+    const button = screen.getByRole('button', { name: '新建定时巡检' }) as HTMLButtonElement
+    const confirm = () => screen.getByRole('checkbox', { name: /确认 prod_readonly 环境的 L2 巡检授权/ })
+    change('prod-check')
+    expect(button.disabled).toBe(true)
+    fireEvent.click(confirm())
+    expect(button.disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText(/最大轮次/), { target: { value: '2' } })
+    expect(button.disabled).toBe(true)
+    fireEvent.click(confirm())
+    change('admin-66-menus')
+    change('prod-check')
+    expect(button.disabled).toBe(true)
+    fireEvent.click(confirm())
+    fireEvent.click(button)
+    await waitFor(() => expect(mocks.createQaSchedule).toHaveBeenCalledWith(expect.objectContaining({
+      suite_id: 'prod-check', environment: 'prod_readonly', template_hash: 'd'.repeat(64),
+      human_confirmed: true, max_runs: 2,
+    })))
+    await waitFor(() => expect(button.disabled).toBe(true))
   })
 
   it('支持环境预检与 V4.5 新需求两段式拆点确认执行', async () => {

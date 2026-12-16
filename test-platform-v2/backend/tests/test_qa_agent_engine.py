@@ -4,7 +4,6 @@ and Multimodal Vision Diagnosis."""
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.db import Base
+from app.core.exceptions import APIException
 from app.models.defect import Defect
 from app.models.project import Project
 from app.models.user import User
@@ -94,7 +94,10 @@ def test_risk_tiered_autonomy_l0_l1_l2_and_prod_guard():
             "name": "Bad pay check",
             "risk_level": "L0",
             "environment": "test",
-            "steps": [{"id": "P1", "title": "Pay", "kind": "http", "url": "https://camel-test5.elelive.cn/pay/order", "method": "GET"}],
+            "steps": [{
+                "id": "P1", "title": "Pay", "kind": "http",
+                "url": "https://camel-test5.elelive.cn/pay/order", "method": "GET",
+            }],
         }
     )
     d_bad = evaluate_autonomy(camel, bad_suite, environment="test")
@@ -108,7 +111,10 @@ def test_risk_tiered_autonomy_l0_l1_l2_and_prod_guard():
             "name": "Write no teardown",
             "risk_level": "L1",
             "environment": "test",
-            "steps": [{"id": "W1", "title": "Fav", "kind": "http", "risk_level": "L1", "url": "https://camel-test5.elelive.cn/camel-service/fav/add", "method": "POST"}],
+            "steps": [{
+                "id": "W1", "title": "Fav", "kind": "http", "risk_level": "L1",
+                "url": "https://camel-test5.elelive.cn/camel-service/fav/add", "method": "POST",
+            }],
         }
     )
     d_l1_bad = evaluate_autonomy(camel, l1_no_td, environment="test")
@@ -122,14 +128,22 @@ def test_risk_tiered_autonomy_l0_l1_l2_and_prod_guard():
             "name": "Write with teardown",
             "risk_level": "L1",
             "environment": "test",
-            "steps": [{"id": "W1", "title": "Fav", "kind": "http", "risk_level": "L1", "url": "https://camel-test5.elelive.cn/camel-service/fav/add", "method": "POST"}],
-            "teardown_steps": [{"id": "T1", "title": "Unfav", "kind": "http", "url": "https://camel-test5.elelive.cn/camel-service/fav/remove", "method": "POST"}],
+            "steps": [{
+                "id": "W1", "title": "Fav", "kind": "http", "risk_level": "L1",
+                "url": "https://camel-test5.elelive.cn/camel-service/fav/add", "method": "POST",
+            }],
+            "teardown_steps": [{
+                "id": "T1", "title": "Unfav", "kind": "http",
+                "url": "https://camel-test5.elelive.cn/camel-service/fav/remove", "method": "POST",
+            }],
         }
     )
     d_l1_pending = evaluate_autonomy(camel, l1_ok, environment="test")
     assert d_l1_pending.allowed is False
     assert d_l1_pending.approval_status == "PENDING"
-    d_l1_reused = evaluate_autonomy(camel, l1_ok, environment="test", approved_template_hashes={d_l1_pending.template_hash})
+    d_l1_reused = evaluate_autonomy(
+        camel, l1_ok, environment="test", approved_template_hashes={d_l1_pending.template_hash}
+    )
     assert d_l1_reused.allowed is True
     assert d_l1_reused.approval_status == "APPROVED"
 
@@ -139,10 +153,14 @@ def test_risk_tiered_autonomy_l0_l1_l2_and_prod_guard():
     assert any("PROD_WRITE_FORBIDDEN" in r for r in d_prod_write.blocked_reasons)
 
     # L2 prod readonly -> PENDING until human_confirmed
-    d_prod_ro = evaluate_autonomy(camel, camel.suites["multi-site-i18n"], environment="prod_readonly", human_confirmed=False)
+    d_prod_ro = evaluate_autonomy(
+        camel, camel.suites["multi-site-i18n"], environment="prod_readonly", human_confirmed=False
+    )
     assert d_prod_ro.risk_level == "L2"
     assert d_prod_ro.allowed is False
-    d_prod_ro_ok = evaluate_autonomy(camel, camel.suites["multi-site-i18n"], environment="prod_readonly", human_confirmed=True)
+    d_prod_ro_ok = evaluate_autonomy(
+        camel, camel.suites["multi-site-i18n"], environment="prod_readonly", human_confirmed=True
+    )
     assert d_prod_ro_ok.allowed is True
 
 
@@ -159,14 +177,24 @@ def test_batch_patrols_admin_66_menus_matrix_and_ads_compliance(tmp_path, monkey
         if "camel-admintest5" in url:
             return httpx.Response(200, json={"code": 0, "data": {"records": [{"id": 1}]}})
         if "/account-service/ee/ads/activity/get" in url:
+            assert request.method == "POST" and request.headers.get("deviceId")
+            assert json.loads(request.content)["displayPage"] == "INDEX"
             return httpx.Response(
                 200,
                 json={
-                    "code": 0,
-                    "data": [
-                        {"img": "https://livecdn.cameltv.live/ok-banner.png", "jump": "https://bestfungamestoday.com/promo"},
-                        {"img": "https://livecdn.cameltv.live/broken.png"},
-                    ],
+                    "status": 200,
+                    "data": {
+                        "displayPage": "INDEX",
+                        "adPagePositionData": {
+                            "front": [
+                                {
+                                    "img": "https://livecdn.cameltv.live/ok-banner.png",
+                                    "jump": "https://bestfungamestoday.com/promo",
+                                },
+                                {"img": "https://livecdn.cameltv.live/broken.png"},
+                            ],
+                        },
+                    },
                 },
             )
         if "broken.png" in url:
@@ -175,25 +203,32 @@ def test_batch_patrols_admin_66_menus_matrix_and_ads_compliance(tmp_path, monkey
             return httpx.Response(200)
         if "/ar" in url:
             # Missing dir="rtl" AND has undefined iframe on Arabic to prove detector catches real issues!
-            return httpx.Response(200, text='<html><head><title>Camel AR</title></head><body><iframe src="https://undefined/xyz"></iframe></body></html>')
+            return httpx.Response(
+                200,
+                text='<html><head><title>Camel AR</title></head>'
+                     '<body><iframe src="https://undefined/xyz"></iframe></body></html>',
+            )
         return httpx.Response(200, text="<html><head><title>Camel Live</title></head><body>OK</body></html>")
 
     transport = httpx.MockTransport(handler)
-    fake_browser = lambda url, **kw: {
-        "final_url": url,
-        "http_status": 200,
-        "title": "Camel Live",
-        "dir": "ltr",
-        "text": "Camel Live Football",
-        "console_errors": [],
-        "failed_requests": [],
-        "popups": ["https://bc.game/bonus"],
-        "forbidden_popups": ["https://bc.game/bonus"],
-        "undefined_iframes": ["https://undefined/abc"],
-        "visible_selectors": {},
-        "occluded_selectors": ["button"],
-        "screenshot_png": TINY_PNG,
-    }
+
+    def fake_browser(url, **kw):
+        return {
+            "final_url": url,
+            "http_status": 200,
+            "title": "Camel Live",
+            "dir": "ltr",
+            "text": "Camel Live Football",
+            "console_errors": [],
+            "failed_requests": [],
+            "popups": ["https://bc.game/bonus"],
+            "forbidden_popups": ["https://bc.game/bonus"],
+            "undefined_iframes": ["https://undefined/abc"],
+            "visible_selectors": {},
+            "occluded_selectors": ["button"],
+            "screenshot_png": TINY_PNG,
+        }
+
     runner = DeclarativeScenarioRunner(
         http_client_factory=lambda t: httpx.Client(transport=transport, timeout=t),
         browser_visitor=fake_browser,
@@ -219,7 +254,10 @@ def test_batch_patrols_admin_66_menus_matrix_and_ads_compliance(tmp_path, monkey
     res_ads = runner.run_suite(camel, camel.suites["ads-compliance"], run_id="run-ads")
     assert res_ads.outcome == "FAIL"
     detail = res_ads.cases[0]["detail"]
+    assert detail["catalog"]["assets_checked"] == 2
     assert any("broken.png" in x for x in detail["broken_assets"])
+    assert "bestfungamestoday.com" in detail["forbidden_hits"]
+    assert not any("bestfungamestoday.com" in url for url in visited_urls)
     assert any("bc.game" in x for x in detail["forbidden_hits"])
     assert any("button" in x for x in detail["occluded_hits"])
     assert any(a["mime_type"] == "image/png" for a in res_ads.artifacts)
@@ -391,7 +429,10 @@ def test_phase3_swagger_diff_ai_compile_sandbox_promote_and_multimodal_diagnosis
 
     # 5. Multimodal diagnosis with actual PNG screenshot sent to Gemini + L2 Defect submit
     fail_runner = DeclarativeScenarioRunner(
-        http_client_factory=lambda t: httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"code": 0, "data": []})), timeout=t),
+        http_client_factory=lambda t: httpx.Client(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"code": 0, "data": []})),
+            timeout=t,
+        ),
         browser_visitor=lambda url, **kw: {
             "final_url": url,
             "http_status": 200,
@@ -426,12 +467,13 @@ def test_phase3_swagger_diff_ai_compile_sandbox_promote_and_multimodal_diagnosis
     assert calls[-1]["images"] and len(calls[-1]["images"]) == 1
 
     # L2 human confirmation guard on defect submit
-    with pytest.raises(Exception):
+    with pytest.raises(APIException, match=r"^L2_CONFIRM_REQUIRED:") as confirmation:
         service.create_defect_for_run(
             db_session, project_id=1, user_id=1, run_id=run_ads["id"],
             title=diag["defect_draft"]["title"], description=diag["defect_draft"]["description"],
             severity="P0", human_confirmed=False,
         )
+    assert confirmation.value.http_status == 422
     defect = service.create_defect_for_run(
         db_session, project_id=1, user_id=1, run_id=run_ads["id"],
         title=diag["defect_draft"]["title"], description=diag["defect_draft"]["description"],
@@ -467,6 +509,7 @@ def test_alembic_migration_upgrade_downgrade_upgrade(tmp_path):
             tables_down = set(sa_inspect(conn).get_table_names())
             assert not ({"qa_agent_packs", "qa_agent_runs", "qa_agent_generated_cases"} & tables_down)
             mod.upgrade()
-            assert {"qa_agent_packs", "qa_agent_runs", "qa_agent_generated_cases"} <= set(sa_inspect(conn).get_table_names())
+            tables_recreated = set(sa_inspect(conn).get_table_names())
+            assert {"qa_agent_packs", "qa_agent_runs", "qa_agent_generated_cases"} <= tables_recreated
     engine.dispose()
 

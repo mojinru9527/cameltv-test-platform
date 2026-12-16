@@ -14,11 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-$requiredChecks = @(
-    "AI/Git 交付策略",
-    "后端全新检出与全量回归",
-    "前端全新检出与全量回归"
-)
+. (Join-Path $PSScriptRoot "pr-status-checks.ps1")
 
 function Invoke-CheckedGit {
     param([string]$Path, [string[]]$Arguments)
@@ -38,7 +34,8 @@ function Invoke-CheckedGh {
     $previousEncoding = [Console]::OutputEncoding
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     try {
-        $output = @(& gh @Arguments 2>&1)
+        # gh 可在成功时向 stderr 打印等待评审的提示。只解析 stdout 中的 JSON。
+        $output = @(& gh @Arguments)
     }
     finally {
         [Console]::OutputEncoding = $previousEncoding
@@ -105,19 +102,34 @@ foreach ($entry in @($metadata.scope)) {
 
 $prArguments = @("pr", "view")
 if ($PrNumber) { $prArguments += [string]$PrNumber }
-$prArguments += @("--json", "number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup,files,url")
+$prArguments += @("--json", "number,state,isDraft,baseRefName,baseRefOid,headRefName,headRefOid,mergeStateStatus,statusCheckRollup,changedFiles,files,url")
 $pr = Invoke-CheckedGh -Arguments $prArguments | ConvertFrom-Json
 if ($pr.state -ne "OPEN") { throw "PR #$($pr.number) must be OPEN for delivery audit; state=$($pr.state)." }
 if ($pr.baseRefName -ne "main") { throw "PR base '$($pr.baseRefName)' must be 'main'." }
+if ($pr.baseRefOid -ne (@(Invoke-CheckedGit -Path $root -Arguments @("rev-parse", "origin/main")))[0].Trim()) {
+    throw "PR base changed since fetch. Recheck origin/main before auditing."
+}
 if ($pr.headRefName -ne $branch) { throw "PR head '$($pr.headRefName)' does not match current branch '$branch'." }
 if ($pr.headRefOid -ne $head) { throw "PR head SHA '$($pr.headRefOid)' does not match local/remote HEAD '$head'." }
 
-$outOfScope = @($pr.files | Where-Object { -not (Test-PathInScope -Path $_.path -Scope $scope) } | ForEach-Object { $_.path })
+$repoName = (Invoke-CheckedGh -Arguments @("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")).Trim()
+$paths = @($pr.files | ForEach-Object { $_.path })
+if ($paths.Count -ne $pr.changedFiles) {
+    # gh pr view 可能只返回前 100 个文件。逐行 JSON 编码保留路径中的特殊字符。
+    $rawPaths = Invoke-CheckedGh -Arguments @("api", "repos/$repoName/pulls/$($pr.number)/files?per_page=100",
+        "--paginate", "--jq", ".[] | .filename | @json")
+    $paths = @($rawPaths -split "\r?\n" | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+}
+$uniquePaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($path in $paths) { [void]$uniquePaths.Add($path) }
+if ($paths.Count -ne $pr.changedFiles -or $uniquePaths.Count -ne $pr.changedFiles) {
+    throw "PR file list incomplete or duplicated. Expected $($pr.changedFiles), got $($uniquePaths.Count) unique paths."
+}
+$outOfScope = @($paths | Where-Object { -not (Test-PathInScope -Path $_ -Scope $scope) })
 if ($outOfScope.Count -gt 0) {
     throw "PR contains file(s) outside declared worktree scope: $($outOfScope -join ', ')"
 }
 
-$repoName = (Invoke-CheckedGh -Arguments @("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")).Trim()
 $repository = Invoke-CheckedGh -Arguments @("api", "repos/$repoName") | ConvertFrom-Json
 if ($repository.default_branch -ne "main") { throw "Repository default branch must be main." }
 if (-not $repository.allow_squash_merge -or $repository.allow_merge_commit -or $repository.allow_rebase_merge) {
@@ -125,20 +137,19 @@ if (-not $repository.allow_squash_merge -or $repository.allow_merge_commit -or $
 }
 if (-not $repository.delete_branch_on_merge) { throw "Repository must delete task branches after merge." }
 
-$checkResults = @()
-foreach ($name in $requiredChecks) {
-    # statusCheckRollup 混含 CheckRun（有 name）与 StatusContext（如 Vercel，只有 context）。
-    # Set-StrictMode 下直接按 name 过滤会在 StatusContext 上抛属性不存在错误，先按属性存在性过滤。
-    $check = @($pr.statusCheckRollup | Where-Object {
-        $_.PSObject.Properties.Name -contains "name" -and $_.name -eq $name
-    } | Select-Object -Last 1)
-    $status = if ($check.Count -eq 1) { [string]$check[0].status } else { "MISSING" }
-    $conclusion = if ($check.Count -eq 1) { [string]$check[0].conclusion } else { "MISSING" }
-    $checkResults += [pscustomobject]@{ Name = $name; Status = $status; Conclusion = $conclusion }
-    if ($RequireSuccessfulChecks -and ($status -ne "COMPLETED" -or $conclusion -ne "SUCCESS")) {
-        throw "Required check '$name' is not successful: status=$status conclusion=$conclusion"
-    }
-}
+# 规则集和传统分支保护可以同时生效。查询失败时停止审计，新增但尚未上报的作业也必须检查。
+$rules = Invoke-CheckedGh -Arguments @("api", "repos/$repoName/rules/branches/main", "--paginate",
+    "--jq", '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context')
+$classic = Invoke-CheckedGh -Arguments @("api", "repos/$repoName/branches/main",
+    "--jq", '.protection.required_status_checks.contexts[]?')
+$required = @((@($rules) + @($classic)) -split "\r?\n" | Where-Object { $_ })
+# main 在 #649 退役了独立交付工作流。若基线或本次提交仍有该文件，继续要求其回执。
+$deliveryWorkflow = ".github/workflows/ai-delivery-policy.yml"
+$deliveryFiles = @(foreach ($revision in @("origin/main", $head)) {
+    Invoke-CheckedGit -Path $root -Arguments @("ls-tree", "--name-only", $revision, "--", $deliveryWorkflow)
+})
+$checkResults = @(Get-PrStatusChecks -Rollup $pr.statusCheckRollup -RequiredContexts $required `
+    -HasDeliveryWorkflow:($deliveryFiles.Count -gt 0) -RequireSuccessfulChecks:$RequireSuccessfulChecks)
 
 $result = [pscustomobject]@{
     PullRequest = [int]$pr.number
@@ -150,6 +161,7 @@ $result = [pscustomobject]@{
     Branch = $branch
     Base = [string]$pr.baseRefName
     Head = $head
+    FilesChecked = $paths.Count
     Draft = [bool]$pr.isDraft
     MergeState = [string]$pr.mergeStateStatus
     Scope = $scope -join ","
@@ -157,7 +169,7 @@ $result = [pscustomobject]@{
     Checks = $checkResults
 }
 
-$result | Format-List PullRequest,Url,Workflow,Executor,StartConfirmation,CompletionConfirmation,Branch,Base,Head,Draft,MergeState,Scope,ChecksRequired
+$result | Format-List PullRequest,Url,Workflow,Executor,StartConfirmation,CompletionConfirmation,Branch,Base,Head,FilesChecked,Draft,MergeState,Scope,ChecksRequired
 $checkResults | Format-Table -AutoSize
 $result
 

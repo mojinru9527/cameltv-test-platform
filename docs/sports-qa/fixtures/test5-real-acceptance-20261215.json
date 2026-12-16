@@ -1,0 +1,985 @@
+{
+  "observed_date": "2026-12-15",
+  "scope": "Test5 diagnostics. No production changes. Repeated and incomplete runs are not counted as new cases.",
+  "state": "NOT_ACCEPTED",
+  "verified_utc": "2026-12-15T15:45:35+00:00",
+  "runs": {
+    "smoke8": {
+      "run_id": "f72422e6-0c10-4cb1-b264-7afa96e6ab10",
+      "suite": "smoke-core",
+      "outcome": "PASS",
+      "passed": 9,
+      "failed": 0,
+      "blocked": 0,
+      "artifacts": 16,
+      "artifact_set_sha256": "79467bb25b4e66025edac784bf5d7b969e080a5cef72a5c7078a392568a57b61",
+      "recorded_utc": "2026-12-15T15:25:35.339+00:00"
+    },
+    "basket6": {
+      "run_id": "186522c1-a922-49ad-8548-5ce3fd64d988",
+      "suite": "sports-channels-and-basketball",
+      "outcome": "PASS",
+      "passed": 10,
+      "failed": 0,
+      "blocked": 0,
+      "artifacts": 19,
+      "artifact_set_sha256": "c6d8b7dbbfc3e37ad645ffa168bb4d6b522f2d4c27008e66d3fa3dbaa69f14cb",
+      "recorded_utc": "2026-12-15T15:25:51.252+00:00"
+    },
+    "full6": {
+      "run_id": "6d84275f-0c7a-46e0-8db1-699558ae8858",
+      "suite": "sports-extended-27",
+      "outcome": "PASS",
+      "passed": 15,
+      "failed": 0,
+      "blocked": 0,
+      "artifacts": 30,
+      "artifact_set_sha256": "df8441ddcb6ed27f38abefa7476037afe25608b1c2309f561ca89b9fc783f34b",
+      "recorded_utc": "2026-12-15T15:26:16.394+00:00"
+    },
+    "team-scope4": {
+      "run_id": "243c6720-701c-4e53-a74a-5d4bf9657ed1",
+      "suite": "sports-extended-27",
+      "outcome": "PASS",
+      "passed": 2,
+      "failed": 0,
+      "blocked": 0,
+      "artifacts": 4,
+      "artifact_set_sha256": "fa85e6688b8435604e25c68c98408b94a1581e9faaff24616f85bcc72e8c75a1",
+      "recorded_utc": "2026-12-15T15:25:59.026+00:00"
+    },
+    "player-scope4": {
+      "run_id": "26b0c966-0d12-48ce-abb5-8dc7d20ed836",
+      "suite": "sports-extended-27",
+      "outcome": "PASS",
+      "passed": 2,
+      "failed": 0,
+      "blocked": 0,
+      "artifacts": 4,
+      "artifact_set_sha256": "56c125caaccc5653919b51529c6c06f94d698306bf0e42f1654053302891b2b8",
+      "recorded_utc": "2026-12-15T15:25:59.958+00:00"
+    },
+    "competition-scope4": {
+      "run_id": "2f504061-7565-4495-bd66-5e43c2e3d0fc",
+      "suite": "sports-extended-27",
+      "outcome": "PASS",
+      "passed": 2,
+      "failed": 0,
+      "blocked": 0,
+      "artifacts": 4,
+      "artifact_set_sha256": "85d84fcc22c12bbf0f4b996acd2a8e56cb4f2fc6f2554d85c8efcbca9c3d9531",
+      "recorded_utc": "2026-12-15T15:26:00.900+00:00"
+    },
+    "matrix2": {
+      "run_id": "56e37ef8-6cd6-4e24-929c-6d07eb7f4901",
+      "suite": "multi-site-i18n",
+      "outcome": "FAIL",
+      "passed": 0,
+      "failed": 1,
+      "blocked": 0,
+      "artifacts": 1,
+      "artifact_set_sha256": "1bba8d5c0bcf377d8e87c19ac75f40e475ebcee8d5108996ec8eba597e19d429",
+      "recorded_utc": "2026-12-15T14:46:14.112+00:00"
+    },
+    "matrix3": {
+      "run_id": "f7c158ab-12e2-4a75-a3f7-d0b9586bf59f",
+      "suite": "multi-site-i18n",
+      "outcome": "FAIL",
+      "passed": 0,
+      "failed": 1,
+      "blocked": 0,
+      "artifacts": 1,
+      "artifact_set_sha256": "1bba8d5c0bcf377d8e87c19ac75f40e475ebcee8d5108996ec8eba597e19d429",
+      "recorded_utc": "2026-12-15T14:47:10.952+00:00"
+    },
+    "matrix4": {
+      "run_id": "78b8e692-a7b5-4a5d-b29d-1314f9210597",
+      "suite": "multi-site-i18n",
+      "outcome": "FAIL",
+      "passed": 0,
+      "failed": 1,
+      "blocked": 0,
+      "artifacts": 1,
+      "artifact_set_sha256": "1bba8d5c0bcf377d8e87c19ac75f40e475ebcee8d5108996ec8eba597e19d429",
+      "recorded_utc": "2026-12-15T15:11:11.694+00:00"
+    },
+    "adspc5": {
+      "run_id": "fa10c9a1-6263-4ac9-9eb0-8a0bae02ee66",
+      "suite": "ads-compliance",
+      "outcome": "BLOCKED",
+      "passed": 0,
+      "failed": 0,
+      "blocked": 1,
+      "artifacts": 2,
+      "artifact_set_sha256": "9637ee284066c11d9f79d87a6d6ce322394cc93feed234fc13b6a23b78e31f53",
+      "recorded_utc": "2026-12-15T15:25:56.473+00:00"
+    },
+    "test5-l1-approved": {
+      "run_id": "093e4090-c4e7-48ea-8a79-3840adf8e35e",
+      "suite": "l1-test5-live-write-rollback",
+      "outcome": "BLOCKED",
+      "passed": 8,
+      "failed": 0,
+      "blocked": 1,
+      "artifacts": 22,
+      "artifact_set_sha256": "49b55428b88778eb68ca58447a19198f93e2fd57205743b9638d5d8d89d9a8ed",
+      "recorded_utc": "2026-12-15T14:13:38.553+00:00"
+    },
+    "events-real-preconditions": {
+      "run_id": "4781591d-0fe8-43cc-80b6-17891a98bc9b",
+      "suite": "business-verification",
+      "outcome": "BLOCKED",
+      "passed": 0,
+      "failed": 0,
+      "blocked": 2,
+      "artifacts": 2,
+      "artifact_set_sha256": "04c8d23241008a9c861bccee25cc43ec010da72a20f8f8b53db7aa0525483897",
+      "recorded_utc": "2026-12-15T15:20:54.421+00:00"
+    }
+  },
+  "recovery": {
+    "verified_collections": [
+      "team",
+      "competition"
+    ],
+    "logout_http": 200,
+    "probe_http": 200,
+    "logout_verified": false,
+    "slots": [
+      {
+        "role": "admin_test",
+        "status": "QUARANTINED",
+        "leased": 0,
+        "last_logout_verified": 0
+      },
+      {
+        "role": "user_test5_live",
+        "status": "QUARANTINED",
+        "leased": 0,
+        "last_logout_verified": 0
+      }
+    ],
+    "approved_template_sha256": "f8cd95a62c265a2983fbfcd0c02ca94af969059b5c8682038b90fd3704ddf87e",
+    "restore_snapshots": [
+      {
+        "operation": "L1-LIVE-TEAM-FAV-ADD",
+        "collection_refs": [
+          "60aa6cd64d640d9e",
+          "057a2d1ad100713e",
+          "60aa6cd64d640d9e"
+        ],
+        "verified": true
+      },
+      {
+        "operation": "L1-LIVE-COMP-FAV-ADD",
+        "collection_refs": [
+          "6e71b041aa1cfe2b",
+          "44ffe111b523b902",
+          "6e71b041aa1cfe2b"
+        ],
+        "verified": true
+      }
+    ],
+    "changed_probe_executed_live": false
+  },
+  "news": {
+    "key": "lanqiu",
+    "admin": {
+      "source": "already_open_test5_detail_and_supplied_screenshot",
+      "refreshed": false,
+      "refresh_result": "login_required",
+      "published": "2026-11-25 17:32:47",
+      "approved": true,
+      "online": true,
+      "sport": "basketball",
+      "nodes": [
+        "bball1",
+        "camel"
+      ],
+      "title": "其他值得关注的对阵",
+      "observed_utc": "2026-12-15T14:54:33.017Z",
+      "refresh_attempt_utc": "2026-12-15T14:55:02Z"
+    },
+    "same_public_record_sha256": "f30710a2e8dcaade36c378dcb670104889fb531c350881ea749008ab07618de3",
+    "public_record_dates": {
+      "compared_nodes": ["camel", "bball1", "camel3"],
+      "publishTime": "2026-11-25 17:32:47",
+      "updateTime": "2026-11-27 12:19:06",
+      "web_card_date": "2026-11-27"
+    },
+    "initial_successes": 10,
+    "extended_node_queries": 24,
+    "extended_mismatches": [
+      [
+        "camel3",
+        "all"
+      ],
+      [
+        "camel3",
+        "basketball"
+      ]
+    ],
+    "unfiltered_order_in_html": 7,
+    "html_sites": 7,
+    "diagnostics": {
+      "g3_tv": {
+        "node": "camel",
+        "status": "MIXED_SPORTS",
+        "observed_utc": "2026-12-15T15:09:32+00:00",
+        "exact": {
+          "hit_sport": "basketball",
+          "returned_nodes": [
+            "bball1",
+            "camel"
+          ],
+          "requested_node_in_record": true
+        },
+        "clients": [
+          "pc",
+          "h5"
+        ],
+        "same_on_both": [
+          {
+            "sport": "football",
+            "phase": "initial",
+            "target_visible": true,
+            "visible": 15,
+            "matched": 10,
+            "mixed": 5,
+            "unmatched": 0
+          },
+          {
+            "sport": "basketball",
+            "phase": "switched",
+            "target_visible": true,
+            "visible": 11,
+            "matched": 11,
+            "mixed": 0,
+            "unmatched": 0
+          },
+          {
+            "sport": "football",
+            "phase": "returned",
+            "target_visible": false,
+            "visible": 15,
+            "matched": 15,
+            "mixed": 0,
+            "unmatched": 0
+          }
+        ],
+        "html": {
+          "sha256": "8ff8abb3c2bc4bf34816ab871e299a52a1c2263905473c0d26a70a09b330467f",
+          "links": 15,
+          "same_order_as_unfiltered": true,
+          "reference_sport": "football",
+          "same_order_as_filtered": false,
+          "contains_target": true
+        }
+      },
+      "g4_camel2": {
+        "node": "camel2",
+        "status": "NO_MIX_DETECTED",
+        "observed_utc": "2026-12-15T15:10:00+00:00",
+        "exact": {
+          "hit_sport": null,
+          "returned_nodes": null,
+          "requested_node_in_record": null
+        },
+        "clients": [
+          "pc",
+          "h5"
+        ],
+        "same_on_both": [
+          {
+            "sport": "football",
+            "phase": "initial",
+            "target_visible": false,
+            "visible": 3,
+            "matched": 3,
+            "mixed": 0,
+            "unmatched": 0
+          },
+          {
+            "sport": "basketball",
+            "phase": "switched",
+            "target_visible": false,
+            "visible": 0,
+            "matched": 0,
+            "mixed": 0,
+            "unmatched": 0
+          },
+          {
+            "sport": "football",
+            "phase": "returned",
+            "target_visible": false,
+            "visible": 3,
+            "matched": 3,
+            "mixed": 0,
+            "unmatched": 0
+          }
+        ],
+        "html": {
+          "sha256": "68dbe8680ff5c6ea4803f7a429d09b7971be81bf89572eb8b1d865d5de7bc7b7",
+          "links": 3,
+          "same_order_as_unfiltered": true,
+          "reference_sport": "football",
+          "same_order_as_filtered": true,
+          "contains_target": false
+        }
+      },
+      "to_camel3": {
+        "node": "camel3",
+        "status": "NODE_MISMATCH",
+        "observed_utc": "2026-12-15T15:10:07+00:00",
+        "exact": {
+          "hit_sport": "basketball",
+          "returned_nodes": [
+            "bball1",
+            "camel"
+          ],
+          "requested_node_in_record": false
+        },
+        "clients": [
+          "pc",
+          "h5"
+        ],
+        "same_on_both": [
+          {
+            "sport": "football",
+            "phase": "initial",
+            "target_visible": true,
+            "visible": 15,
+            "matched": 10,
+            "mixed": 0,
+            "unmatched": 5,
+            "sport_observed_via": "configured_column_only"
+          }
+        ],
+        "html": {
+          "sha256": "d9ce60aeafd266bb58b7958412f98d5ef58efdb5106df4d34564509b2f6d374c",
+          "links": 15,
+          "same_order_as_unfiltered": true,
+          "reference_sport": "football",
+          "same_order_as_filtered": false,
+          "contains_target": true
+        }
+      },
+      "bball1": {
+        "node": "bball1",
+        "status": "NO_MIX_DETECTED",
+        "observed_utc": "2026-12-15T15:09:42+00:00",
+        "exact": {
+          "hit_sport": "basketball",
+          "returned_nodes": [
+            "bball1",
+            "camel"
+          ],
+          "requested_node_in_record": true
+        },
+        "clients": [
+          "pc",
+          "h5"
+        ],
+        "same_on_both": [
+          {
+            "sport": "basketball",
+            "phase": "initial",
+            "target_visible": true,
+            "visible": 11,
+            "matched": 11,
+            "mixed": 0,
+            "unmatched": 0,
+            "sport_observed_via": "configured_column_only"
+          }
+        ],
+        "html": {
+          "sha256": "669d4b53757a91dd1fafe34ffbfeb050f7485d7675186fa147d681ca7d228fb8",
+          "links": 14,
+          "same_order_as_unfiltered": true,
+          "reference_sport": "basketball",
+          "same_order_as_filtered": false,
+          "contains_target": true
+        }
+      }
+    },
+    "other_public_sample": {
+      "id": "aiqe-news-1795265608",
+      "public_queries": 10,
+      "matching_web_observations": 16,
+      "detail_title_and_body": [
+        "pc",
+        "h5",
+        "android"
+      ]
+    },
+    "android": {
+      "package": "com.camelrn",
+      "version": "3.9.0.30",
+      "os": "14",
+      "observed_utc": "2026-12-15T15:01:42.146+00:00",
+      "node": "app",
+      "public_total": 2,
+      "visible_cards": 2,
+      "matched_title_and_date": 2,
+      "same_order": true,
+      "tree_sha256": "d0ca100ad9f019d6dc00428902c97e432822c4e9b7a279d6e2e534fc6db05f61",
+      "response_sha256": "5aec59dacd8469f8cfcbc0eecbe1f90699ab57e507e4c1218d75f2f292c97c23",
+      "native_scope": "News / All",
+      "sport_tab_verified": false,
+      "target_seen": false,
+      "endpoint_on_device_verified": false
+    },
+    "iphone": {
+      "checked_utc": "2026-12-15T14:47:56.0323860+00:00",
+      "platform": "ios",
+      "host_platform": "windows",
+      "device": "iPhone",
+      "observation": "prerequisites_only",
+      "iphone_count": 0,
+      "apple_usb_driver_present": false,
+      "mobile_device_service": "not_detected",
+      "automation_verified": false,
+      "status": "PENDING_IPHONE"
+    },
+    "screenshots": [
+      {
+        "site": "g3_tv",
+        "client": "pc",
+        "phase": "initial",
+        "sample_title_link_hits": 1,
+        "selected_tab": "football",
+        "created_utc": "2026-12-15T15:12:31.330+00:00",
+        "sha256": "c1e0cf02f660701efe5f3173374d71f7bc169db7b728c99d0755d54ce18a6869"
+      },
+      {
+        "site": "g3_tv",
+        "client": "pc",
+        "phase": "switched",
+        "sample_title_link_hits": 1,
+        "selected_tab": "basketball",
+        "created_utc": "2026-12-15T15:12:34.590+00:00",
+        "sha256": "d2af739479b402f116197a4e5b39179aa500037612e9fd3334a38f99ab84046d"
+      },
+      {
+        "site": "g3_tv",
+        "client": "pc",
+        "phase": "returned",
+        "sample_title_link_hits": 0,
+        "selected_tab": "football",
+        "created_utc": "2026-12-15T15:12:38.171+00:00",
+        "sha256": "92259d759bca166b71706366339963b0db1692b71c9943f28042859d8065adb5"
+      },
+      {
+        "site": "g3_tv",
+        "client": "h5",
+        "phase": "initial",
+        "sample_title_link_hits": 1,
+        "selected_tab": "football",
+        "created_utc": "2026-12-15T15:12:44.146+00:00",
+        "sha256": "6dafb265450dca97d05e29e02174af2493bcdb31c5c7de39ec30aa7f97996395"
+      },
+      {
+        "site": "g3_tv",
+        "client": "h5",
+        "phase": "switched",
+        "sample_title_link_hits": 1,
+        "selected_tab": "basketball",
+        "created_utc": "2026-12-15T15:12:47.116+00:00",
+        "sha256": "a203f846ab9bc7666ae89d2a3d2a159e63d7cdd317c984eabb2ecf62baeed77e"
+      },
+      {
+        "site": "g3_tv",
+        "client": "h5",
+        "phase": "returned",
+        "sample_title_link_hits": 0,
+        "selected_tab": "football",
+        "created_utc": "2026-12-15T15:12:50.069+00:00",
+        "sha256": "a48dfca8869b9711a97b4c6ce43c0ea3a992f5b5fbcee3c203bd206253f0937c"
+      },
+      {
+        "site": "to_camel3",
+        "client": "pc",
+        "phase": "initial",
+        "sample_title_link_hits": 1,
+        "selected_tab": null,
+        "created_utc": "2026-12-15T15:12:58.173+00:00",
+        "sha256": "f55393ec446951efe2533a980029ddf0c727aeef42335aee30bb19a1220002d4"
+      },
+      {
+        "site": "to_camel3",
+        "client": "h5",
+        "phase": "initial",
+        "sample_title_link_hits": 1,
+        "selected_tab": null,
+        "created_utc": "2026-12-15T15:13:02.800+00:00",
+        "sha256": "141fbe99495fb2c009a8950bf71cb9a58b551ff18659f42ea7c091f497999495"
+      },
+      {
+        "site": "bball1",
+        "client": "pc",
+        "phase": "initial",
+        "sample_title_link_hits": 1,
+        "selected_tab": null,
+        "created_utc": "2026-12-15T15:13:07.400+00:00",
+        "sha256": "5552b966e6be79421e6dcdc3ea21eb1e6b506f919302c02b7708fc563226be81"
+      },
+      {
+        "site": "bball1",
+        "client": "h5",
+        "phase": "initial",
+        "sample_title_link_hits": 1,
+        "selected_tab": null,
+        "created_utc": "2026-12-15T15:13:11.408+00:00",
+        "sha256": "67e5fe6bdef6aae17a2bf60d4fd38e6879800665146007c3ed32cd7323bddb7d"
+      }
+    ]
+  },
+  "event_checks": {
+    "match_id": "4wyrn4h6kl5pq86",
+    "teams": [
+      "Benfica U23",
+      "Portimonense U23"
+    ],
+    "detail_reads": 67,
+    "stages": [
+      {
+        "phase": "first_half",
+        "server_state": 2,
+        "count": 36,
+        "first_observed_utc": "2026-12-15T14:26:03.283+00:00",
+        "last_observed_utc": "2026-12-15T14:43:35.283+00:00",
+        "entry_utc": "2026-12-15T14:42:14.841+00:00",
+        "exit_utc": "2026-12-15T14:42:48.194+00:00",
+        "pc": {
+          "open_and_reopen_http": [
+            200,
+            200
+          ],
+          "socket_logins": 2,
+          "first_closed": true,
+          "history_business": [
+            200,
+            200
+          ],
+          "message_counts": [
+            0,
+            0
+          ],
+          "seen_chat": [
+            true,
+            true
+          ],
+          "no_frames": true
+        },
+        "h5": {
+          "open_and_reopen_http": [
+            200,
+            200
+          ],
+          "socket_logins": 2,
+          "first_closed": true,
+          "history_business": [
+            200,
+            200
+          ],
+          "message_counts": [
+            0,
+            0
+          ],
+          "seen_chat": [
+            true,
+            true
+          ],
+          "no_frames": true
+        },
+        "android": {
+          "observed_utc": "2026-12-15T14:42:16.063+00:00",
+          "returned_utc": "2026-12-15T14:30:20.391+00:00",
+          "same_teams_on_return": true,
+          "chat_tab": true,
+          "login_prompt": true
+        }
+      },
+      {
+        "phase": "halftime",
+        "server_state": 3,
+        "count": 28,
+        "first_observed_utc": "2026-12-15T14:44:05.319+00:00",
+        "last_observed_utc": "2026-12-15T14:57:37.451+00:00",
+        "entry_utc": "2026-12-15T14:44:19.363+00:00",
+        "exit_utc": "2026-12-15T14:44:52.610+00:00",
+        "pc": {
+          "open_and_reopen_http": [
+            200,
+            200
+          ],
+          "socket_logins": 2,
+          "first_closed": true,
+          "history_business": [
+            200,
+            200
+          ],
+          "message_counts": [
+            0,
+            0
+          ],
+          "seen_chat": [
+            true,
+            true
+          ],
+          "no_frames": true
+        },
+        "h5": {
+          "open_and_reopen_http": [
+            200,
+            200
+          ],
+          "socket_logins": 2,
+          "first_closed": true,
+          "history_business": [
+            200,
+            200
+          ],
+          "message_counts": [
+            0,
+            0
+          ],
+          "seen_chat": [
+            true,
+            true
+          ],
+          "no_frames": true
+        },
+        "android": {
+          "observed_utc": "2026-12-15T14:44:20.533+00:00",
+          "returned_utc": "2026-12-15T14:52:52.902+00:00",
+          "same_teams_on_return": true,
+          "chat_tab": true,
+          "login_prompt": true
+        }
+      },
+      {
+        "phase": "second_half",
+        "server_state": 4,
+        "count": 3,
+        "first_observed_utc": "2026-12-15T14:58:07.524+00:00",
+        "last_observed_utc": "2026-12-15T14:59:07.739+00:00",
+        "entry_utc": "2026-12-15T14:58:22.507+00:00",
+        "exit_utc": "2026-12-15T14:59:04.452+00:00",
+        "pc": {
+          "open_and_reopen_http": [
+            200,
+            200
+          ],
+          "socket_logins": 2,
+          "first_closed": true,
+          "history_business": [
+            200,
+            200
+          ],
+          "message_counts": [
+            0,
+            0
+          ],
+          "seen_chat": [
+            true,
+            true
+          ],
+          "no_frames": true
+        },
+        "h5": {
+          "open_and_reopen_http": [
+            200,
+            200
+          ],
+          "socket_logins": 2,
+          "first_closed": true,
+          "history_business": [
+            200,
+            200
+          ],
+          "message_counts": [
+            0,
+            0
+          ],
+          "seen_chat": [
+            true,
+            true
+          ],
+          "no_frames": true
+        },
+        "android": {
+          "observed_utc": "2026-12-15T14:58:24.105+00:00",
+          "returned_utc": "2026-12-15T14:59:22.575+00:00",
+          "same_teams_on_return": true,
+          "chat_tab": true,
+          "login_prompt": true
+        }
+      }
+    ],
+    "room": {
+      "same_room_ref": true,
+      "successful_history_reads": 12,
+      "messages": 0,
+      "successful_websocket_logins": 12,
+      "repeat_check": "2026-12-15T15:29:56.733+00:00",
+      "repeat_same_room": true,
+      "global_recall_observed": false,
+      "other_room_control": false
+    },
+    "window": {
+      "end_epoch": 1797346313,
+      "nominal_end_utc": "2026-12-15T14:51:53+00:00",
+      "server": {
+        "first_utc": "2026-12-15T14:50:41.689+00:00",
+        "last_utc": "2026-12-15T14:52:12.862+00:00",
+        "n": 30,
+        "before": 23,
+        "after": 7,
+        "max_interval_s": 3.97,
+        "closest_s": 0.134,
+        "states": [
+          3
+        ],
+        "ids": [
+          "4wyrn4h6kl5pq86"
+        ],
+        "timers": [
+          1797346313
+        ],
+        "ad_requests": 12,
+        "no_material": true
+      },
+      "android_timer_matches": 24,
+      "android": {
+        "first_utc": "2026-12-15T14:50:42.908+00:00",
+        "last_utc": "2026-12-15T14:52:13.392+00:00",
+        "n": 23,
+        "before": 18,
+        "after": 5,
+        "max_interval_s": 4.66,
+        "closest_s": 0.135,
+        "both_teams": 23,
+        "halftime": 23,
+        "login_prompt": 23,
+        "ad_label": 0,
+        "native_frames_available": false,
+        "screen_digest": "d80c634e252d98b92971852912e331094527e4a63a9486b68459b934ad0716ca"
+      },
+      "pc": {
+        "n": 62,
+        "before": 45,
+        "after": 17,
+        "first_utc": "2026-12-15T14:50:45.440+00:00",
+        "last_utc": "2026-12-15T14:52:17.656+00:00",
+        "login_samples": 61,
+        "ad_samples": 0,
+        "max_frames": 0,
+        "has_clock": false
+      },
+      "h5": {
+        "n": 62,
+        "before": 46,
+        "after": 16,
+        "first_utc": "2026-12-15T14:50:44.689+00:00",
+        "last_utc": "2026-12-15T14:52:16.890+00:00",
+        "login_samples": 61,
+        "ad_samples": 0,
+        "max_frames": 0,
+        "has_clock": false
+      }
+    },
+    "additional_halftime_matches": [
+      {
+        "utc": "2026-12-15T15:26:28.865+00:00",
+        "match_id": "dj2ryohlwkp9q1z",
+        "ad_positions_pc_h5": [
+          0,
+          0
+        ]
+      },
+      {
+        "utc": "2026-12-15T15:44:43.923+00:00",
+        "match_id": "k82rekhgkdg1rep",
+        "ad_positions_pc_h5": [
+          0,
+          0
+        ]
+      },
+      {
+        "utc": "2026-12-15T15:44:44.041+00:00",
+        "match_id": "x7lm7phj4k01m2w",
+        "ad_positions_pc_h5": [
+          0,
+          0
+        ]
+      },
+      {
+        "utc": "2026-12-15T15:44:44.140+00:00",
+        "match_id": "y0or5jh87levqwz",
+        "ad_positions_pc_h5": [
+          0,
+          0
+        ]
+      }
+    ],
+    "ad_material_observed": false,
+    "operator_close_observed": false,
+    "playback_recovery_verified": false,
+    "config": {
+      "form_key": "sport_link_entry",
+      "node": "camel",
+      "digest": "afc5c7d9315c45ba78d4796fe40d085c229fbb0028f56a39d77d7ed01bb30cc0",
+      "matching_responses": 12,
+      "total": 12,
+      "scope": "Public navigation config only. No operator identity, revision or ad-close proof."
+    }
+  },
+  "locale_sweep": {
+    "sites": 9,
+    "entries": 29,
+    "passed": 25,
+    "failed": 4,
+    "failed_on_all_three": [
+      {
+        "node": "camel1_g6",
+        "locale": "en",
+        "http_status": 404,
+        "final_path": "/es/en",
+        "redirect_statuses": [
+          307
+        ]
+      },
+      {
+        "node": "bball1",
+        "locale": "es",
+        "http_status": 404,
+        "final_path": "/es",
+        "redirect_statuses": []
+      },
+      {
+        "node": "camel1_id",
+        "locale": "id",
+        "http_status": 308,
+        "final_path": "/id",
+        "redirect_statuses": [
+          308
+        ]
+      },
+      {
+        "node": "camel1_id",
+        "locale": "en",
+        "http_status": 404,
+        "final_path": "/en",
+        "redirect_statuses": []
+      }
+    ],
+    "occurrences": 3
+  },
+  "pruning": {
+    "rounds": 4,
+    "full_cases": 15,
+    "full_http": 10,
+    "full_pages": 5,
+    "scoped_http": 2,
+    "scoped_browser": 0,
+    "pairs": 24,
+    "match_request": 24,
+    "match_raw_data": 19,
+    "matching_after_normalization": 24,
+    "differences": [
+      "cur_time x4",
+      "competition ordering x1"
+    ],
+    "model_calls_in_scoped_plans": 0
+  },
+  "retrieval": {
+    "checked_utc": "2026-12-15T15:17:27.181+00:00",
+    "mode": "read-only project scope",
+    "counts": {
+      "knowledge_source": 4,
+      "knowledge_chunk": 4,
+      "knowledge_vector": 4,
+      "requirement_document": 0,
+      "lanhu_evidence_job": 0
+    },
+    "embedding_ready": true,
+    "prompts": [
+      {
+        "tag": "news",
+        "mode_hits": {
+          "keyword": 3,
+          "vector": 3,
+          "hybrid": 3
+        },
+        "rules": [
+          "CT-NEWS"
+        ],
+        "selected": [
+          "cross-end-sync"
+        ],
+        "ai_used": false,
+        "candidates": 3
+      },
+      {
+        "tag": "room",
+        "mode_hits": {
+          "keyword": 2,
+          "vector": 3,
+          "hybrid": 3
+        },
+        "rules": [
+          "CT-CHAT-RECALL"
+        ],
+        "selected": [
+          "chat-recall-reconnect"
+        ],
+        "ai_used": false,
+        "candidates": 3
+      },
+      {
+        "tag": "ad",
+        "mode_hits": {
+          "keyword": 3,
+          "vector": 3,
+          "hybrid": 3
+        },
+        "rules": [
+          "CT-ADS-HALF",
+          "CT-SYNC"
+        ],
+        "selected": [
+          "halftime-ad-recovery"
+        ],
+        "ai_used": false,
+        "candidates": 3
+      },
+      {
+        "tag": "combined",
+        "mode_hits": {
+          "keyword": 3,
+          "vector": 3,
+          "hybrid": 3
+        },
+        "rules": [
+          "CT-NEWS",
+          "CT-CHAT-RECALL",
+          "CT-ADS-HALF"
+        ],
+        "selected": [
+          "cross-end-sync",
+          "chat-recall-reconnect",
+          "halftime-ad-recovery"
+        ],
+        "ai_used": false,
+        "candidates": 3
+      }
+    ]
+  },
+  "private_sources": {
+    "konfi_admin": "login_required",
+    "elk": "login_required",
+    "business_database": "tcp_only",
+    "operator_and_device_evidence_service": "not_configured"
+  }
+}

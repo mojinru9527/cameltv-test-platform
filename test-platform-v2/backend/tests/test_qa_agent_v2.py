@@ -276,6 +276,8 @@ def test_three_cameltv_l1_suites_write_verify_and_guaranteed_rollback(db_session
         if path.endswith("/client/logout") or path.endswith("/logout"):
             state["logout_calls"] = int(state["logout_calls"]) + 1
             return httpx.Response(200, json={"code": 0})
+        if path.endswith("/client/userInfo"):
+            return httpx.Response(401)
 
         # 1. Favorites L1 cycle
         if path.endswith("/favorites/add"):
@@ -288,6 +290,8 @@ def test_three_cameltv_l1_suites_write_verify_and_guaranteed_rollback(db_session
             return httpx.Response(200, json={"code": 0})
 
         # 2. Feedback L1 validation & archive
+        if path.endswith("/feedback/list_qa"):
+            return httpx.Response(200, json={"code": 0, "data": list(state["feedbacks"])})
         if path.endswith("/feedback/submit"):
             if not body.get("content"):
                 return httpx.Response(422, json={"code": 422, "msg": "content cannot be empty"})
@@ -299,6 +303,8 @@ def test_three_cameltv_l1_suites_write_verify_and_guaranteed_rollback(db_session
             return httpx.Response(200, json={"code": 0})
 
         # 3. Admin news create -> public detail sync -> rollback
+        if path.endswith("/News/list_qa"):
+            return httpx.Response(200, json={"code": 0, "data": list(state["news"])})
         if path.endswith("/News/create_qa"):
             nid = "news-303"
             state["news"][nid] = body["title"]
@@ -378,6 +384,7 @@ def test_explorer_real_local_http_and_crystallize_to_passing_yaml(db_session, tm
             "<html><head><title>Local QA Home</title></head>"
             "<body><h1>Welcome to Local QA Platform Home</h1>"
             "<p>This healthy homepage renders full content for automated exploratory testing.</p>"
+            "<input type='button' class='modal-close' value='Close' disabled>"
             "<a href='/about'>About</a><a href='/broken'>Broken</a></body></html>",
         ),
         "/about": (
@@ -444,6 +451,12 @@ def test_explorer_real_local_http_and_crystallize_to_passing_yaml(db_session, tm
         assert exp_run["passed_cases"] == 2  # / and /about
         assert exp_run["failed_cases"] == 1  # /broken caught undefined iframe + console error!
         assert len(exp_run["artifacts"]) >= 3  # Real PNG screenshots saved
+        first_page = next((tmp_path / "exp_art").rglob("EXP-01_explore_obs.json"))
+        observation = json.loads(first_page.read_text(encoding="utf-8"))
+        assert observation["dismissed_overlays"] == 0
+        assert observation["interaction_warnings"] == [
+            {"action": "dismiss_overlay", "selector": ".modal-close", "error": "TimeoutError"}
+        ]
 
         # Crystallize healthy journeys into a reusable YAML regression suite
         cryst = service.crystallize_exploration(

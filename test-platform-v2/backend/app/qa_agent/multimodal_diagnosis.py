@@ -221,8 +221,8 @@ def diagnose_run_failures(
                             "content": redact(raw),
                         }
                     )
-                except Exception:
-                    pass
+                except (OSError, ValueError):
+                    evidence_snippets.append({"kind": "unavailable", "reason": "JSON_EVIDENCE_UNREADABLE"})
 
     # Attach latest historical PASS snapshot for before/after regression comparison
     baseline_info, baseline_img = _load_latest_pass_baseline(

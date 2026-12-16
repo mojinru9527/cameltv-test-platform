@@ -43,6 +43,10 @@ const AiConfigPage = lazy(() => import('@/pages/ai-config'))
 const EnvironmentPage = lazy(() => import('@/pages/environment'))
 const SchedulePage = lazy(() => import('@/pages/schedule'))
 
+function scheduledSuites(pack: QaPackSummary) {
+  return pack.suites.filter(s => !s.tags.some(tag => tag === 'local-mock-only' || tag === 'requires-event'))
+}
+
 export default function ProjectSetupPage() {
   useDocumentTitle('项目配置包 · AI 测试 Agent')
   const [searchParams] = useSearchParams()
@@ -70,6 +74,10 @@ export default function ProjectSetupPage() {
   const [schedInterval, setSchedInterval] = useState(60)
   const [schedMaxRuns, setSchedMaxRuns] = useState(0)
   const [schedConfirm, setSchedConfirm] = useState(false)
+  const availableSuites = detail?.slug === selectedSlug ? scheduledSuites(detail) : []
+  const scheduled = availableSuites.find(s => s.suite_id === schedSuiteId)
+  const needsConfirmation = Boolean(scheduled && scheduled.risk_level !== 'L0')
+  const canSchedule = Boolean(scheduled && (!needsConfirmation || (schedConfirm && scheduled.template_hash)))
   const [creatingSched, setCreatingSched] = useState(false)
   const [busySchedId, setBusySchedId] = useState<string | null>(null)
 
@@ -111,9 +119,9 @@ export default function ProjectSetupPage() {
         setNotifUserIds(packDetail.notifications?.user_ids || '')
         setNotifConvId(packDetail.notifications?.open_conversation_id || '')
         setNotifFailOnly(packDetail.notifications?.notify_on_fail_only ?? true)
-        if (packDetail.suites.length > 0 && !packDetail.suites.some((s) => s.suite_id === schedSuiteId)) {
-          setSchedSuiteId(packDetail.suites[0].suite_id)
-        }
+        const choices = scheduledSuites(packDetail)
+        setSchedConfirm(false)
+        setSchedSuiteId(current => choices.some(s => s.suite_id === current) ? current : choices[0]?.suite_id ?? '')
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '加载项目配置包失败')
@@ -210,20 +218,22 @@ export default function ProjectSetupPage() {
   }
 
   const handleCreateSchedule = async () => {
-    if (!schedSuiteId) {
-      toast.error('请选择要定时巡检的套件')
+    if (!scheduled || !canSchedule) {
+      toast.error('请核对巡检套件并完成所需的确认')
       return
     }
     setCreatingSched(true)
     try {
       await createQaSchedule({
         pack_slug: selectedSlug,
-        suite_id: schedSuiteId,
-        environment: 'test',
+        suite_id: scheduled.suite_id,
+        environment: scheduled.environment,
         interval_minutes: schedInterval,
         max_runs: schedMaxRuns,
-        human_confirmed: schedConfirm,
+        human_confirmed: needsConfirmation && schedConfirm,
+        template_hash: scheduled.template_hash,
       })
+      setSchedConfirm(false)
       setSchedules(await fetchQaSchedules(selectedSlug))
       toast.success('已创建声明式定时巡检任务')
     } catch (err) {
@@ -617,7 +627,7 @@ export default function ProjectSetupPage() {
                 声明式套件定时巡检（{selectedSlug}）
               </CardTitle>
               <CardDescription className="text-xs">
-                直接绑定项目配置包里的任意声明式 YAML 套件，L0 只读套件免审批定时自动巡检，L1/L2 套件遵循分级自治策略。
+                L0 只读套件可直接巡检。L1/L2 需确认所选套件与环境。聊天和广告恢复核验需在任务中心指定具体事件。
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -628,11 +638,14 @@ export default function ProjectSetupPage() {
                     id="sched-suite"
                     className="mt-1 h-8 w-full rounded-md border bg-background px-2 text-xs"
                     value={schedSuiteId}
-                    onChange={(e) => setSchedSuiteId(e.target.value)}
+                    onChange={(e) => {
+                      setSchedSuiteId(e.target.value)
+                      setSchedConfirm(false)
+                    }}
                   >
-                    {(detail?.suites ?? []).map((s) => (
+                    {availableSuites.map((s) => (
                       <option key={s.suite_id} value={s.suite_id}>
-                        [{s.risk_level}] {s.name}
+                        [{s.risk_level} · {s.environment}] {s.name}
                       </option>
                     ))}
                   </select>
@@ -646,7 +659,10 @@ export default function ProjectSetupPage() {
                     max={10080}
                     className="mt-1 h-8 text-xs"
                     value={schedInterval}
-                    onChange={(e) => setSchedInterval(Math.max(5, Number(e.target.value) || 60))}
+                    onChange={(e) => {
+                      setSchedInterval(Math.max(5, Number(e.target.value) || 60))
+                      setSchedConfirm(false)
+                    }}
                   />
                 </div>
                 <div>
@@ -657,15 +673,18 @@ export default function ProjectSetupPage() {
                     min={0}
                     className="mt-1 h-8 text-xs"
                     value={schedMaxRuns}
-                    onChange={(e) => setSchedMaxRuns(Math.max(0, Number(e.target.value) || 0))}
+                    onChange={(e) => {
+                      setSchedMaxRuns(Math.max(0, Number(e.target.value) || 0))
+                      setSchedConfirm(false)
+                    }}
                   />
                 </div>
                 <div className="flex flex-col justify-end gap-1">
-                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  {needsConfirmation && <label className="flex items-center gap-1.5 text-xs">
                     <input type="checkbox" checked={schedConfirm} onChange={(e) => setSchedConfirm(e.target.checked)} />
-                    确认 L1/L2 模板授权
-                  </label>
-                  <Button size="sm" onClick={() => void handleCreateSchedule()} disabled={creatingSched || !schedSuiteId}>
+                    确认 {scheduled?.environment} 环境的 {scheduled?.risk_level} 巡检授权
+                  </label>}
+                  <Button size="sm" onClick={() => void handleCreateSchedule()} disabled={creatingSched || !canSchedule}>
                     {creatingSched ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Plus className="mr-1.5 size-3.5" />}
                     新建定时巡检
                   </Button>

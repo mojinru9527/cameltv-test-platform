@@ -166,7 +166,8 @@ def plan_requirement_test_cases(
             json_mode=True,
         )
         parsed = ai_client.parse_json_object(resp["content"])
-        raw_points = parsed.get("test_points") if isinstance(parsed.get("test_points"), list) else []
+        points = parsed.get("test_points")
+        raw_points = points if isinstance(points, list) else []
         norm_points = []
         for idx, pt in enumerate(raw_points[:12], start=1):
             if not isinstance(pt, dict):

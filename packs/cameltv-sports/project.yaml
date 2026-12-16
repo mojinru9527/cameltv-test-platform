@@ -69,10 +69,21 @@ target_boundary:
     - /news/audit
     - /save
     - /audit
+  # 仅允许进入这些无参数的只读菜单页。写入、审核、交易等操作路径仍受 denied_paths 限制。
+  admin_read_menu_paths:
+    - /activity/recharge-bonus
+    - /finance/recharge-orders
+    - /finance/recharge-channels
+    - /finance/withdrawals
+  # Tips 匿名页面按 Test5 article-controller 契约只读活动状态，不进入退款流程。
+  public_article_state: true
   allowed_read_post_paths:
     - /account-service/login/anonymous/web
     - /account-service/ee/ads/activity/get
+    - /konfi-service/web/getDataById
     - /camel-service/ee/news/list_visible
+    - /camel-service/ee/sports_live/list_favorite_team
+    - /camel-service/ee/sports_live/list_favorite_competition
     - /camel-service/ee/search/query
     - /camel-service/ee/search/hot
     - /camel-service/ee/search/recommend

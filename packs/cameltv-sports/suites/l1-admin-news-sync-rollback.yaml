@@ -1,8 +1,7 @@
 suite_id: l1-admin-news-sync-rollback
-name: L1 受控写操作：后台发布测试资讯 → API/Web 同步验证 → 自动下架回滚
+name: 模拟模板 · 资讯创建、按 ID 核对和下架回读
 description: >
-  完整跨端写后一致性闭环：在测试环境后台创建带 [AUTO-QA] 前缀的隔离测试资讯 → 验证公开 API 与用户端及时同步展示 →
-  无论断言成败均在 finally 自动下架回滚，不污染共享业务数据。
+  仅用于本地模拟创建和回收。真实站点的球类和上线网站检查使用 cross-end-sync。
 category: cross_end
 risk_level: L1
 environment: test
@@ -27,8 +26,8 @@ steps:
     method: POST
     json_body:
       title: "${vars.qa_news_title}"
-      node: "camel"
-      sportType: 1
+      nodes: ["camel"]
+      sportType: football
       language: "en"
       visible: true
     extract:
@@ -43,7 +42,8 @@ steps:
         oracle_ref: "返回新资讯 ID"
 
   - id: L1-NEWS-02
-    title: 公开 API 查询验证新资讯已实时同步可见
+    depends_on: [L1-NEWS-01]
+    title: 按模拟创建 ID 读取详情并核对标题
     kind: http
     platform: api
     risk_level: L0
@@ -56,18 +56,19 @@ steps:
     assertions:
       - kind: status_in
         expected: [200]
-        oracle_ref: "M4 资讯详情同步可见"
+        oracle_ref: "模拟详情按创建 ID 可读"
       - kind: json_path_eq
         path: data.title
         expected: "${vars.qa_news_title}"
         oracle_ref: "标题与后台写入一致"
 
   - id: L1-NEWS-03
-    title: Admin 与 API 写后跨端标题一致性判定
+    depends_on: [L1-NEWS-01, L1-NEWS-02]
+    title: 核对模拟创建响应与详情标题
     kind: cross_end_check
     platform: cross_end
     risk_level: L0
-    oracle_ref: "S14 后台写后跨端同步一致性"
+    oracle_ref: "模拟模板仅核对创建记录的标题"
     patrol_config:
       entity_type: sports_news
       field_mappings:
@@ -78,6 +79,11 @@ steps:
 
 teardown_steps:
   - id: L1-NEWS-ROLLBACK
+    restore:
+      mutation: L1-NEWS-01
+      key: created_news_id
+      created: true
+      url: "${env.admin_url}/ee/sports_live/News/list_qa"
     title: 自动下架并清理隔离测试资讯
     kind: http
     platform: admin

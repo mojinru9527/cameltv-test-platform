@@ -50,7 +50,7 @@ steps:
         - { domain_id: A06, domain_name: 内容管理, menu_name: 客服地址管理, path: /content/support-links }
         - { domain_id: A06, domain_name: 内容管理, menu_name: FAQ管理, path: /content/faq }
         - { domain_id: A06, domain_name: 内容管理, menu_name: 资讯分类, path: /content/news-categories }
-        - { domain_id: A06, domain_name: 内容管理, menu_name: 资讯列表, path: /content/news, api_probe: /ee/sports_live/News/query, api_method: POST, api_body: { pageNum: 1, pageSize: 5 } }
+        - { domain_id: A06, domain_name: 内容管理, menu_name: 资讯列表, path: /content/news, api_probe: /ee/sports_live/News/query, api_method: POST, api_body: { page: 1, limit: 5 } }
         # A07 直播管理 (8)
         - { domain_id: A07, domain_name: 直播管理, menu_name: 在播管理, path: /live/online }
         - { domain_id: A07, domain_name: 直播管理, menu_name: 直播间封面审核, path: /live/cover-audit }

@@ -12,7 +12,8 @@ import json
 import re
 import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 from urllib.parse import urljoin, urlsplit
 
 from sqlalchemy.orm import Session
@@ -50,7 +51,7 @@ def _default_explore_page(
     timeout_seconds: int,
 ) -> dict[str, Any]:
     """Visit one page with real Playwright Chromium and collect full DOM + Network + Screenshot facts."""
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
     obs: dict[str, Any] = {
         "url": url,
@@ -68,13 +69,16 @@ def _default_explore_page(
         "forbidden_popups": [],
         "candidate_links": [],
         "interactions_performed": [],
+        "interaction_warnings": [],
         "dismissed_overlays": 0,
         "screenshot_png": b"",
     }
     timeout_ms = timeout_seconds * 1000
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
-        context = browser.new_context(viewport=viewport, service_workers="block")
+        context = browser.new_context(
+            viewport={"width": viewport["width"], "height": viewport["height"]}, service_workers="block"
+        )
         page = context.new_page()
         page.on("console", lambda m: obs["console_errors"].append(m.text[:300]) if m.type == "error" else None)
         page.on(
@@ -92,7 +96,7 @@ def _default_explore_page(
             try:
                 p.close()
             except Exception:
-                pass
+                obs["console_errors"].append("无法关闭弹出页面")
 
         page.on("popup", _on_popup)
         try:
@@ -149,8 +153,10 @@ def _default_explore_page(
                         loc.click(timeout=1000)
                         obs["dismissed_overlays"] = int(obs["dismissed_overlays"]) + 1
                         page.wait_for_timeout(200)
-                except Exception:
-                    pass
+                except PlaywrightError as exc:
+                    obs["interaction_warnings"].append(
+                        {"action": "dismiss_overlay", "selector": close_sel, "error": type(exc).__name__}
+                    )
 
             # 2) Perform up to 3 safe in-page interactive checks (tabs / filter pills / read-only search)
             unsafe_btn_re = re.compile(r"(logout|sign\s*out|login|register|pay|buy|recharge|withdraw|delete|remove|submit|save|audit|confirm|退出|登录|注册|支付|充值|提现|删除|保存|提交|审核)", re.I)
@@ -180,10 +186,12 @@ def _default_explore_page(
                             }
                         )
                         clicked += 1
-                    except Exception:
-                        continue
-            except Exception:
-                pass
+                    except PlaywrightError as exc:
+                        obs["interaction_warnings"].append(
+                            {"action": "click_tab_or_filter", "index": idx, "error": type(exc).__name__}
+                        )
+            except PlaywrightError:
+                obs["console_errors"].append("无法读取页面交互状态")
 
             obs["screenshot_png"] = page.screenshot(full_page=False, type="png")
         finally:
@@ -225,7 +233,7 @@ def _ask_vlm_next_step(
             images=images,
         )
         parsed = ai_client.parse_json_object(resp["content"])
-        valid_urls = {l["url"] for l in unvisited_links}
+        valid_urls = {link["url"] for link in unvisited_links}
         picked = str(parsed.get("next_url") or "")
         if picked not in valid_urls:
             picked = fallback_next
@@ -347,7 +355,7 @@ def run_exploratory_session(
             shot = recorder.save_bytes(case_id, "explore.png", "screenshot", "image/png", png)
             art_ids.append(shot["id"])
 
-        unvisited = [l for l in obs.get("candidate_links", []) if l["url"] not in visited]
+        unvisited = [link for link in obs.get("candidate_links", []) if link["url"] not in visited]
         vlm = _ask_vlm_next_step(db, project_id, obs, unvisited, png)
         if vlm.get("vlm_used"):
             vlm_used_any = True

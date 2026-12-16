@@ -100,7 +100,7 @@ def claim_aiqe_jobs(db: Session, *, limit: int = 5) -> list[int]:
                     producer_event_id=f"job-claimed:{job.id}:{next_attempt}",
                 )
             except Exception:
-                pass
+                logger.warning("Job claim event could not be recorded")
             # AUD-006：认领即提升节点 fencing token，旧 Worker 的迟到结果会被拒绝。
             try:
                 payload = json.loads(job.payload_json or "{}")

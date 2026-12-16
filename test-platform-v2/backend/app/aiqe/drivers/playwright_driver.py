@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import tempfile
 import time
@@ -199,6 +200,7 @@ class PlaywrightDriver:
         self._readonly_mode = readonly_mode
         self._viewport = viewport
         self._evidence_errors: list[str] = []
+        self.cleanup_errors: list[str] = []
         self.headless = headless
         self.evidence_dir = Path(evidence_dir) if evidence_dir else None
         self.timeout_ms = max(1, int(timeout_ms))
@@ -225,6 +227,7 @@ class PlaywrightDriver:
     def start(self) -> None:
         if self._started:
             return
+        self.cleanup_errors.clear()
         try:
             if self._factory is None:
                 from playwright.sync_api import sync_playwright
@@ -312,7 +315,7 @@ class PlaywrightDriver:
             if callable(checker):
                 return bool(checker())
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Navigation flag unavailable, using browser resource type")
         return str(getattr(request, "resource_type", "") or "") in NAVIGATION_RESOURCE_TYPES
 
     def _is_main_frame_navigation(self, request: Any) -> bool:
@@ -421,23 +424,23 @@ class PlaywrightDriver:
                 try:
                     self._context.close()
                 except Exception:
-                    pass
+                    self.cleanup_errors.append("CONTEXT_CLOSE_FAILED")
             if self._browser is not None:
                 try:
                     self._browser.close()
                 except Exception:
-                    pass
+                    self.cleanup_errors.append("BROWSER_CLOSE_FAILED")
             if self._cm is not None:
                 try:
                     self._cm.__exit__(None, None, None)
                 except Exception:
-                    pass
+                    self.cleanup_errors.append("DRIVER_EXIT_FAILED")
         finally:
             if self._proxy is not None:
                 try:
                     self._proxy.stop()
                 except Exception:
-                    pass
+                    self.cleanup_errors.append("PROXY_STOP_FAILED")
                 self._proxy = None
             self._cm = self._playwright = self._browser = self._context = self._page = None
             self._started = False
@@ -720,13 +723,13 @@ class PlaywrightDriver:
             if self._page is not None and hasattr(self._page, "wait_for_load_state"):
                 self._page.wait_for_load_state("domcontentloaded", timeout=min(3000, timeout_ms))
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Optional DOM load wait did not complete")
         try:
             if self._page is not None and hasattr(self._page, "wait_for_timeout"):
                 # 仅给浏览器一个事件循环 tick，让 DOM/URL mutation 落定；不是业务等待。
                 self._page.wait_for_timeout(50)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Browser closed during post-action wait")
 
     def _network_since(self, started: float) -> bool:
         return bool(self._network)
@@ -783,9 +786,10 @@ class PlaywrightDriver:
             html = self._page.content()
             add("dom.html", "dom", str(html).encode("utf-8"), "text/html")
         except Exception:
-            pass
+            self._evidence_errors.append("DOM_CAPTURE_FAILED")
         try:
-            a11y = self._page.accessibility.snapshot()
+            accessibility = getattr(self._page, "accessibility", None)
+            a11y = accessibility.snapshot() if accessibility is not None else self._page.locator("body").aria_snapshot()
             add(
                 "a11y.json",
                 "a11y",
@@ -793,7 +797,7 @@ class PlaywrightDriver:
                 "application/json",
             )
         except Exception:
-            pass
+            self._evidence_errors.append("ACCESSIBILITY_CAPTURE_FAILED")
         console_payload = {"messages": self._console, "page_errors": self._page_errors}
         add(
             "console.json",
@@ -823,7 +827,7 @@ class PlaywrightDriver:
                 self._page.screenshot(path=str(screenshot), full_page=True)
             add("screenshot.png", "screenshot", screenshot.read_bytes(), "image/png")
         except Exception as exc:
-            self._evidence_errors.append(f"SCREENSHOT: {type(exc).__name__}: {exc}"[:700])
+            self._evidence_errors.append(f"SCREENSHOT_CAPTURE_FAILED: {type(exc).__name__}")
         if not self._readonly_mode:
             finish_trace()
         return files

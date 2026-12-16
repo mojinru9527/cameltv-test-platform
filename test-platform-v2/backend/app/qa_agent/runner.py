@@ -23,14 +23,22 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
+from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.aiqe.services.evidence_redactor import redact
+from app.qa_agent.ad_catalog import read_catalog
 from app.qa_agent.pack_loader import interpolate, json_path_get, stable_digest
-from app.qa_agent.risk_policy import normalize_origin
+from app.qa_agent.restoration import Recovery, is_mutation
+from app.qa_agent.risk_policy import _is_read_post_allowed, _matches_denied_path, evaluate_autonomy, normalize_origin
+from app.qa_agent.verification.execute import verify
+from app.qa_agent.verification.news import ADMIN_QUERY
+from app.qa_agent.verification.planning import FLOW_RULES, step_inputs, stored_targets
+from app.qa_agent.verification.sources import Reader
 from app.qa_agent.schema import (
     AdminMenuItem,
     AssertionSpec,
@@ -39,6 +47,7 @@ from app.qa_agent.schema import (
     ResolverSpec,
     StepSpec,
     SuiteSpec,
+    TargetBoundaryConfig,
 )
 
 _UNDEFINED_IFRAME_RE = re.compile(r"""<iframe[^>]+src=["']https?://undefined/""", re.IGNORECASE)
@@ -245,6 +254,61 @@ def _matches_filters(item: dict[str, Any], filters: dict[str, Any]) -> bool:
     return True
 
 
+def _locale_page(
+    client: httpx.Client, url: str, headers: dict[str, str], follow: bool, row: dict[str, Any],
+) -> httpx.Response:
+    """Allow only a bounded, same-origin chain between locale paths and the root."""
+    seen = set()
+    hops: list[int] = []
+    row["redirect_statuses"] = hops
+    while True:
+        seen.add(url)
+        response = client.get(url, follow_redirects=False, headers=headers)
+        if not follow or not response.has_redirect_location:
+            return response
+        hops.append(response.status_code)
+        target = urljoin(url, response.headers["location"])
+        parsed = urlsplit(target)
+        if (normalize_origin(target) != normalize_origin(url)
+                or parsed.query or parsed.fragment or parsed.username is not None
+                or not re.fullmatch(r"/(?:[a-z]{2}(?:-[A-Z]{2})?(?:/[a-z]{2}(?:-[A-Z]{2})?)?/?)?", parsed.path)):
+            row["redirect_error"] = "超出同站语种路径范围"
+            return response
+        if target in seen or len(hops) > 2:
+            row["redirect_error"] = "重定向循环或超过两次跳转"
+            return response
+        url = target
+
+
+def _article_state_read(
+    request: Any, boundary: TargetBoundaryConfig, api: str, page_url: str, headers: dict[str, str],
+) -> bool:
+    """Test5 article-controller.refundActivityState returns state and articleId for the public Tips page."""
+    return (
+        boundary.public_article_state
+        and not headers
+        and not {"authorization", "accesstoken", "uid", "cookie"}.intersection(k.lower() for k in request.headers)
+        and api in boundary.allowed_origins and api not in boundary.prod_origins
+        and normalize_origin(page_url) in boundary.allowed_origins
+        and normalize_origin(page_url) not in boundary.prod_origins
+        and urlsplit(page_url).path == "/tips"
+        and request.method in {"GET", "OPTIONS"}
+        and request.url == api + "/camel-service/ee/article/refund_activity_state"
+        and _matches_denied_path(request.url, [d for d in boundary.denied_paths if d != "/refund"]) is None
+    )
+
+
+def _record_console_error(obs: dict[str, Any], message: Any, policy_denials: set[str]) -> None:
+    """Distinguish Chromium's own abort diagnostic from errors thrown by the page."""
+    if message.type != "error":
+        return
+    if (message.location.get("url") in policy_denials
+            and message.text == "Failed to load resource: net::ERR_FAILED"):
+        obs["policy_abort_errors"] += 1
+        return
+    obs["console_errors"].append(message.text[:300])
+
+
 def _default_browser_visit(
     url: str,
     *,
@@ -255,6 +319,8 @@ def _default_browser_visit(
     forbidden_domains: list[str] | None = None,
     check_selectors: list[str] | None = None,
     headers: dict[str, str] | None = None,
+    read_boundary: TargetBoundaryConfig | None = None,
+    read_api: str = "",
     timeout_seconds: int = 30,
 ) -> dict[str, Any]:
     """Real Playwright Chromium page inspection & screenshot capture."""
@@ -273,6 +339,8 @@ def _default_browser_visit(
         "dir": "",
         "text": "",
         "console_errors": [],
+        "policy_abort_errors": 0,
+        "blocked_resources": {},
         "failed_requests": [],
         "popups": [],
         "forbidden_popups": [],
@@ -283,15 +351,74 @@ def _default_browser_visit(
         "screenshot_png": b"",
     }
     timeout_ms = timeout_seconds * 1000
+    policy_denials: set[str] = set()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
+        # Anonymous first-party images can outlive a screenshot. Keep their
+        # requests cancellable without touching the page's API or auth session.
+        images = pw.request.new_context() if read_boundary and not headers else None
+        pending_images: set[int] = set()
         context = browser.new_context(
-            viewport=viewport or {"width": 1440, "height": 900},
-            extra_http_headers=headers or {},
+            viewport={"width": (viewport or {}).get("width", 1440), "height": (viewport or {}).get("height", 900)},
+            extra_http_headers={} if read_boundary else headers,
             service_workers="block",
         )
+        if read_boundary:
+            origin = normalize_origin(url)
+            blocked = []
+
+            def deny(route: Any, reason: str) -> None:
+                request = route.request
+                policy_denials.add(request.url)
+                key = f"{reason}:{request.resource_type}"
+                counts = obs["blocked_resources"]
+                counts[key] = counts.get(key, 0) + 1
+                route.abort()
+
+            def allow_read(route: Any) -> None:
+                request = route.request
+                host = normalize_origin(request.url)
+                if host not in {origin, read_api} or not host:
+                    deny(route, "origin")
+                    return
+                readonly = request.method in {"GET", "HEAD", "OPTIONS"} or (
+                    request.method == "POST" and host == read_api
+                    and _is_read_post_allowed(request.url, read_boundary.allowed_read_post_paths)
+                )
+                denied = _matches_denied_path(request.url, read_boundary.denied_paths)
+                if not readonly or (denied and not _article_state_read(request, read_boundary, read_api, url, headers)):
+                    blocked.append(request.method)
+                    deny(route, "read_only")
+                    return
+                try:
+                    # Re-check each redirected request. Never forward session headers to another origin.
+                    if (images and host == origin and request.method == "GET" and request.resource_type == "image"
+                            and not {"authorization", "accesstoken", "uid"}.intersection(request.headers)):
+                        pending_images.add(id(route))
+                        # Anonymous pages set locale cookies too. Replay only the
+                        # request's own headers to the exact URL, never a redirect.
+                        response = images.get(
+                            request.url, headers={**request.headers, "cookie": request.headers.get("cookie", "")},
+                            max_redirects=0, timeout=timeout_ms,
+                        )
+                    else:
+                        response = route.fetch(
+                            max_redirects=0, timeout=timeout_ms,
+                            headers={**request.headers, **(headers if host == origin else {})},
+                        )
+                    route.fulfill(response=response)
+                except Exception:
+                    route.abort()
+                finally:
+                    pending_images.discard(id(route))
+
+            context.route("**/*", allow_read)
+            # An unconnected route suppresses outbound traffic. Immediate close triggers reconnect loops.
+            context.route_web_socket("**/*", lambda _ws: None)
+            obs["blocked_methods"] = blocked
         page = context.new_page()
-        page.on("console", lambda msg: obs["console_errors"].append(msg.text[:300]) if msg.type == "error" else None)
+        page.on("console", lambda msg: _record_console_error(obs, msg, policy_denials))
+        page.on("pageerror", lambda err: obs["console_errors"].append(f"PageError: {str(err)[:280]}"))
         page.on(
             "response",
             lambda resp: obs["failed_requests"].append({"url": resp.url, "status": resp.status})
@@ -307,17 +434,14 @@ def _default_browser_visit(
             try:
                 popup_page.close()
             except Exception:
-                pass
+                obs["console_errors"].append("无法关闭弹出页面")
 
         page.on("popup", _on_popup)
         try:
             response = page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
             obs["http_status"] = response.status if response else 0
             if wait_selector:
-                try:
-                    page.wait_for_selector(wait_selector, timeout=min(10000, timeout_ms))
-                except Exception:
-                    pass
+                page.wait_for_selector(wait_selector, timeout=min(10000, timeout_ms))
             for action in actions:
                 act_type = action.get("type", "")
                 sel = str(action.get("selector") or "")
@@ -367,8 +491,8 @@ def _default_browser_visit(
                     )
                     if occluded:
                         obs["occluded_selectors"].append(sel)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    raise ValueError("无法确认关键操作区是否被遮挡") from exc
 
             try:
                 obs["interactive_dom_snapshot"] = page.evaluate(
@@ -406,8 +530,20 @@ def _default_browser_visit(
 
             obs["screenshot_png"] = page.screenshot(full_page=False, type="png")
         finally:
-            context.close()
-            browser.close()
+            try:
+                # Close every page before removing the read guard. Drain in-flight
+                # route.fetch callbacks before Playwright stops its event loop.
+                if read_boundary:
+                    obs["pending_images_at_capture"] = len(pending_images)
+                    for opened in context.pages:
+                        if not opened.is_closed():
+                            opened.close()
+                    if images:
+                        images.dispose()
+                    context.unroute_all(behavior="wait")
+            finally:
+                context.close()
+                browser.close()
     return obs
 
 
@@ -433,6 +569,94 @@ def capture_live_page_dom(url: str, *, headers: dict[str, str] | None = None, ti
     }
 
 
+def _admin_profile_path() -> Path:
+    return Path(os.environ.get("SPORTS_QA_ADMIN_PROFILE") or (
+        Path(__file__).resolve().parents[4] / "artifacts" / "sports-qa" / "admin-login-profile.private.json"
+    ))
+
+
+def session_account_ref(profile: AuthProfile) -> str | None:
+    """An externally supplied cookie and an owned test account have different leases."""
+    if (profile.kind == "cookie_state" and profile.owned_session_ref and _admin_profile_path().is_file()
+            and not interpolate(profile.secret_ref, env_vars={}, runtime_vars={})):
+        return profile.owned_session_ref
+    return profile.secret_ref or None
+
+
+def _business_code(response: httpx.Response) -> int | None:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    code = body.get("status", body.get("code")) if isinstance(body, dict) else None
+    return code if type(code) is int else None
+
+
+def _verified_read(response: httpx.Response, records_path: str) -> bool:
+    """An empty collection is a valid authenticated response, a missing collection is not."""
+    if response.status_code != 200 or _business_code(response) not in (0, 200):
+        return False
+    body = response.json()
+    return (body.get("success", True) is True and type(body.get("status", 200)) is int
+            and body.get("status", 200) == 200 and type(body.get("code", 0)) is int
+            and body.get("code", 0) in (0, 200) and isinstance(json_path_get(body, records_path), list))
+
+
+def _logout_verified(
+    response: httpx.Response,
+    probe: httpx.Response,
+    *,
+    api_probe: bool = False,
+    invalid_token_status: int | None = None,
+) -> bool:
+    """A logout receipt alone cannot prove that the original credentials stopped working."""
+    if not 200 <= response.status_code < 400 or (api_probe and not response.is_success):
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if not isinstance(body, dict) or (
+        body.get("success", True) is not True or type(body.get("status", 200)) is not int
+        or body.get("status", 200) != 200 or type(body.get("code", 0)) is not int
+        or body.get("code", 0) not in (0, 200)
+    ):
+        return False
+    if api_probe and body.get("data") is False:
+        return False
+    if api_probe and response.status_code != 204 and not {"success", "status", "code"}.intersection(body):
+        return False
+    if probe.is_redirect:
+        if api_probe:
+            return False
+        location = urlsplit(probe.headers.get("location", ""))
+        return (not location.scheme or location.scheme == probe.url.scheme) and (
+            not location.netloc or location.netloc == probe.url.netloc.decode()
+        ) and location.path == "/login"
+    denied = probe.status_code in {401, 403}
+    try:
+        result = probe.json()
+    except ValueError:
+        return denied
+    if not isinstance(result, dict) or result.get("success", False) is not False:
+        return False
+    if api_probe and isinstance(result.get("data"), dict) and "records" in result["data"]:
+        return False
+    codes = [result[field] for field in ("status", "code") if field in result]
+    if (api_probe and probe.status_code == 200 and invalid_token_status is not None
+            and result.get("code") == invalid_token_status):
+        # A project-specific status alone may also represent unrelated business failures.
+        messages = [result[key] for key in ("msg", "message") if key in result]
+        return (
+            result.get("success") is False and result.get("data") is None and "records" not in result
+            and all(type(code) is int and code == invalid_token_status for code in codes)
+            and bool(messages) and all(msg == "Invalid AccessToken" for msg in messages)
+        )
+    return (denied or (probe.status_code == 200 and bool(codes))) and all(
+        type(code) is int and code in (401, 403) for code in codes
+    )
+
+
 class DeclarativeScenarioRunner:
     """Executes declarative SuiteSpecs against any ProjectPackConfig."""
 
@@ -441,13 +665,33 @@ class DeclarativeScenarioRunner:
         *,
         http_client_factory: Callable[[int], httpx.Client] | None = None,
         browser_visitor: Callable[..., dict[str, Any]] | None = None,
+        evidence_reader: Reader | None = None,
+        news_visitor: Callable[..., dict[str, Any]] | None = None,
         artifacts_root: Path | None = None,
     ) -> None:
-        self._http_client_factory = http_client_factory or (
-            lambda timeout: httpx.Client(timeout=timeout, follow_redirects=True, trust_env=False)
-        )
+        self.has_test_transport = http_client_factory is not None
+
+        def make_client(timeout: int) -> httpx.Client:
+            if http_client_factory is None:
+                return httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False)
+            client = http_client_factory(timeout)
+            if (not isinstance(client._transport, httpx.MockTransport)
+                    or any(t is not None and not isinstance(t, httpx.MockTransport) for t in client._mounts.values())):
+                client.close()
+                raise PermissionError("回放必须使用隔离的 HTTP 模拟传输")
+            return client
+
+        self._http_client_factory = make_client
         self._browser_visitor = browser_visitor or _default_browser_visit
+        self._news_visitor = news_visitor
+        self._evidence_reader = evidence_reader
         self._artifacts_root = artifacts_root
+
+    @property
+    def evidence_mode(self) -> str:
+        if self.has_test_transport or self._evidence_reader is not None or self._news_visitor is not None:
+            return "replay"
+        return "live" if self._browser_visitor is _default_browser_visit else "replay"
 
     def run_suite(
         self,
@@ -455,12 +699,24 @@ class DeclarativeScenarioRunner:
         suite: SuiteSpec,
         *,
         run_id: str,
+        project_id: int = 0,
+        lease_guard: Callable[[str], bool] | None = None,
+        approved_hash: str = "",
         environment: str | None = None,
         extra_vars: dict[str, Any] | None = None,
         on_step_progress: Callable[[dict[str, Any]], None] | None = None,
         is_cancelled: Callable[[], bool] | None = None,
     ) -> RunExecutionResult:
         env_name = environment or suite.environment or "test"
+        policy = evaluate_autonomy(pack, suite, environment=env_name, extra_vars=extra_vars)
+        if "local-mock-only" in suite.tags and not self.has_test_transport:
+            return RunExecutionResult("BLOCKED", 0, 0, 0, 0, summary={
+                "blocked_reasons": ["模拟模板不允许网络访问"], "teardown_verified": False,
+            })
+        if policy.blocked_reasons or (not policy.auto_approved and approved_hash != policy.template_hash):
+            return RunExecutionResult(
+                "BLOCKED", 0, 0, 0, 0, summary={"blocked_reasons": [policy.reason], "teardown_verified": False},
+            )
         env_profile = pack.environments.get(env_name)
         env_vars = env_profile.model_dump() if env_profile else {}
         runtime_vars: dict[str, Any] = {**suite.variables, **(extra_vars or {})}
@@ -473,7 +729,14 @@ class DeclarativeScenarioRunner:
                     allowed_origins.add(normalize_origin(u))
 
         cases: list[dict[str, Any]] = []
+        observed: dict[str, str] = {}
+        producers: dict[str, str] = {}
+        completed: set[str] = set()
         auth_sessions: dict[str, dict[str, Any]] = {}
+        recoveries = {
+            step.restore.mutation: Recovery(step.restore, step.auth_profile)
+            for step in suite.teardown_steps if step.restore
+        }
         cancelled = False
         total_steps = len(suite.steps)
 
@@ -491,9 +754,36 @@ class DeclarativeScenarioRunner:
                             "percent": round(((idx - 1) / max(1, total_steps)) * 100),
                         }
                     )
+                missing = sorted(key for key in step_inputs(step) if key in producers and (
+                    observed.get(key) != producers[key] or runtime_vars.get(key) in (None, "")
+                ))
+                # A declared producer invalidates older values even when skipped, empty or failed.
+                outputs = set(step.extract)
+                if step.kind == "resolve" and step.resolver_name in pack.resolvers:
+                    outputs.update(pack.resolvers[step.resolver_name].bind_fields)
+                producers.update(dict.fromkeys(outputs, step.id))
+                if not completed.issuperset(step.depends_on) or missing:
+                    reason = ("本轮未取得所需字段 " + "、".join(missing)) if missing else "前置步骤未通过"
+                    cases.append({
+                        "case_id": step.id, "title": step.title, "kind": step.kind, "platform": step.platform,
+                        "outcome": "BLOCKED", "error_code": "MISSING_DEPENDENCY",
+                        "reasons": [reason + "，不能使用预设值代替本次证据"],
+                        "assertions": [], "artifact_ids": [], "duration_ms": 0,
+                    })
+                    if not step.continue_on_fail:
+                        break
+                    continue
                 result = self._execute_step(
                     pack,
                     step,
+                    project_id=project_id,
+                    lease_guard=lease_guard,
+                    observed=observed,
+                    recovery=recoveries.get(step.id),
+                    release_after_read=bool(step.auth_profile) and all(
+                        later.auth_profile != step.auth_profile
+                        for later in [*suite.steps[idx:], *suite.teardown_steps]
+                    ),
                     env_vars=env_vars,
                     runtime_vars=runtime_vars,
                     secrets=secrets,
@@ -503,6 +793,8 @@ class DeclarativeScenarioRunner:
                     is_prod=bool(env_profile and env_profile.is_production),
                 )
                 cases.append(result)
+                if result["outcome"] == "PASS":
+                    completed.add(step.id)
                 if on_step_progress:
                     shot_art = next(
                         (a for a in reversed(recorder.records) if a.get("step_id") == step.id and str(a.get("mime_type", "")).startswith("image/")),
@@ -523,11 +815,18 @@ class DeclarativeScenarioRunner:
             # Guaranteed teardown steps & auth session logout cleanup
             teardown_results: list[dict[str, Any]] = []
             for tstep in suite.teardown_steps:
+                recovery = recoveries.get(tstep.restore.mutation) if tstep.restore else None
+                if not recovery or not recovery.attempted:
+                    continue
                 try:
                     teardown_results.append(
                         self._execute_step(
                             pack,
                             tstep,
+                            project_id=project_id,
+                            lease_guard=lease_guard,
+                            observed=observed,
+                            recovery=recovery,
                             env_vars=env_vars,
                             runtime_vars=runtime_vars,
                             secrets=secrets,
@@ -538,27 +837,68 @@ class DeclarativeScenarioRunner:
                         )
                     )
                 except Exception as exc:
-                    teardown_results.append({"case_id": tstep.id, "outcome": "FAIL", "error": str(exc)})
-            cleanup_summary = self._cleanup_auth_sessions(pack, auth_sessions, env_vars, runtime_vars, secrets, recorder)
+                    teardown_results.append({"case_id": tstep.id, "outcome": "FAIL", "error": type(exc).__name__})
+            cleanup_summary = self._cleanup_auth_sessions(
+                pack, auth_sessions, env_vars, runtime_vars, secrets, recorder, lease_guard=lease_guard
+            )
 
+        rejected_writes = {s.id for s in suite.steps if s.expect_rejection}
+        rejection_verified = all(
+            c.get("error_code") not in {"RESTORATION_UNVERIFIED", "NETWORK_ERROR"}
+            for c in cases if c["case_id"] in rejected_writes
+        )
+        teardown_verified = rejection_verified and all(tr.get("outcome") == "PASS" for tr in teardown_results) and all(
+            rec.verified for rec in recoveries.values() if rec.attempted
+        )
+        cleanup_failed = any(c.get("logout_verified") is False for c in cleanup_summary)
+        if not teardown_verified or cleanup_failed:
+            reasons = []
+            if not teardown_verified:
+                reasons.append("回滚后未能确认原始状态")
+            if cleanup_failed:
+                reasons.append("临时会话退出未验证")
+            cases.append({
+                "case_id": "CLEANUP", "title": "回滚与会话回收", "kind": "cleanup", "platform": "api",
+                "outcome": "BLOCKED", "error_code": "CLEANUP_UNVERIFIED", "reasons": reasons,
+                "assertions": [], "artifact_ids": [], "duration_ms": 0,
+            })
         passed = sum(1 for c in cases if c["outcome"] == "PASS")
         failed = sum(1 for c in cases if c["outcome"] == "FAIL")
         blocked = sum(1 for c in cases if c["outcome"] == "BLOCKED")
         total = len(cases)
-        teardown_verified = (
-            all(tr.get("outcome") == "PASS" for tr in teardown_results) if teardown_results else True
-        )
         if cancelled:
             overall = "CANCELED"
         elif total == 0:
             overall = "BLOCKED"
         elif failed > 0:
             overall = "FAIL"
+        elif not teardown_verified or cleanup_failed:
+            overall = "BLOCKED"
         elif blocked > 0:
             overall = "PARTIAL" if passed > 0 else "BLOCKED"
         else:
             overall = "PASS"
 
+        flows = {s.patrol_config.verification for s in suite.steps if s.patrol_config and s.patrol_config.verification}
+        plan_summary: dict[str, Any] = {}
+        if flows:
+            targets = stored_targets(extra_vars or {})
+            for case in cases:
+                target = (case.get("detail") or {}).get("target") or {}
+                if target.get("news_id"):
+                    targets["news_id"] = target["news_id"]
+                    targets["news_record_id"] = target["record_id"]
+                    if "news_variant_refs" in target:
+                        targets["news_variant_refs"] = target["news_variant_refs"]
+                    targets["sites"] = target["sites"]
+                    targets["clients"] = target["clients"]
+                    targets.pop("site", None)
+                    targets.pop("node", None)
+            plan_summary = {
+                "goal_suites": [sid for sid, (_, flow) in FLOW_RULES.items() if flow in flows],
+                "targets": targets,
+                "review": [s.title for s in suite.steps if s.kind == "review"],
+            }
         return RunExecutionResult(
             outcome=overall,
             total_cases=total,
@@ -568,6 +908,13 @@ class DeclarativeScenarioRunner:
             cases=cases,
             artifacts=recorder.records,
             summary={
+                **plan_summary,
+                "evidence_mode": self.evidence_mode,
+                "verification_version": stable_digest([
+                    env_vars, [s.model_dump(mode="json") for s in suite.steps],
+                    pack.suites["multi-site-i18n"].model_dump(mode="json")
+                    if "news_visibility" in flows and "multi-site-i18n" in pack.suites else None,
+                ]),
                 "pack_slug": pack.slug,
                 "suite_id": suite.suite_id,
                 "environment": env_name,
@@ -576,7 +923,14 @@ class DeclarativeScenarioRunner:
                 "teardown_count": len(teardown_results),
                 "teardown_verified": teardown_verified,
                 "teardown_results": teardown_results,
+                "recovery": [rec.summary() for rec in recoveries.values() if rec.attempted],
                 "canceled": cancelled,
+                "goals": [
+                    {"id": s.id, "title": s.title, "outcome": next(
+                        (c["outcome"] for c in cases if c["case_id"] == s.id), "NOT_RUN"
+                    )}
+                    for s in suite.steps
+                ],
                 "spec_digest": stable_digest(suite.model_dump(mode="json")),
             },
         )
@@ -586,6 +940,7 @@ class DeclarativeScenarioRunner:
         pack: ProjectPackConfig,
         profile_name: str,
         *,
+        project_id: int,
         env_vars: dict[str, Any],
         runtime_vars: dict[str, Any],
         secrets: list[str],
@@ -598,24 +953,33 @@ class DeclarativeScenarioRunner:
             return dict(auth_sessions[profile_name].get("headers") or {})
         profile: AuthProfile | None = pack.auth_profiles.get(profile_name)
         if profile is None:
-            raise ValueError(f"Unknown auth_profile '{profile_name}' in pack '{pack.slug}'")
+            raise PermissionError("未配置该认证角色")
+        if env_vars.get("is_production") or env_vars.get("name") not in profile.environments:
+            raise PermissionError("当前环境不能使用该认证模板")
         if profile.secret_ref:
             secret_val = interpolate(profile.secret_ref, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets)
-            if not secret_val and profile.kind == "cookie_state":
+            if (not secret_val and profile.kind == "cookie_state" and profile.owned_session_ref and profile_name == "admin_test"
+                    and pack.slug == "cameltv-sports" and env_vars.get("name") == "test" and project_id):
                 # Auto-acquire ephemeral admin session cookie from local private profile (and always logout in finally)
                 admin_url = str(env_vars.get("admin_url") or "").rstrip("/")
-                private_profile = Path(__file__).resolve().parents[4] / "artifacts" / "sports-qa" / "admin-login-profile.private.json"
+                private_profile = _admin_profile_path()
                 if admin_url and private_profile.is_file():
                     try:
                         pinfo = json.loads(private_profile.read_text(encoding="utf-8-sig"))
+                        if (not isinstance(pinfo, dict) or pinfo.get("origin") != admin_url
+                                or pinfo.get("project_id") != project_id or admin_url != normalize_origin(admin_url)
+                                or admin_url not in pack.target_boundary.allowed_origins
+                                or admin_url in pack.target_boundary.prod_origins):
+                            raise PermissionError("临时登录配置不属于当前项目及测试环境")
                         ucode = str(pinfo.get("user_code") or "").strip()
                         scode = str(pinfo.get("sms_code") or "").strip()
                         if ucode:
                             secrets.extend([v for v in (ucode, scode) if len(v) >= 4])
                             login_hdrs = {"Referer": f"{admin_url}/main", "User-Agent": "Mozilla/5.0"}
                             with self._http_client_factory(20) as client:
-                                client.get(f"{admin_url}/login", headers=login_hdrs)
-                                resp = client.post(f"{admin_url}/login", data={"userCode": ucode, "smsCode": scode}, headers=login_hdrs)
+                                client.get(f"{admin_url}/login", headers=login_hdrs, follow_redirects=False)
+                                resp = client.post(f"{admin_url}/login", data={"userCode": ucode, "smsCode": scode},
+                                                   headers=login_hdrs, follow_redirects=False)
                                 try:
                                     ljson = resp.json()
                                 except ValueError:
@@ -631,11 +995,11 @@ class DeclarativeScenarioRunner:
                                     headers["Cookie"] = ephemeral_cookie
                                     if profile.referer:
                                         headers["Referer"] = interpolate(profile.referer, env_vars=env_vars, runtime_vars=runtime_vars)
-                                    recorder.save_json(f"auth_{profile_name}", "ephemeral_login.json", "auth", {"url": f"{admin_url}/login", "status": resp.status_code, "success": True})
                                     auth_sessions[profile_name] = {"profile": profile, "headers": headers, "logged_in": True}
+                                    recorder.save_json(f"auth_{profile_name}", "ephemeral_login.json", "auth", {"url": f"{admin_url}/login", "status": resp.status_code, "success": True})
                                     return headers
-                    except Exception:
-                        pass
+                    except (ValueError, OSError, httpx.HTTPError) as exc:
+                        raise PermissionError("后台临时会话不可用") from exc
             if not secret_val:
                 raise PermissionError(f"AUTH_SECRET_MISSING: {profile.secret_ref} is not configured in environment")
 
@@ -649,10 +1013,17 @@ class DeclarativeScenarioRunner:
 
         login_url = interpolate(profile.login_url, env_vars=env_vars, runtime_vars=runtime_vars)
         payload = interpolate(profile.payload_template, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets)
+        login_params = interpolate(profile.login_params, env_vars=env_vars, runtime_vars={}, secrets_collector=secrets)
+        if login_params and not all(login_params.values()):
+            raise PermissionError("登录所需的账号凭据不完整")
         with self._http_client_factory(20) as client:
-            resp = client.request(profile.method.upper(), login_url, headers=headers, json=payload if payload else None)
+            try:
+                resp = client.request(profile.method.upper(), login_url, headers=headers, params=login_params or None,
+                                      json=payload if payload else None, follow_redirects=False)
+            except httpx.HTTPError as exc:
+                raise PermissionError("登录请求失败") from exc
             recorder.save_json(f"auth_{profile_name}", "login.json", "auth", {"url": login_url, "status": resp.status_code})
-            if resp.status_code >= 400:
+            if not 200 <= resp.status_code < 300:
                 raise PermissionError(f"AUTH_LOGIN_FAILED: HTTP {resp.status_code} at {login_url}")
             token = ""
             try:
@@ -660,9 +1031,19 @@ class DeclarativeScenarioRunner:
                 token = str(json_path_get(body, profile.token_path) or "") if profile.token_path else ""
             except ValueError:
                 body = {}
+            if (not isinstance(body, dict) or body.get("success") is False
+                    or body.get("status", 200) != 200 or body.get("code", 0) not in (0, 200)
+                    or (profile.token_path and not token)):
+                raise PermissionError("登录业务状态或会话标识无效")
             if token:
                 secrets.append(token)
                 headers[profile.token_header] = f"{profile.token_prefix}{token}"
+                auth_sessions[profile_name] = {"profile": profile, "headers": headers, "logged_in": True}
+            if profile.user_id_path:
+                uid = json_path_get(body, profile.user_id_path)
+                if not uid:
+                    raise PermissionError("登录响应缺少用户标识")
+                headers.update({"uid": str(uid), "accessToken": token})
             cookies = dict(resp.cookies)
             if cookies:
                 for v in cookies.values():
@@ -673,6 +1054,16 @@ class DeclarativeScenarioRunner:
         auth_sessions[profile_name] = {"profile": profile, "headers": headers, "logged_in": True}
         return headers
 
+    def _check_session_access(
+        self, profile: AuthProfile, verify_url: str, session_headers: dict[str, str],
+    ) -> httpx.Response:
+        # Always send the original credentials without a logout response's cookies.
+        with self._http_client_factory(15) as client:
+            return client.request(
+                profile.verify_method, verify_url, headers=session_headers,
+                params=profile.verify_params or None, follow_redirects=False,
+            )
+
     def _cleanup_auth_sessions(
         self,
         pack: ProjectPackConfig,
@@ -681,24 +1072,60 @@ class DeclarativeScenarioRunner:
         runtime_vars: dict[str, Any],
         secrets: list[str],
         recorder: ArtifactRecorder,
+        *,
+        lease_guard: Callable[[str], bool] | None = None,
     ) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
         for name, state in auth_sessions.items():
+            if "early_cleanup" in state:
+                results.extend(state["early_cleanup"])
+                continue
             profile: AuthProfile = state["profile"]
-            if not profile.cleanup_required or not state.get("logged_in") or not profile.logout_url:
+            if not state.get("logged_in"):
+                results.append({"profile": name, "ownership": "external", "logout_verified": None})
+                continue
+            if not profile.cleanup_required and profile.kind == "anonymous_http":
+                continue
+            if not profile.logout_url or not profile.verify_url or (lease_guard and not lease_guard(name)):
+                results.append({"profile": name, "ownership": "platform", "logout_verified": False,
+                                "reason": "缺少登出/验证入口或租约已失效"})
                 continue
             logout_url = interpolate(profile.logout_url, env_vars=env_vars, runtime_vars=runtime_vars)
+            verify_url = interpolate(profile.verify_url, env_vars=env_vars, runtime_vars={})
+            record: dict[str, Any] = {"profile": name, "ownership": "platform", "logout_verified": False}
+            session_headers = dict(state.get("headers") or {})
+            if profile.verify_records_path:
+                session_headers = {**pack.target_boundary.default_headers, **session_headers}
+
+            if profile.verify_records_path:
+                record["baseline_verified"] = False
+                try:
+                    before = self._check_session_access(profile, verify_url, session_headers)
+                    record.update(baseline_status=before.status_code, baseline_business=_business_code(before),
+                                  baseline_verified=_verified_read(before, profile.verify_records_path))
+                except Exception as exc:
+                    # Even an unavailable baseline must not suppress logout.
+                    record["baseline_error"] = type(exc).__name__
             try:
+                if profile.verify_records_path and lease_guard and not lease_guard(name):
+                    raise PermissionError("会话租约已失效")
                 with self._http_client_factory(15) as client:
-                    if profile.kind == "cookie_state":
-                        resp = client.get(logout_url, headers=state.get("headers") or {})
-                    else:
-                        resp = client.post(logout_url, headers=state.get("headers") or {})
-                verified = resp.status_code < 400
-                recorder.save_json(f"cleanup_{name}", "logout.json", "auth_cleanup", {"url": logout_url, "status": resp.status_code, "verified": verified})
-                results.append({"profile": name, "logout_verified": verified, "status_code": resp.status_code})
+                    method = "GET" if profile.kind == "cookie_state" else "POST"
+                    resp = client.request(method, logout_url, headers=session_headers, follow_redirects=False)
+                record.update(status_code=resp.status_code, logout_business=_business_code(resp))
+                probe = self._check_session_access(profile, verify_url, session_headers)
+                record.update(probe_status=probe.status_code, probe_business=_business_code(probe))
+                record["logout_verified"] = record.get("baseline_verified", True) and _logout_verified(
+                    resp, probe, api_probe=bool(profile.verify_records_path),
+                    invalid_token_status=profile.verify_invalid_token_status,
+                )
+                if not record["logout_verified"]:
+                    record["reason"] = ("退出前未确认受保护数据可读" if not record.get("baseline_verified", True)
+                                        else "未确认退出成功且旧会话被拒绝")
             except Exception as exc:
-                results.append({"profile": name, "logout_verified": False, "error": str(exc)})
+                record["error"] = type(exc).__name__
+            recorder.save_json(f"cleanup_{name}", "logout.json", "auth_cleanup", record)
+            results.append(record)
         return results
 
     def _execute_step(
@@ -706,6 +1133,10 @@ class DeclarativeScenarioRunner:
         pack: ProjectPackConfig,
         step: StepSpec,
         *,
+        project_id: int,
+        lease_guard: Callable[[str], bool] | None,
+        observed: dict[str, str],
+        recovery: Recovery | None,
         env_vars: dict[str, Any],
         runtime_vars: dict[str, Any],
         secrets: list[str],
@@ -713,12 +1144,19 @@ class DeclarativeScenarioRunner:
         allowed_origins: set[str],
         auth_sessions: dict[str, dict[str, Any]],
         is_prod: bool,
+        release_after_read: bool = False,
     ) -> dict[str, Any]:
         started = time.perf_counter()
         try:
+            if step.auth_profile and step.auth_profile != "anonymous_web" and (
+                (lease_guard is None and not self.has_test_transport)
+                or (lease_guard is not None and not lease_guard(step.auth_profile))
+            ):
+                raise PermissionError("账号未注册或租约已失效，未发送请求")
             auth_headers = self._ensure_auth(
                 pack,
                 step.auth_profile,
+                project_id=project_id,
                 env_vars=env_vars,
                 runtime_vars=runtime_vars,
                 secrets=secrets,
@@ -742,7 +1180,34 @@ class DeclarativeScenarioRunner:
         if step.kind == "resolve":
             out = self._run_resolve(pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder)
         elif step.kind == "http":
-            out = self._run_http(pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder, allowed_origins)
+            try:
+                if is_mutation(pack, step) and not recovery and not step.expect_rejection:
+                    raise ValueError("写入缺少回读模板")
+                if recovery:
+                    if not step.auth_profile or step.auth_profile != recovery.profile:
+                        raise ValueError("回读和执行角色不一致")
+                    snapshot = recovery.snapshot(pack, env_vars, auth_headers, self._http_client_factory)
+                    if step.restore:
+                        if not recovery.should_compensate(snapshot, runtime_vars):
+                            return {"case_id": step.id, "outcome": "PASS", "compensation": "unchanged"}
+                    else:
+                        recovery.prepare(snapshot, runtime_vars)
+                if step.auth_profile and lease_guard and not lease_guard(step.auth_profile):
+                    raise ValueError("请求前租约失效")
+                out = self._run_http(pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder, allowed_origins)
+                if recovery and step.restore:
+                    restored = recovery.snapshot(pack, env_vars, auth_headers, self._http_client_factory)
+                    recovery.verified = restored == recovery.initial and out["outcome"] == "PASS"
+                    if not recovery.verified:
+                        raise ValueError("回滚后原状态未恢复")
+                elif recovery:
+                    recovery.bind((out.get("detail") or {}).get("extracted") or {})
+                elif step.expect_rejection and not out.pop("rejected", False):
+                    raise ValueError("未证实写入被拒绝")
+            except (ValueError, httpx.HTTPError, KeyError) as exc:
+                out = {"outcome": "BLOCKED", "error_code": "RESTORATION_UNVERIFIED",
+                       "reasons": [f"无法核销变更，需复核初态、变更键与回读（{type(exc).__name__}）"],
+                       "assertions": [], "artifact_ids": []}
         elif step.kind == "browser":
             out = self._run_browser(pack, step, env_vars, runtime_vars, secrets, auth_headers, recorder, allowed_origins)
         elif step.kind == "admin_menu_patrol":
@@ -751,11 +1216,40 @@ class DeclarativeScenarioRunner:
             out = self._run_matrix_patrol(pack, step, env_vars, runtime_vars, auth_headers, recorder, is_prod)
         elif step.kind == "ads_compliance":
             out = self._run_ads_compliance(pack, step, env_vars, runtime_vars, auth_headers, recorder, allowed_origins)
+        elif step.kind == "review":
+            out = {"outcome": "BLOCKED", "error_code": "REVIEW_REQUIRED",
+                   "reasons": [step.title], "assertions": [], "artifact_ids": []}
+        elif step.kind == "cross_end_check" and step.patrol_config and step.patrol_config.verification:
+            def finish_admin_read() -> None:
+                # No need to keep the temporary admin session open while waiting for public browsers.
+                name = step.auth_profile
+                if release_after_read and name in auth_sessions:
+                    cleanup = self._cleanup_auth_sessions(
+                        pack, {name: auth_sessions[name]}, env_vars, runtime_vars, secrets, recorder,
+                        lease_guard=lease_guard,
+                    )
+                    auth_sessions[name] = {"early_cleanup": cleanup}
+                    auth_headers.clear()
+
+            out = verify(
+                pack, step, run_id=recorder.run_id, project_id=project_id, environment=env_vars.get("name", ""),
+                params=runtime_vars, auth=auth_headers, factory=self._http_client_factory,
+                visitor=self._news_visitor, reader=self._evidence_reader, after_admin=finish_admin_read,
+            )
+            artifact = recorder.save_json(step.id, "verification.json", "business_observations", out)
+            out["artifact_ids"] = [artifact["id"]]
         elif step.kind == "cross_end_check":
-            out = self._run_cross_end_check(step, runtime_vars, recorder)
+            out = self._run_cross_end_check(step, runtime_vars, recorder, observed)
         else:
             out = {"outcome": "BLOCKED", "error_code": "UNSUPPORTED_KIND", "reasons": [f"Unknown kind {step.kind}"], "assertions": [], "artifact_ids": []}
 
+        if step.kind in {"http", "browser", "resolve"}:
+            detail = out.get("detail") or {}
+            bound = detail.get("bound") if detail.get("candidate_count") else detail.get("extracted")
+            for key in set(step.extract) | set(bound or {}):
+                observed.pop(key, None)
+                if out["outcome"] == "PASS" and key in (bound or {}):
+                    observed[key] = step.id
         out.update(
             {
                 "case_id": step.id,
@@ -813,6 +1307,9 @@ class DeclarativeScenarioRunner:
                 if matched:
                     picked = matched[0]
                     bound = {var_name: json_path_get(picked, field_path) for var_name, field_path in spec.bind_fields.items()}
+                    if any(v in (None, "") for v in bound.values()):
+                        last_error = "样本缺少本轮依赖的字段"
+                        continue
                     runtime_vars.update(bound)
                     art = recorder.save_json(step.id, "resolved.json", "resolver", {"url": url, "params": params, "candidate_count": len(matched), "bound": bound})
                     return {"outcome": "PASS", "reasons": [], "assertions": [], "artifact_ids": [art["id"]], "detail": {"bound": bound, "candidate_count": len(matched)}}
@@ -842,12 +1339,19 @@ class DeclarativeScenarioRunner:
         art_ids: list[str] = []
 
         t0 = time.perf_counter()
+        origin = normalize_origin(url)
+        if (not origin or origin not in allowed_origins or (step.auth_profile and
+                origin != normalize_origin(env_vars.get("admin_url" if
+                    pack.auth_profiles[step.auth_profile].kind == "cookie_state" else "api_url", "")))):
+            return {"outcome": "BLOCKED", "error_code": "ORIGIN_MISMATCH", "reasons": ["请求地址与授权环境不符"],
+                    "assertions": [], "artifact_ids": []}
         try:
             with self._http_client_factory(step.timeout_seconds) as client:
-                resp = client.request(step.method.upper(), url, params=params or None, json=body, headers=headers)
+                resp = client.request(step.method.upper(), url, params=params or None, json=body, headers=headers,
+                                      follow_redirects=False)
         except Exception as exc:
-            art = recorder.save_json(step.id, "http_error.json", "http_error", {"url": url, "method": step.method, "error": str(exc)})
-            return {"outcome": "BLOCKED", "error_code": "NETWORK_ERROR", "reasons": [str(exc)], "assertions": [], "artifact_ids": [art["id"]]}
+            art = recorder.save_json(step.id, "http_error.json", "http_error", {"url": url, "method": step.method, "error": type(exc).__name__})
+            return {"outcome": "BLOCKED", "error_code": "NETWORK_ERROR", "reasons": [type(exc).__name__], "assertions": [], "artifact_ids": [art["id"]]}
 
         latency_ms = round((time.perf_counter() - t0) * 1000)
         truncated = len(resp.content) > pack.target_boundary.max_response_bytes
@@ -888,6 +1392,8 @@ class DeclarativeScenarioRunner:
         ]
         failed_asserts = [a for a in assertions if a["status"] != "PASS"]
         return {
+            "rejected": resp.status_code in (400, 422) or (isinstance(body_json, dict) and
+                         (body_json.get("status") in (400, 422) or body_json.get("code") in (400, 422))),
             "outcome": "FAIL" if failed_asserts else "PASS",
             "error_code": "ASSERTION_FAILED" if failed_asserts else "",
             "reasons": [a["error"] for a in failed_asserts],
@@ -920,6 +1426,8 @@ class DeclarativeScenarioRunner:
         try:
             obs = self._browser_visitor(
                 url,
+                read_boundary=pack.target_boundary,
+                read_api=normalize_origin(env_vars.get("api_url", "")),
                 viewport=step.viewport,
                 wait_selector=step.wait_selector,
                 actions=interpolate(step.actions, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets),
@@ -930,8 +1438,8 @@ class DeclarativeScenarioRunner:
                 timeout_seconds=step.timeout_seconds,
             )
         except Exception as exc:
-            art = recorder.save_json(step.id, "browser_error.json", "browser_error", {"url": url, "error": str(exc)})
-            return {"outcome": "BLOCKED", "error_code": "BROWSER_ERROR", "reasons": [str(exc)], "assertions": [], "artifact_ids": [art["id"]]}
+            art = recorder.save_json(step.id, "browser_error.json", "browser_error", {"url": url, "error": type(exc).__name__})
+            return {"outcome": "BLOCKED", "error_code": "BROWSER_ERROR", "reasons": [type(exc).__name__], "assertions": [], "artifact_ids": [art["id"]]}
 
         art_ids: list[str] = []
         png = obs.pop("screenshot_png", b"")
@@ -940,6 +1448,9 @@ class DeclarativeScenarioRunner:
             art_ids.append(shot["id"])
         obs_art = recorder.save_json(step.id, "browser_obs.json", "browser_observation", obs)
         art_ids.append(obs_art["id"])
+        if obs.get("blocked_methods"):
+            return {"outcome": "BLOCKED", "error_code": "BROWSER_READ_ONLY", "reasons": ["页面请求超出只读范围"],
+                    "assertions": [], "artifact_ids": art_ids}
 
         assertions = [
             _evaluate_assertion(
@@ -963,7 +1474,12 @@ class DeclarativeScenarioRunner:
             "reasons": [a["error"] for a in failed_asserts],
             "assertions": assertions,
             "artifact_ids": art_ids,
-            "detail": {"url": url, "final_url": obs.get("final_url"), "http_status": obs.get("http_status"), "title": obs.get("title")},
+            "detail": {
+                "url": url, "final_url": obs.get("final_url"), "http_status": obs.get("http_status"),
+                "title": obs.get("title"), "blocked_resources": obs.get("blocked_resources", {}),
+                "policy_abort_errors": obs.get("policy_abort_errors", 0),
+                "pending_images_at_capture": obs.get("pending_images_at_capture", 0),
+            },
         }
 
     def _run_admin_menu_patrol(
@@ -982,14 +1498,34 @@ class DeclarativeScenarioRunner:
         menus = list(cfg.menus[: cfg.max_menus])
         menu_results: list[dict[str, Any]] = []
         failed_items: list[str] = []
+        admin_origin = normalize_origin(env_vars.get("admin_url", ""))
+        discovery = "configured"
+
+        def trusted_admin(url: str) -> bool:
+            return bool(admin_origin and normalize_origin(url) == admin_origin
+                        and admin_origin in pack.target_boundary.allowed_origins
+                        and admin_origin not in pack.target_boundary.prod_origins)
 
         with self._http_client_factory(step.timeout_seconds) as client:
             if cfg.nav_api_url:
                 nav_url = interpolate(cfg.nav_api_url, env_vars=env_vars, runtime_vars=runtime_vars)
+                if not trusted_admin(nav_url) or _matches_denied_path(nav_url, pack.target_boundary.denied_paths):
+                    return {"outcome": "BLOCKED", "error_code": "ADMIN_ORIGIN_MISMATCH",
+                            "reasons": ["菜单查询超出后台授权范围"], "assertions": [], "artifact_ids": []}
                 try:
-                    nav_resp = client.get(nav_url, headers={**pack.target_boundary.default_headers, **auth_headers})
+                    nav_resp = client.get(nav_url, headers={**pack.target_boundary.default_headers, **auth_headers},
+                                          follow_redirects=False)
+                    if nav_resp.status_code in (401, 403) or nav_resp.is_redirect:
+                        return {"outcome": "BLOCKED", "error_code": "ADMIN_SESSION_UNVERIFIED",
+                                "reasons": ["菜单入口未确认登录态"], "assertions": [], "artifact_ids": []}
                     if nav_resp.status_code == 200:
                         nav_json = nav_resp.json()
+                        if isinstance(nav_json, dict) and (
+                            nav_json.get("success") is False or nav_json.get("status") in (401, 403, "401", "403")
+                            or nav_json.get("code") in (401, 403, "401", "403")
+                        ):
+                            return {"outcome": "BLOCKED", "error_code": "ADMIN_SESSION_UNVERIFIED",
+                                    "reasons": ["后台导航未确认登录态"], "assertions": [], "artifact_ids": []}
                         discovered: list[Any] = []
 
                         def _walk(node: Any, parent: str = "") -> None:
@@ -1022,8 +1558,12 @@ class DeclarativeScenarioRunner:
                         valid_discovered = [d for d in discovered if d is not None]
                         if valid_discovered:
                             menus = valid_discovered[: cfg.max_menus]
-                except Exception:
-                    pass
+                            discovery = "nav"
+                except (ValueError, httpx.HTTPError) as exc:
+                    discovery = f"configured_fallback/{type(exc).__name__}"
+            if not menus:
+                return {"outcome": "BLOCKED", "error_code": "EMPTY_PATROL_CONFIG", "reasons": ["未取得可验证的菜单"],
+                        "assertions": [], "artifact_ids": []}
             for item in menus:
                 probe_path = item.api_probe or item.path
                 target_url = probe_path if probe_path.startswith(("http://", "https://")) else f"{base_url}/{probe_path.lstrip('/')}"
@@ -1039,31 +1579,50 @@ class DeclarativeScenarioRunner:
                 }
                 try:
                     method = (item.api_method or "GET").upper()
+                    read_post = method == "POST" and _is_read_post_allowed(
+                        target_url, pack.target_boundary.allowed_read_post_paths
+                    )
+                    menu_page = method == "GET" and target_url in {
+                        admin_origin + path for path in pack.target_boundary.admin_read_menu_paths
+                    }
+                    if not trusted_admin(target_url) or (method != "GET" and not read_post) or (
+                        not menu_page and _matches_denied_path(target_url, pack.target_boundary.denied_paths)
+                    ):
+                        entry["status"] = "BLOCKED"
+                        entry["error"] = "后台菜单超出只读范围"
+                        failed_items.append(f"[{item.domain_id}] {entry['error']}")
+                        menu_results.append(entry)
+                        continue
+                    use_form = read_post and urlsplit(target_url).path == ADMIN_QUERY
                     resp = client.request(
                         method,
                         target_url,
                         headers={**pack.target_boundary.default_headers, **auth_headers},
-                        json=item.api_body if method == "POST" and item.api_body is not None else None,
+                        json=item.api_body if read_post and not use_form else None,
+                        data=item.api_body if use_form else None,
+                        follow_redirects=False,
                     )
                     entry["http_status"] = resp.status_code
-                    if resp.status_code >= 400:
+                    if not resp.is_success:
                         entry["status"] = "FAIL"
                         entry["error"] = f"HTTP {resp.status_code}"
                     else:
                         try:
                             j = resp.json()
-                            bcode = j.get("code") if isinstance(j, dict) else None
+                            bcode = j.get("code", j.get("status")) if isinstance(j, dict) else None
                             entry["business_code"] = bcode
-                            if bcode is not None and str(bcode) not in {"0", "200", "20000", "ok", "OK"}:
+                            if isinstance(j, dict) and (j.get("success") is False or (
+                                bcode is not None and str(bcode) not in {"0", "200", "20000", "ok", "OK"}
+                            )):
                                 entry["status"] = "FAIL"
-                                entry["error"] = f"Business code={bcode} msg={j.get('msg', '')}"
+                                entry["error"] = "后台接口业务状态异常"
                         except ValueError:
-                            if not resp.text.strip():
+                            if read_post or not resp.text.strip():
                                 entry["status"] = "FAIL"
-                                entry["error"] = "Empty response body"
+                                entry["error"] = "查询未返回 JSON" if read_post else "页面内容为空"
                 except Exception as exc:
                     entry["status"] = "FAIL"
-                    entry["error"] = str(exc)
+                    entry["error"] = type(exc).__name__
 
                 if entry["status"] != "PASS":
                     failed_items.append(f"[{item.domain_id} {item.menu_name}] {entry['error']}")
@@ -1096,7 +1655,8 @@ class DeclarativeScenarioRunner:
                 }
             ],
             "artifact_ids": [art["id"]],
-            "detail": {"total_menus": len(menu_results), "failed_menus": len(failed_items), "items": menu_results},
+            "detail": {"total_menus": len(menu_results), "failed_menus": len(failed_items),
+                       "discovery": discovery, "items": menu_results},
         }
 
     def _run_matrix_patrol(
@@ -1137,17 +1697,29 @@ class DeclarativeScenarioRunner:
                         "error": "",
                     }
                     try:
-                        resp = client.get(target_url, headers={**pack.target_boundary.default_headers, **auth_headers, "Accept-Language": locale})
+                        resp = _locale_page(
+                            client, target_url,
+                            {**pack.target_boundary.default_headers, **auth_headers,
+                             "node": site.node, "Accept-Language": locale},
+                            cfg.follow_locale_redirects, row,
+                        )
                         row["http_status"] = resp.status_code
+                        row["final_path"] = resp.url.path
                         html = resp.text[:300000]
+                        language = re.search(r"""<html\b[^>]*\slang=["']([\w-]+)["']""", html, re.I)
+                        row["html_lang"] = language[1] if language else ""
                         title_m = _TITLE_RE.search(html)
                         row["title"] = title_m.group(1).strip()[:120] if title_m else ""
-                        if resp.status_code >= 400:
+                        if not resp.is_success:
                             row["status"] = "FAIL"
-                            row["error"] = f"HTTP {resp.status_code}"
+                            row["error"] = f"HTTP {resp.status_code} {row.get('redirect_error', '')}".strip()
                         elif not html.strip():
                             row["status"] = "FAIL"
                             row["error"] = "Empty HTML response"
+                        elif (cfg.follow_locale_redirects and (row["redirect_statuses"] or language)
+                              and row["html_lang"].lower() != locale.lower()):
+                            row["status"] = "FAIL"
+                            row["error"] = "落地页语种缺失或与目标不符"
                         if cfg.check_undefined_iframe and _UNDEFINED_IFRAME_RE.search(html):
                             row["undefined_iframe"] = True
                             row["status"] = "FAIL"
@@ -1161,7 +1733,7 @@ class DeclarativeScenarioRunner:
                                 row["error"] = (row["error"] + "; " if row["error"] else "") + f"Expected dir='rtl' for {locale}, got '{dir_val or 'missing'}'"
                     except Exception as exc:
                         row["status"] = "FAIL"
-                        row["error"] = str(exc)
+                        row["error"] = type(exc).__name__
 
                     if row["status"] != "PASS":
                         failures.append(f"[{site.site_key}/{locale}] {row['error']}")
@@ -1216,41 +1788,40 @@ class DeclarativeScenarioRunner:
         occluded_hits: list[str] = []
         art_ids: list[str] = []
 
-        # 1. Check ad config API & asset reachability
+        missing: list[str] = []
+        catalog_summary: dict[str, Any] = {}
         if cfg.ads_api_url:
-            ads_url = interpolate(cfg.ads_api_url, env_vars=env_vars, runtime_vars=runtime_vars)
-            try:
-                with self._http_client_factory(step.timeout_seconds) as client:
-                    resp = client.request(
-                        (cfg.ads_api_method or "POST").upper(),
-                        ads_url,
-                        headers={**pack.target_boundary.default_headers, **auth_headers},
-                        json=cfg.ads_api_body or {},
-                    )
-                    if resp.status_code >= 400:
-                        findings.append({"type": "ADS_API_ERROR", "url": ads_url, "status": resp.status_code})
-                    else:
-                        body_text = resp.text
-                        urls = set(re.findall(r"https?://[^\s\"'<>]+", body_text))
-                        for u in sorted(urls):
-                            if any(dom.lower() in u.lower() for dom in cfg.forbidden_domains):
-                                forbidden_hits.append(u)
-                            if cfg.check_asset_urls and re.search(r"\.(png|jpg|jpeg|webp|gif|svg)(\?|$)", u, re.I):
-                                try:
-                                    aresp = client.head(u, timeout=8)
-                                    if aresp.status_code >= 400:
-                                        broken_assets.append(f"{u} (HTTP {aresp.status_code})")
-                                except Exception as exc:
-                                    broken_assets.append(f"{u} ({exc})")
-            except Exception as exc:
-                findings.append({"type": "ADS_API_EXCEPTION", "url": ads_url, "error": str(exc)})
+            catalog = read_catalog(
+                cfg, interpolate(cfg.ads_api_url, env_vars=env_vars, runtime_vars=runtime_vars),
+                normalize_origin(env_vars.get("api_url", "")), pack.target_boundary,
+                auth_headers, self._http_client_factory, step.timeout_seconds,
+            )
+            catalog_summary = {
+                "http": catalog.http_status, "business": catalog.business_status,
+                "positions": catalog.positions, "assets_checked": catalog.checked,
+            }
+            broken_assets.extend(catalog.broken)
+            forbidden_hits.extend(catalog.forbidden)
+            missing.extend(catalog.unavailable)
+        elif cfg.check_asset_urls:
+            missing.append("缺少广告目录接口")
+        catalog_missing = list(dict.fromkeys(missing))
+        page_missing: list[str] = []
+        if not cfg.page_urls:
+            page_missing.append("缺少广告巡检页面")
 
         # 2. Browser check for popunders, undefined iframes, and UI occlusion on target pages
         for raw_page in cfg.page_urls:
             purl = interpolate(raw_page, env_vars=env_vars, runtime_vars=runtime_vars)
+            if (normalize_origin(purl) not in allowed_origins
+                    or _matches_denied_path(purl, pack.target_boundary.denied_paths)):
+                page_missing.append("广告巡检页面超出允许范围")
+                continue
             try:
                 obs = self._browser_visitor(
                     purl,
+                    read_boundary=pack.target_boundary,
+                    read_api=normalize_origin(env_vars.get("api_url", "")),
                     viewport=step.viewport or {"width": 1440, "height": 900},
                     wait_selector=step.wait_selector,
                     actions=[],
@@ -1264,6 +1835,12 @@ class DeclarativeScenarioRunner:
                 if png:
                     shot = recorder.save_bytes(step.id, "ads_page.png", "screenshot", "image/png", png)
                     art_ids.append(shot["id"])
+                if (obs.get("http_status") != 200 or not png or obs.get("blocked_methods")
+                        or normalize_origin(obs.get("final_url") or "") != normalize_origin(purl)
+                        or urlsplit(obs.get("final_url") or "").path.rstrip("/") != urlsplit(purl).path.rstrip("/")):
+                    page_missing.append("广告巡检页面加载、只读范围或截图未确认")
+                if not any(obs.get("visible_selectors", {}).get(s) for s in cfg.critical_selectors):
+                    page_missing.append("未定位到可见的广告遮挡检查目标")
                 if obs.get("forbidden_popups"):
                     forbidden_hits.extend(obs["forbidden_popups"])
                 if obs.get("undefined_iframes"):
@@ -1271,13 +1848,16 @@ class DeclarativeScenarioRunner:
                 if obs.get("occluded_selectors"):
                     occluded_hits.extend([f"{purl}:{s}" for s in obs["occluded_selectors"]])
             except Exception as exc:
-                findings.append({"type": "BROWSER_PATROL_ERROR", "page": purl, "error": str(exc)})
+                page_missing.append(f"广告页面读取失败 {type(exc).__name__}")
 
+        missing = list(dict.fromkeys([*catalog_missing, *page_missing]))
         report_art = recorder.save_json(
             step.id,
             "ads_compliance.json",
             "ads_compliance",
             {
+                "catalog": catalog_summary,
+                "missing": missing,
                 "broken_assets": broken_assets,
                 "forbidden_hits": forbidden_hits,
                 "occluded_hits": occluded_hits,
@@ -1292,8 +1872,8 @@ class DeclarativeScenarioRunner:
                 "path": "ads.assets",
                 "expected": [],
                 "actual": broken_assets,
-                "status": "FAIL" if broken_assets else "PASS",
-                "error": f"Broken ad assets: {broken_assets[:5]}" if broken_assets else "",
+                "status": "FAIL" if broken_assets else "BLOCKED" if catalog_missing else "PASS",
+                "error": f"Broken ad assets: {broken_assets[:5]}" if broken_assets else "，".join(catalog_missing),
                 "oracle_ref": step.oracle_ref,
             },
             {
@@ -1301,8 +1881,9 @@ class DeclarativeScenarioRunner:
                 "path": "ads.forbidden_domains",
                 "expected": [],
                 "actual": forbidden_hits,
-                "status": "FAIL" if forbidden_hits else "PASS",
-                "error": f"Forbidden ad/popunder domains detected: {forbidden_hits[:5]}" if forbidden_hits else "",
+                "status": "FAIL" if forbidden_hits else "BLOCKED" if missing else "PASS",
+                "error": (f"Forbidden ad/popunder domains detected: {forbidden_hits[:5]}"
+                          if forbidden_hits else "，".join(missing)),
                 "oracle_ref": step.oracle_ref,
             },
             {
@@ -1310,19 +1891,22 @@ class DeclarativeScenarioRunner:
                 "path": "ads.occlusion",
                 "expected": [],
                 "actual": occluded_hits,
-                "status": "FAIL" if occluded_hits else "PASS",
-                "error": f"Critical UI elements occluded by overlays: {occluded_hits[:5]}" if occluded_hits else "",
+                "status": "FAIL" if occluded_hits else "BLOCKED" if missing else "PASS",
+                "error": (f"Critical UI elements occluded by overlays: {occluded_hits[:5]}"
+                          if occluded_hits else "，".join(missing)),
                 "oracle_ref": step.oracle_ref,
             },
         ]
-        reasons = [a["error"] for a in assertions if a["status"] != "PASS"] + [str(f) for f in findings]
+        violations = [a["error"] for a in assertions if a["status"] == "FAIL"] + [str(f) for f in findings]
+        reasons = list(dict.fromkeys([*violations, *missing]))
         return {
-            "outcome": "FAIL" if reasons else "PASS",
-            "error_code": "ADS_COMPLIANCE_VIOLATION" if reasons else "",
+            "outcome": "FAIL" if violations else "BLOCKED" if missing else "PASS",
+            "error_code": "ADS_COMPLIANCE_VIOLATION" if violations else "ADS_EVIDENCE_MISSING" if missing else "",
             "reasons": reasons,
             "assertions": assertions,
             "artifact_ids": art_ids,
-            "detail": {"broken_assets": broken_assets, "forbidden_hits": forbidden_hits, "occluded_hits": occluded_hits, "findings": findings},
+            "detail": {"catalog": catalog_summary, "missing": missing, "broken_assets": broken_assets,
+                       "forbidden_hits": forbidden_hits, "occluded_hits": occluded_hits, "findings": findings},
         }
 
     def _run_cross_end_check(
@@ -1330,6 +1914,7 @@ class DeclarativeScenarioRunner:
         step: StepSpec,
         runtime_vars: dict[str, Any],
         recorder: ArtifactRecorder,
+        observed: dict[str, str],
     ) -> dict[str, Any]:
         cfg = step.patrol_config
         if not cfg or not cfg.field_mappings:
@@ -1345,7 +1930,9 @@ class DeclarativeScenarioRunner:
             left_val = runtime_vars.get(left_key)
             right_val = runtime_vars.get(right_key)
             norm = mapping.get("normalize", "strip_lower")
-            if left_val is None or right_val is None:
+            if (not observed.get(left_key) or not observed.get(right_key)
+                    or observed[left_key] == observed[right_key]
+                    or left_val is None or right_val is None or not str(left_val).strip() or not str(right_val).strip()):
                 unverifiable = True
                 status = "UNVERIFIABLE"
             else:

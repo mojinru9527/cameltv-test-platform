@@ -3,7 +3,7 @@
 > 实网采集基线：2026-12-10（Test5 `camelive-g3-test5.elelive.cn` + `camel-api-gateway05.svc.elelive.cn` + `camel-admintest5.elelive.cn`）。
 
 ## 1. 产品形态与多端架构
-- **1 套后端 + 多镜像前端站点**：所有活跃镜像域名共用一套后端网关与微服务集群，通过请求头 `node`（如 `camel`、`camel1_g2`、`camel2`、`bball1`、`camel_g6` 等）与 `Device: WEB` 区分站点投放与配置。
+- **1 套后端 + 多镜像前端站点**：所有活跃镜像域名共用一套后端网关与微服务集群，通过请求头 `node`（如 `camel`、`camel1_g2`、`camel2`、`bball1`、`camel1_g6` 等）与 `Device: WEB` 区分站点投放与配置。
 - **核心版本基线**：用户端 14.1.0 / 运营后台 8.2.0。
 - **测试环境访问**：内网直连 Test5（`*.elelive.cn`），业务 MySQL `testdata5.elelive.cn:13356`、Redis `testdata5.elelive.cn:12252`。
 
@@ -29,7 +29,7 @@
 | 3 | `camel2` | `https://camelive-g4-test5.elelive.cn/` | `www.camel2.live` | `/id` | 正常 |
 | 4 | `camel1_g5` | `https://camel-g5-test5.elelive.cn/` | `www.goals365.live` | `/id` | 正常 |
 | 5 | `camel3` | `https://camel-to-test5.elelive.cn/` | `www.camel1.to` | `/en` | 正常 |
-| 6 | `camel_g6` | `https://camel-g6-test5.elelive.cn/` | `www.camellofutbol.com` | `/es` | **[P2 真缺陷]** 访问 `/en` 时 307 错跳 `/es/en` 报 404 |
+| 6 | `camel1_g6` | `https://camel-g6-test5.elelive.cn/` | `www.camellofutbol.com` | `/es` | Test5 资讯入口为 `/es/lofubol/news`，2026-12-15 核对页面请求头 |
 | 7 | `bball1` | `https://camel-bball-test5.elelive.cn/` | `www.bball.is` | `/en` | `/es` 路径返回 404 |
 | 8 | `camel1_id` | `https://scoreid-test5.elelive.cn/` | `www.camelscore.id` | `/id` | **[P1 真缺陷]** 返回 HTTP 308 且 `Location` 为空导致死循环 |
 | 9 | `camel` | `https://camel-is-test5.elelive.cn/` | `www.camellive.is` | `/en` | 正常 |

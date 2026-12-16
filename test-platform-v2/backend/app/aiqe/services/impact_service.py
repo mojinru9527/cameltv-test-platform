@@ -98,35 +98,74 @@ def _run_git(repo_path: str, args: list[str]) -> str:
 
 
 def load_git_diff(repo_path: str, base_sha: str, head_sha: str) -> list[DiffFile]:
-    """真实 git diff：base/head 必须是完整 commit（短前缀不行）。"""
+    """读取 Git 变更。提交标识须为 7 到 40 位小写十六进制，缩写由 Git 校验唯一性。"""
+    return [item for item, _ in _git_changes(repo_path, base_sha, head_sha)]
+
+
+def _git_changes(repo_path: str, base_sha: str, head_sha: str) -> list[tuple[DiffFile, str]]:
     base = str(base_sha or "").strip()
     head = str(head_sha or "").strip()
     if not re.fullmatch(r"[0-9a-f]{7,40}", base) or not re.fullmatch(r"[0-9a-f]{7,40}", head):
         raise ImpactError("base/head 必须是 Git commit SHA")
     if not Path(repo_path).exists():
         raise ImpactError(f"仓库路径不存在: {repo_path}")
-    name_status = _run_git(repo_path, ["diff", "--name-status", f"{base}..{head}"])
-    numstat = _run_git(repo_path, ["diff", "--numstat", f"{base}..{head}"])
-    added_removed: dict[str, tuple[int, int]] = {}
-    for line in numstat.splitlines():
-        parts = line.split("\t")
-        if len(parts) != 3:
-            continue
-        raw_added, raw_removed, path = parts
-        added_removed[path] = (
-            int(raw_added) if raw_added.isdigit() else 0,
-            int(raw_removed) if raw_removed.isdigit() else 0,
+    # -z preserves whitespace and non-ASCII paths. Renames carry old and new paths in both sections.
+    output = _run_git(repo_path, ["diff", "--raw", "--numstat", "--no-abbrev", "-z", f"{base}..{head}"])
+    fields = iter(output.split("\0"))
+    changes: list[tuple[str, str, str]] = []
+    counts: dict[str, tuple[int, int]] = {}
+    try:
+        for field in fields:
+            if not field:
+                continue
+            if field.startswith(":"):
+                _, _, _, blob, status = field.split()
+                path = next(fields)
+                if status.startswith(("R", "C")):
+                    path = next(fields)
+                changes.append((path, status, blob))
+            else:
+                added, removed, path = field.split("\t", 2)
+                if not path:
+                    next(fields)
+                    path = next(fields)
+                counts[path] = (int(added) if added.isdigit() else 0, int(removed) if removed.isdigit() else 0)
+    except (ValueError, StopIteration) as exc:
+        raise ImpactError("Git 差异输出不完整") from exc
+    return [(DiffFile(path, status, *counts.get(path, (0, 0))), blob) for path, status, blob in changes]
+
+
+def _source_blobs(repo_path: str, changes: list[tuple[DiffFile, str]]) -> dict[str, str]:
+    """Read immutable object IDs in batches without starting git show for every changed file."""
+    import io
+
+    extensions = {".py", ".ts", ".tsx", ".js", ".jsx"}
+    blobs = list(dict.fromkeys(
+        blob for item, blob in changes
+        if not item.status.startswith("D") and extensions.intersection(Path(item.path).suffixes)
+    ))
+    sources: dict[str, str] = {}
+    for start in range(0, len(blobs), 32):
+        batch = blobs[start:start + 32]
+        proc = subprocess.run(
+            ["git", "-C", str(repo_path), "cat-file", "--batch"],
+            input="".join(f"{blob}\n" for blob in batch).encode("ascii"),
+            capture_output=True,
+            check=False,
         )
-    files: list[DiffFile] = []
-    for line in name_status.splitlines():
-        parts = line.split("\t")
-        if len(parts) < 2:
-            continue
-        status = parts[0].strip()
-        path = parts[-1].strip()
-        added, removed = added_removed.get(path, (0, 0))
-        files.append(DiffFile(path=path, status=status, added=added, removed=removed))
-    return files
+        if proc.returncode:
+            raise ImpactError("Git 批量读取源码失败")
+        stream = io.BytesIO(proc.stdout)
+        for blob in batch:
+            header = stream.readline().split()
+            if len(header) != 3 or header[0] != blob.encode() or not header[2].isdigit():
+                raise ImpactError("Git 返回的对象与目标提交不一致")
+            raw = stream.read(int(header[2]))
+            if stream.read(1) != b"\n":
+                raise ImpactError("Git 返回的源码不完整")
+            if header[1] == b"blob":
+                sources[blob] = raw.decode("utf-8", errors="replace")
+    return sources
 
 
 def read_file_at(repo_path: str, sha: str, path: str) -> str:
@@ -186,18 +225,17 @@ def component_of(path: str) -> str:
 def collect_changes(
     repo_path: str, base_sha: str, head_sha: str
 ) -> tuple[list[DiffFile], dict[str, list[str]], list[str], list[str], list[str]]:
-    files = load_git_diff(repo_path, base_sha, head_sha)
+    changes = _git_changes(repo_path, base_sha, head_sha)
+    sources = _source_blobs(repo_path, changes)
+    files = [item for item, _ in changes]
     symbols: dict[str, list[str]] = {}
     routes: list[str] = []
     migrations: list[str] = []
     components: list[str] = []
-    for item in files:
+    for item, blob in changes:
         if item.status.startswith("D"):
             continue
-        try:
-            source = read_file_at(repo_path, head_sha, item.path)
-        except ImpactError:
-            continue
+        source = sources.get(blob, "")
         suffixes = Path(item.path).suffixes
         if ".py" in suffixes:
             found = extract_python_symbols(source)

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
+import { BusinessVerification, isBusinessSuite } from './BusinessVerification'
+import { BusinessChecks } from './BusinessChecks'
 import {
   Badge,
   Button,
@@ -50,7 +52,6 @@ import {
   crystallizeQaAgentRun,
   fetchQaKnowledgeOverview,
   fetchQaPacks,
-  fetchQaRunDetail,
   fetchQaRuns,
   launchQaAgentTask,
   launchQaExplore,
@@ -59,6 +60,7 @@ import {
   planQaRequirement,
   preflightQaPack,
   qaArtifactUrl,
+  type QaBusinessTargets,
   type QaKnowledgeOverview,
   type QaNlPlan,
   type QaPackSummary,
@@ -80,6 +82,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 }
 
 const QUICK_PROMPTS = [
+  '核验主站和 bball1 的资讯，按球类和上线网站对比 PC 与 H5',
   '帮我检查一下当前正在进行的比赛，是否存在热门联赛或者热门球队的比赛',
   '核对 Test5 首页热门赛事与资讯面板，检查是否有占位文案或视觉异常',
   '检查当前进行中比赛里有没有关联直播主播或赛前预测数据',
@@ -121,12 +124,16 @@ const REQ_CATEGORY_LABEL: Record<string, string> = {
 export default function TasksPage() {
   useDocumentTitle('任务中心 · 资深测试 AI Agent')
   const livePanelRef = useRef<HTMLDivElement | null>(null)
+  const verifyRef = useRef<HTMLDivElement | null>(null)
+  const scrollTimer = useRef<number | undefined>(undefined)
+  const [activeFlow, setActiveFlow] = useState('')
+  const planVersion = useRef(0)
 
   const [packs, setPacks] = useState<QaPackSummary[]>([])
   const [activeSlug, setActiveSlug] = useState<string>('')
   const [runs, setRuns] = useState<QaRunRecord[]>([])
   const [selectedRunId, setSelectedRunId] = useState<string>('')
-  const [selectedRunDetail, setSelectedRunDetail] = useState<QaRunRecord | null>(null)
+  const loadingController = useRef<AbortController | null>(null)
   const [knowledgeOv, setKnowledgeOv] = useState<QaKnowledgeOverview | null>(null)
   const [aiStatus, setAiStatus] = useState<AiResolveResult | null>(null)
   const [preflight, setPreflight] = useState<QaPreflightResult | null>(null)
@@ -140,9 +147,16 @@ export default function TasksPage() {
   // Conversational Agent & NL Planner state
   const [heroMode, setHeroMode] = useState<'instant' | 'requirement'>('instant')
   const [nlPrompt, setNlPrompt] = useState('')
+  const promptLength = Array.from(nlPrompt.trim()).length
+  const canSubmit = promptLength >= 2 && promptLength <= 1600
   const [agentBusy, setAgentBusy] = useState(false)
   const [nlBusy, setNlBusy] = useState(false)
   const [nlPlan, setNlPlan] = useState<QaNlPlan | null>(null)
+  const changePrompt = (next: string) => {
+    planVersion.current += 1
+    setNlPlan(null)
+    setNlPrompt(next)
+  }
 
   // V4.5 Two-Stage New Requirement Testing state
   const [reqText, setReqText] = useState('')
@@ -164,13 +178,18 @@ export default function TasksPage() {
   const [exploring, setExploring] = useState(false)
 
   const loadData = async (preferredRunId?: string) => {
+    loadingController.current?.abort()
+    const controller = new AbortController()
+    loadingController.current = controller
+    const { signal } = controller
     setLoading(true)
     try {
       const [packList, runList, aiRes] = await Promise.all([
-        fetchQaPacks(),
-        fetchQaRuns({ limit: 25 }),
-        fetchAiResolve().catch(() => null),
+        fetchQaPacks(signal),
+        fetchQaRuns({ limit: 25 }, signal),
+        fetchAiResolve(signal).catch(() => null),
       ])
+      if (signal.aborted) return
       setPacks(packList)
       setRuns(runList)
       setAiStatus(aiRes)
@@ -183,72 +202,60 @@ export default function TasksPage() {
           if (testEnv?.web_url) setExploreUrl(testEnv.web_url)
         }
       }
-      if (slug) {
-        fetchQaKnowledgeOverview(slug).then(setKnowledgeOv).catch(() => setKnowledgeOv(null))
-      }
-      const nextId = preferredRunId || selectedRunId || runList[0]?.id || ''
-      if (nextId) {
-        setSelectedRunId(nextId)
-        fetchQaRunDetail(nextId).then(setSelectedRunDetail).catch(() => null)
-      }
+      const nextId = preferredRunId || selectedRunId
+      setSelectedRunId(runList.some(r => r.id === nextId) ? nextId : runList[0]?.id || '')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '加载任务中心数据失败')
+      if (!signal.aborted) toast.error(err instanceof Error ? err.message : '加载任务中心数据失败')
     } finally {
-      setLoading(false)
+      if (!signal.aborted) setLoading(false)
     }
   }
 
   useEffect(() => {
     void loadData()
+    return () => {
+      loadingController.current?.abort()
+      window.clearTimeout(scrollTimer.current)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
     if (!activeSlug) return
-    fetchQaKnowledgeOverview(activeSlug).then(setKnowledgeOv).catch(() => setKnowledgeOv(null))
+    const controller = new AbortController()
+    setKnowledgeOv(null)
+    void fetchQaKnowledgeOverview(activeSlug, controller.signal).then(overview => {
+      if (!controller.signal.aborted) setKnowledgeOv(overview)
+    }).catch(() => null)
+    return () => controller.abort()
   }, [activeSlug])
 
-  // Load detail whenever selectedRunId changes
+  // Runs already contain the full case list. Refresh all in-flight records in one project-scoped read.
+  const activeRunningIds = runs.filter(r => r.status === 'RUNNING').map(r => r.id)
+  const activeRunIds = activeRunningIds.slice(0, 100).join(',')
   useEffect(() => {
-    if (!selectedRunId) {
-      setSelectedRunDetail(null)
-      return
+    if (!activeRunIds) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let timer: number
+    const refresh = async () => {
+      try {
+        const updated = await fetchQaRuns({ run_ids: activeRunIds, limit: 100 }, signal)
+        if (signal.aborted) return
+        const byId = new Map(updated.map(r => [r.id, r]))
+        setRuns(prev => prev.map(r => r.status === 'RUNNING' ? byId.get(r.id) ?? r : r))
+      } catch {
+        // Preserve the latest observation on a transient read failure.
+      } finally {
+        if (!signal.aborted) timer = window.setTimeout(refresh, 1500)
+      }
     }
-    let cancelled = false
-    fetchQaRunDetail(selectedRunId)
-      .then((d) => {
-        if (!cancelled) setSelectedRunDetail(d)
-      })
-      .catch(() => null)
+    timer = window.setTimeout(refresh, 1500)
     return () => {
-      cancelled = true
+      controller.abort()
+      window.clearTimeout(timer)
     }
-  }, [selectedRunId])
-
-  // Live poll any RUNNING tasks every 1.5s and sync selectedRunDetail in real time
-  const activeRunningIds = useMemo(
-    () => runs.filter((r) => r.status === 'RUNNING').map((r) => r.id),
-    [runs],
-  )
-
-  useEffect(() => {
-    if (activeRunningIds.length === 0) return
-    const timer = window.setInterval(() => {
-      void Promise.all(activeRunningIds.map((id) => fetchQaRunDetail(id).catch(() => null))).then((updatedList) => {
-        const map = new Map<string, QaRunRecord>()
-        for (const u of updatedList) {
-          if (u) map.set(u.id, u)
-        }
-        if (map.size > 0) {
-          setRuns((prev) => prev.map((r) => map.get(r.id) ?? r))
-          if (selectedRunId && map.has(selectedRunId)) {
-            setSelectedRunDetail(map.get(selectedRunId) ?? null)
-          }
-        }
-      })
-    }, 1500)
-    return () => window.clearInterval(timer)
-  }, [activeRunningIds, selectedRunId])
+  }, [activeRunIds])
 
   const activePack = useMemo(
     () => packs.find((p) => p.slug === activeSlug) ?? packs[0] ?? null,
@@ -258,9 +265,9 @@ export default function TasksPage() {
   const focusRun = (record: QaRunRecord) => {
     setRuns((prev) => [record, ...prev.filter((r) => r.id !== record.id)])
     setSelectedRunId(record.id)
-    setSelectedRunDetail(record)
-    window.setTimeout(() => {
-      livePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    window.clearTimeout(scrollTimer.current)
+    scrollTimer.current = window.setTimeout(() => {
+      livePanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
     }, 80)
   }
 
@@ -286,8 +293,11 @@ export default function TasksPage() {
       toast.error('请用一句话描述你要核验的业务问题或测试目标')
       return
     }
-    if (overridePrompt) setNlPrompt(overridePrompt)
-    setNlPlan(null)
+    if (Array.from(prompt).length < 2 || Array.from(prompt).length > 1600) {
+      toast.error('请将核验目标调整为 2 至 1600 个字符，保留必要的站点、球类和业务对象')
+      return
+    }
+    changePrompt(prompt)
     setAgentBusy(true)
     try {
       const record = await launchQaAgentTask({
@@ -310,27 +320,29 @@ export default function TasksPage() {
   }
 
   const handleNlDispatch = async (execute: boolean, humanConfirmed = false) => {
-    if (!activePack || !nlPrompt.trim()) {
-      toast.error('请先输入测试目标')
+    if (!activePack || !canSubmit) {
+      toast.error('请输入 2 至 1600 个字符的核验目标')
       return
     }
+    const version = ++planVersion.current
     setNlBusy(true)
     try {
       const res = await nlDispatchQa({
         pack_slug: activePack.slug,
         instruction: nlPrompt.trim(),
         execute,
+        plan_digest: execute ? nlPlan?.plan_digest : undefined,
         human_confirmed: humanConfirmed,
         async_mode: asyncMode,
       })
-      setNlPlan(res.plan)
+      if (version !== planVersion.current && !execute) return
+      if (version === planVersion.current) setNlPlan(res.plan)
       if (res.executed && res.runs.length > 0) {
         setRuns((prev) => {
           const ids = new Set(res.runs.map((r) => r.id))
           return [...res.runs, ...prev.filter((r) => !ids.has(r.id))]
         })
         setSelectedRunId(res.runs[0].id)
-        setSelectedRunDetail(res.runs[0])
         toast.success(`已发起 ${res.runs.length} 项套件任务，已在下方实况面板实时追踪`)
       } else if (res.requires_confirm) {
         toast.warning(`该计划包含 ${res.plan.risk_level} 高风险动作，请确认后执行`)
@@ -344,8 +356,17 @@ export default function TasksPage() {
     }
   }
 
-  const executeSuite = async (suite: QaSuiteSummary, humanConfirmed = false) => {
+  const executeSuite = async (suite: QaSuiteSummary, humanConfirmed = false, targets?: QaBusinessTargets) => {
     if (!activePack) return
+    if (!targets && isBusinessSuite(activePack, suite.suite_id) && suite.risk_level === 'L0') {
+      setHeroMode('instant')
+      setActiveFlow(suite.suite_id)
+      requestAnimationFrame(() => {
+        verifyRef.current?.scrollIntoView?.({ block: 'center' })
+        verifyRef.current?.querySelector<HTMLInputElement>('input:not([type=checkbox])')?.focus()
+      })
+      return
+    }
     if (suite.risk_level !== 'L0' && !humanConfirmed) {
       setPendingConfirm(suite)
       return
@@ -357,7 +378,9 @@ export default function TasksPage() {
         pack_slug: activePack.slug,
         suite_id: suite.suite_id,
         environment: suite.environment,
+        extra_vars: targets,
         human_confirmed: humanConfirmed,
+        template_hash: humanConfirmed ? suite.template_hash : undefined,
         mode: suite.category === 'patrol' || suite.category === 'i18n' || suite.category === 'ads' ? 'patrol' : 'suite',
         async_mode: asyncMode,
       })
@@ -376,7 +399,6 @@ export default function TasksPage() {
     try {
       const updated = await cancelQaRun(runId)
       setRuns((prev) => prev.map((r) => (r.id === runId ? updated : r)))
-      if (selectedRunId === runId) setSelectedRunDetail(updated)
       toast.warning('已发送中止指令，任务将安全退出并清理会话')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '取消运行失败')
@@ -497,7 +519,7 @@ export default function TasksPage() {
   }
 
   // Derive live trace & business answer for currently selected run
-  const currentRun = selectedRunDetail || runs.find((r) => r.id === selectedRunId) || runs[0] || null
+  const currentRun = runs.find((r) => r.id === selectedRunId) || runs[0] || null
   const currentTrace: QaReactTraceStep[] = useMemo(() => {
     if (!currentRun) return []
     const fromProg = currentRun.progress?.react_trace
@@ -547,13 +569,16 @@ export default function TasksPage() {
                 value={activePack?.slug ?? ''}
                 onValueChange={(v) => {
                   setActiveSlug(v)
+                  changePrompt('')
+                  setActiveFlow('')
+                  setPendingConfirm(null)
                   setPreflight(null)
                   const next = packs.find((p) => p.slug === v)
                   const te = next?.environments.test || (next ? Object.values(next.environments)[0] : undefined)
                   if (te?.web_url) setExploreUrl(te.web_url)
                 }}
               >
-                <SelectTrigger className="h-8 w-[240px] text-xs">
+                <SelectTrigger className="h-8 w-[240px] text-xs" aria-label="选择项目包">
                   <SelectValue placeholder="选择项目配置包" />
                 </SelectTrigger>
                 <SelectContent>
@@ -633,10 +658,16 @@ export default function TasksPage() {
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="space-y-1">
               <p className="text-sm font-semibold leading-snug">
-                {pendingConfirm.risk_level} 受控写操作确认：{pendingConfirm.name}
+                {pendingConfirm.risk_level} {pendingConfirm.risk_level === 'L1' ? '受控写操作' : '高风险任务'}确认 · {pendingConfirm.name}
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                该套件将自动申请账号池互斥租约并在 finally 执行强制回滚，确认后立即开始执行。
+                {pendingConfirm.environment} · {pendingConfirm.step_count} 步 · {pendingConfirm.description}
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {pendingConfirm.risk_level === 'L1'
+                  ? '执行前核实账号与初始状态，结束后回读验证恢复结果。'
+                  : '仅确认本轮执行，生产环境禁止写入。'}
+                {pendingConfirm.template_hash && ` 模板 ${pendingConfirm.template_hash.slice(0, 12)}`}
               </p>
             </div>
             <div className="flex gap-2">
@@ -688,18 +719,20 @@ export default function TasksPage() {
               <>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
+                    aria-label="业务核验目标"
+                    aria-invalid={promptLength > 1600}
                     className="flex-1 text-sm"
                     value={nlPrompt}
-                    onChange={(e) => setNlPrompt(e.target.value)}
+                    onChange={(e) => changePrompt(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !agentBusy) void handleRunAgentTask()
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing && !agentBusy && !nlBusy) void handleRunAgentTask()
                     }}
                     placeholder="例如：帮我检查一下当前正在进行的比赛，是否存在热门联赛或者热门球队的比赛"
                   />
                   <div className="flex shrink-0 gap-2">
                     <Button
                       size="sm"
-                      disabled={agentBusy || nlBusy || !nlPrompt.trim()}
+                      disabled={agentBusy || nlBusy || !canSubmit}
                       onClick={() => void handleRunAgentTask()}
                     >
                       {agentBusy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Zap className="mr-1.5 size-4" />}
@@ -708,7 +741,7 @@ export default function TasksPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={agentBusy || nlBusy || !nlPrompt.trim()}
+                      disabled={agentBusy || nlBusy || !canSubmit}
                       onClick={() => void handleNlDispatch(false)}
                     >
                       {nlBusy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <BrainCircuit className="mr-1.5 size-4" />}
@@ -724,7 +757,7 @@ export default function TasksPage() {
                     <button
                       key={q}
                       type="button"
-                      onClick={() => setNlPrompt(q)}
+                      onClick={() => changePrompt(q)}
                       className="rounded-full border bg-muted/40 px-2.5 py-1 text-[11px] text-foreground/85 hover:bg-primary/10 hover:border-primary/40 transition-colors text-left"
                     >
                       {q}
@@ -732,7 +765,15 @@ export default function TasksPage() {
                   ))}
                 </div>
 
-                {/* Optional Multi-Suite NL Plan Preview (Clean vertical layout, zero text overlap!) */}
+                {promptLength > 1600 && (
+                  <p className="text-xs text-destructive" role="alert">核验目标超过 1600 个字符，请精简后再提交。</p>
+                )}
+                <div ref={verifyRef}>
+                  <BusinessVerification pack={activePack} active={activeFlow} onSelect={setActiveFlow}
+                    onRun={(suite, targets) => void executeSuite(suite, false, targets)}
+                    busy={runningSuite !== null || nlBusy || agentBusy} />
+                </div>
+
                 {nlPlan && (
                   <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5 text-xs">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -749,7 +790,8 @@ export default function TasksPage() {
                       ))}
                     </ol>
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <Button size="sm" disabled={nlBusy} onClick={() => void handleNlDispatch(true, true)}>
+                      <Button size="sm" disabled={nlBusy || agentBusy || (!nlPlan.selected_suite_ids.length && !nlPlan.explore_url)}
+                        onClick={() => void handleNlDispatch(true, nlPlan.requires_confirm)}>
                         {nlPlan.requires_confirm ? `确认 ${nlPlan.risk_level} 并执行套件` : '按此计划执行套件'}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setNlPlan(null)}>收起计划</Button>
@@ -760,6 +802,7 @@ export default function TasksPage() {
             ) : (
               <div className="space-y-3">
                 <textarea
+                  aria-label="新需求或变更描述"
                   rows={3}
                   value={reqText}
                   onChange={(e) => setReqText(e.target.value)}
@@ -982,6 +1025,7 @@ export default function TasksPage() {
               </CardHeader>
 
               <CardContent className="space-y-4 pt-4">
+                <BusinessChecks run={currentRun} />
                 {/* 1. Direct AI Business Answer (Highlight Box) */}
                 {(agentSummary || agentAnswerMd) && (
                   <div className="rounded-lg border border-primary/30 bg-primary/[0.04] p-4 space-y-3">
@@ -1158,7 +1202,7 @@ export default function TasksPage() {
                 )}
 
                 {/* 4. Declarative Suite / Patrol / Explore Step Breakdown (when not ReAct or alongside it) */}
-                {currentTrace.length === 0 && (currentRun.cases?.length ?? 0) > 0 && (
+                {currentTrace.length === 0 && !currentRun.summary?.goal_suites && (currentRun.cases?.length ?? 0) > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground">
                       执行步骤明细（通过 {currentRun.passed_cases}/{currentRun.total_cases}）
@@ -1235,7 +1279,7 @@ export default function TasksPage() {
                       ) : (
                         <Play className="mr-1.5 size-3.5" />
                       )}
-                      立即执行
+                      {isBusinessSuite(activePack, suite.suite_id) ? '选择核验目标' : '立即执行'}
                     </Button>
                   </CardContent>
                 </Card>

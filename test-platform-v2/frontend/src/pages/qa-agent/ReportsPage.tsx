@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
@@ -47,6 +47,8 @@ import {
   type QaRunCase,
   type QaRunRecord,
 } from '@/api/qaAgent'
+
+import { BusinessChecks } from './BusinessChecks'
 
 const LegacyDefectPage = lazy(() => import('@/pages/defect'))
 
@@ -242,6 +244,7 @@ export default function ReportsPage() {
   const [runs, setRuns] = useState<QaRunRecord[]>([])
   const [selectedId, setSelectedId] = useState(searchParams.get('runId') || '')
   const [detail, setDetail] = useState<QaRunRecord | null>(null)
+  const reportRequest = useRef<AbortController | null>(null)
   const [loading, setLoading] = useState(true)
   const [diagnosing, setDiagnosing] = useState(false)
   const [diagnosis, setDiagnosis] = useState<QaDiagnosis | null>(null)
@@ -286,42 +289,56 @@ export default function ReportsPage() {
   }
 
   const loadRuns = async () => {
+    reportRequest.current?.abort()
+    const controller = new AbortController()
+    reportRequest.current = controller
+    const { signal } = controller
     setLoading(true)
     try {
-      const list = await fetchQaRuns({ limit: 40 })
+      const list = await fetchQaRuns({ limit: 40 }, signal)
+      if (signal.aborted) return
       setRuns(list)
       const target = selectedId || list[0]?.id || ''
       if (target) {
         setSelectedId(target)
-        const full = await fetchQaRunDetail(target)
+        const full = list.find(r => r.id === target) ?? await fetchQaRunDetail(target, signal)
+        if (signal.aborted) return
         setDetail(full)
         syncDiagnosis(full.diagnosis ?? null, full)
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '加载报告失败')
+      if (!signal.aborted) toast.error(err instanceof Error ? err.message : '加载报告失败')
     } finally {
-      setLoading(false)
+      if (!signal.aborted) setLoading(false)
     }
   }
 
   useEffect(() => {
     void loadRuns()
+    return () => reportRequest.current?.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const selectRun = async (runId: string) => {
+    reportRequest.current?.abort()
+    const controller = new AbortController()
+    reportRequest.current = controller
+    const { signal } = controller
+    setLoading(false)
     setSelectedId(runId)
+    setDetail(null)
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('runId', runId)
       return next
     })
     try {
-      const full = await fetchQaRunDetail(runId)
+      const full = await fetchQaRunDetail(runId, signal)
+      if (signal.aborted) return
       setDetail(full)
       syncDiagnosis(full.diagnosis ?? null, full)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '加载运行详情失败')
+      if (!signal.aborted) toast.error(err instanceof Error ? err.message : '加载运行详情失败')
     }
   }
 
@@ -579,6 +596,7 @@ export default function ReportsPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3">
+                      <BusinessChecks run={detail} />
                       {Boolean(detail.summary?.agent_summary || detail.summary?.agent_answer_markdown) && (
                         <div className="rounded-lg border border-primary/30 bg-primary/[0.04] p-3.5 space-y-2 text-xs">
                           <p className="font-semibold text-sm text-primary">AI 业务核验结论</p>

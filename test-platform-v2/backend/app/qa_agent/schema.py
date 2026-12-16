@@ -14,6 +14,7 @@ StepKind = Literal[
     "matrix_patrol",
     "ads_compliance",
     "cross_end_check",
+    "review",
 ]
 AssertionKind = Literal[
     "status_in",
@@ -64,6 +65,8 @@ class TargetBoundaryConfig(BaseModel):
         ]
     )
     allowed_read_post_paths: list[str] = Field(default_factory=list)
+    public_article_state: bool = False
+    admin_read_menu_paths: list[str] = Field(default_factory=list)
     allow_private_cidrs: list[str] = Field(default_factory=list)
     max_response_bytes: int = Field(default=4 * 1024 * 1024, ge=65536, le=16 * 1024 * 1024)
     default_headers: dict[str, str] = Field(default_factory=dict)
@@ -81,15 +84,23 @@ class EnvironmentProfile(BaseModel):
 
 class AuthProfile(BaseModel):
     name: str
+    environments: list[str] = Field(default_factory=lambda: ["test"])
     kind: Literal["anonymous_http", "http_login", "browser_login", "cookie_state"] = "anonymous_http"
     login_url: str = ""
     logout_url: str = ""
     verify_url: str = ""
+    verify_method: Literal["GET", "POST"] = "GET"
+    verify_params: dict[str, str] = Field(default_factory=dict)
+    verify_records_path: str = ""
+    verify_invalid_token_status: int | None = Field(default=None, strict=True, ge=1000)
     referer: str = ""
     method: str = "POST"
     secret_ref: str = ""
+    owned_session_ref: str = ""
     headers: dict[str, str] = Field(default_factory=dict)
     payload_template: dict[str, Any] = Field(default_factory=dict)
+    login_params: dict[str, str] = Field(default_factory=dict)
+    user_id_path: str = ""
     token_path: str = ""
     token_header: str = "Authorization"
     token_prefix: str = ""
@@ -148,6 +159,17 @@ class MatrixSiteItem(BaseModel):
     prod_url: str = ""
     default_locale: str = "en"
     locales: list[str] = Field(default_factory=lambda: ["en"])
+    news_path: str = ""
+    news_locale: str = "en"
+    news_sports: list[Literal["football", "basketball"]] = Field(default_factory=list)
+
+
+class NativeNewsChannel(BaseModel):
+    """A native build has its own publishing node, independent of the chosen websites."""
+
+    node: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    news_locale: str
+    news_sports: list[Literal["football", "basketball"]] = Field(min_length=1, max_length=2)
 
 
 class PatrolConfig(BaseModel):
@@ -162,19 +184,38 @@ class PatrolConfig(BaseModel):
     sites: list[MatrixSiteItem] = Field(default_factory=list)
     rtl_locales: list[str] = Field(default_factory=lambda: ["ar"])
     check_undefined_iframe: bool = True
+    follow_locale_redirects: bool = False
     check_browser_sample: bool = False
     # ads_compliance
     ads_api_url: str = ""
     ads_api_method: str = "POST"
     ads_api_body: dict[str, Any] = Field(default_factory=dict)
+    ads_device_header: Literal["deviceId", ""] = ""
+    ads_asset_origins: list[str] = Field(default_factory=list)
     page_urls: list[str] = Field(default_factory=list)
     forbidden_domains: list[str] = Field(default_factory=list)
     critical_selectors: list[str] = Field(default_factory=list)
     check_asset_urls: bool = True
     # cross_end_check
     entity_type: str = ""
+    verification: Literal["news_visibility", "chat_recall", "halftime_recovery", ""] = ""
+    native_news_channels: dict[Literal["android", "ios"], NativeNewsChannel] = Field(default_factory=dict)
     sources: dict[str, dict[str, str]] = Field(default_factory=dict)
     field_mappings: list[dict[str, str]] = Field(default_factory=list)
+
+
+class RestoreProbe(BaseModel):
+    """Independent read of a collection before mutation and after compensation."""
+
+    mutation: str
+    key: str
+    created: bool = False
+    url: str
+    method: Literal["GET", "POST"] = "GET"
+    params: dict[str, str] = Field(default_factory=dict)
+    path: str = "data"
+    id_path: str = ""
+    total_path: str = ""
 
 
 class StepSpec(BaseModel):
@@ -197,9 +238,13 @@ class StepSpec(BaseModel):
     actions: list[dict[str, Any]] = Field(default_factory=list)
     patrol_config: PatrolConfig | None = None
     teardown: dict[str, Any] | None = None
+    restore: RestoreProbe | None = None
+    expect_rejection: bool = False
     oracle_ref: str = ""
     timeout_seconds: int = Field(default=30, ge=3, le=300)
     continue_on_fail: bool = True
+    depends_on: list[str] = Field(default_factory=list)
+    goals: list[str] = Field(default_factory=list)
 
 
 class SuiteSpec(BaseModel):
@@ -215,10 +260,20 @@ class SuiteSpec(BaseModel):
     teardown_steps: list[StepSpec] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _validate_unique_step_ids(self) -> "SuiteSpec":
+    def _validate_unique_step_ids(self) -> SuiteSpec:
         ids = [s.id for s in self.steps]
         if len(ids) != len(set(ids)):
             raise ValueError("Suite step ids must be unique")
+        if {"CLEANUP", "EXECUTION"}.intersection(ids):
+            raise ValueError("CLEANUP and EXECUTION are reserved for runner diagnostics")
+        seen: set[str] = set()
+        for step in self.steps:
+            if not seen.issuperset(step.depends_on):
+                raise ValueError(f"{step.id} depends on a missing or later step")
+            seen.add(step.id)
+        bindings = [s.restore.mutation for s in self.teardown_steps if s.restore]
+        if not seen.issuperset(bindings) or len(bindings) != len(set(bindings)):
+            raise ValueError("Each recovery probe must bind to one existing mutation")
         return self
 
 

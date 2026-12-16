@@ -62,6 +62,7 @@ class ScheduleCreateIn(BaseModel):
     interval_minutes: int = Field(default=60, ge=5, le=10080)
     max_runs: int = Field(default=0, ge=0, le=10000)
     human_confirmed: bool = False
+    template_hash: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
 
 
 class ScheduleToggleIn(BaseModel):

@@ -40,11 +40,8 @@ CAPABILITIES = [
 VAR_RE = re.compile(r"\$\{([^{}]+)\}")
 
 
-def _runtime_fingerprints():
-    sources = {
-        "runner": Path(__file__),
-        "driver": REPO_BACKEND / "app/aiqe/drivers/playwright_driver.py",
-        "executor": REPO_BACKEND / "app/aiqe/services/node_executor.py",
+def _legacy_sports_sources():
+    return {
         "auth": REPO_BACKEND / "app/services/sports_qa_auth.py",
         "business": REPO_BACKEND / "app/services/sports_qa_business.py",
         "comparison": REPO_BACKEND / "app/services/sports_qa_comparison.py",
@@ -54,14 +51,24 @@ def _runtime_fingerprints():
         "navigation": REPO_BACKEND / "app/services/sports_qa_navigation.py",
         "entity_pages": REPO_BACKEND / "app/services/sports_qa_entity_pages.py",
         "read_queries": REPO_BACKEND / "app/services/sports_qa_queries.py",
-        "evidence": REPO_BACKEND / "app/services/sports_qa_evidence.py",
         "recovery": REPO_BACKEND / "app/services/sports_qa_recovery.py",
         "service": REPO_BACKEND / "app/services/sports_qa_service.py",
         "schedule": REPO_BACKEND / "app/services/sports_qa_schedule.py",
-        "control": REPO_BACKEND / "app/aiqe/services/execution_service.py",
         "match_selection": REPO_BACKEND / "app/services/sports_qa_match_selection.py",
+    }
+
+
+def _runtime_fingerprints():
+    sources = {
+        "runner": Path(__file__),
+        "driver": REPO_BACKEND / "app/aiqe/drivers/playwright_driver.py",
+        "executor": REPO_BACKEND / "app/aiqe/services/node_executor.py",
+        "control": REPO_BACKEND / "app/aiqe/services/execution_service.py",
+        "evidence": REPO_BACKEND / "app/services/sports_qa_evidence.py",
         "policy": REPO_BACKEND / "app/aiqe/security/target_policy.py",
     }
+    # Standard AIQE nodes no longer ship the pre-Project-Pack sports runtime.
+    sources.update({k: v for k, v in _legacy_sports_sources().items() if v.is_file()})
     return {
         f"{name}_sha256": hashlib.sha256(path.read_bytes()).hexdigest()
         for name, path in sources.items()
@@ -69,6 +76,7 @@ def _runtime_fingerprints():
 
 
 _LOADED_RUNTIME = _runtime_fingerprints()
+_LEGACY_SPORTS_READY = all(f"{k}_sha256" in _LOADED_RUNTIME for k in _legacy_sports_sources())
 
 
 def _runtime_changed():
@@ -175,7 +183,7 @@ def _capability_heartbeat(
     """刷新节点能力心跳；manifest 缺失/令牌失效时只记录，不退出 Runner。"""
     try:
         resp = client.post(f"/api/v1/aiqe/nodes/{node_id}/heartbeat", headers=headers)
-    except Exception as exc:  # noqa: BLE001 - 平台故障按可恢复处理
+    except Exception as exc:
         return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
     if resp.status_code == 404:
         return {
@@ -318,7 +326,7 @@ def run_once(
     try:
         resolved_input = {} if payload.get("_blocked") else resolve_input(payload)
         resolve_error = ""
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         resolved_input = {}
         resolve_error = f"{type(exc).__name__}: {exc}"
     node = SimpleNamespace(
@@ -346,6 +354,13 @@ def run_once(
             error_class="VARIABLE_NOT_FOUND",
             detail={"reason": resolve_error},
             data={"error": resolve_error},
+        )
+    elif payload.get("sports_qa") and not _LEGACY_SPORTS_READY:
+        execution = node_executor.NodeExecution(
+            status="BLOCKED",
+            error_class="LEGACY_SPORTS_RUNTIME_MISSING",
+            detail={"error_message": "当前节点未安装完整的旧版体育执行模块，请用 QA Agent 项目包执行。"},
+            data={"blocked": True},
         )
     elif payload.get("sports_qa") and _runtime_changed():
         execution = node_executor.NodeExecution(
@@ -413,10 +428,12 @@ def run_once(
                 execution = select_api_entity(
                     execution, resolved_input["select_entity"]
                 )
-        except Exception as exc:  # noqa: BLE001 - Runner boundary reports crashes instead of leaving leased jobs hanging.
-            from app.services.sports_qa_auth import SportsAuthError
+        except Exception as exc:
+            auth_failure = False
+            if payload.get("sports_qa") and _LEGACY_SPORTS_READY and not isinstance(exc, ImportError):
+                from app.services.sports_qa_auth import SportsAuthError
 
-            auth_failure = isinstance(exc, SportsAuthError)
+                auth_failure = isinstance(exc, SportsAuthError)
             execution = node_executor.NodeExecution(
                 status="BLOCKED" if auth_failure else "ERROR",
                 error_class=str(exc).split(":", 1)[0]
@@ -431,7 +448,7 @@ def run_once(
             if admin_lease is not None:
                 try:
                     admin_lease.__exit__(None, None, None)
-                except Exception as exc:  # noqa: BLE001 — every lease cleanup failure must block
+                except Exception as exc:
                     execution.status, execution.error_class = (
                         "BLOCKED",
                         "AUTH_LOGOUT_UNVERIFIED",
@@ -481,7 +498,7 @@ def run_once(
             evidence_uploaded = _upload_evidence(
                 client, headers, node_id, job_id, execution, fencing_token=fencing_token
             )
-        except Exception as exc:  # noqa: BLE001 - 证据上传失败不应吞掉执行结论
+        except Exception as exc:
             result["evidence_upload_error"] = f"{type(exc).__name__}: {exc}"
             if payload.get("sports_qa"):
                 response = getattr(exc, "response", None)
@@ -568,7 +585,7 @@ def main() -> int:
                 report = run_once(
                     client, headers, args.node_id, upload_evidence=not args.no_evidence
                 )
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 report = {"error": f"{type(exc).__name__}: {exc}"}
             print(json.dumps(report, ensure_ascii=False, default=str), flush=True)
             iterations += 1

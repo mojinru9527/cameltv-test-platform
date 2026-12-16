@@ -1,0 +1,65 @@
+{
+  "observed_utc": "2026-12-15T09:42:19+00:00",
+  "environment": "test5",
+  "site": "g3_tv",
+  "node": "camel",
+  "path": "/q/news",
+  "status": "MIXED_SPORTS",
+  "scope": "Anonymous web vs public first page by news_id. Admin selection unverified.",
+  "observations": [
+    {
+      "client": "pc",
+      "phase": "initial",
+      "sport": "football",
+      "visible": 15,
+      "matched": 10,
+      "mixed": 5,
+      "unmatched": 0
+    },
+    {
+      "client": "pc",
+      "phase": "switched",
+      "sport": "basketball",
+      "visible": 11,
+      "matched": 11,
+      "mixed": 0,
+      "unmatched": 0
+    },
+    {
+      "client": "pc",
+      "phase": "returned",
+      "sport": "football",
+      "visible": 15,
+      "matched": 15,
+      "mixed": 0,
+      "unmatched": 0
+    },
+    {
+      "client": "h5",
+      "phase": "initial",
+      "sport": "football",
+      "visible": 15,
+      "matched": 10,
+      "mixed": 5,
+      "unmatched": 0
+    },
+    {
+      "client": "h5",
+      "phase": "switched",
+      "sport": "basketball",
+      "visible": 11,
+      "matched": 11,
+      "mixed": 0,
+      "unmatched": 0
+    },
+    {
+      "client": "h5",
+      "phase": "returned",
+      "sport": "football",
+      "visible": 15,
+      "matched": 15,
+      "mixed": 0,
+      "unmatched": 0
+    }
+  ]
+}

@@ -117,6 +117,7 @@ npm run dev
 | [docs/repo-map.md](docs/repo-map.md) | 仓库完整导航地图 |
 | [docs/engineering-standards.md](docs/engineering-standards.md) | 工程规范（含 React 副作用与 API 请求规范） |
 | [docs/testing-strategy.md](docs/testing-strategy.md) | 测试策略总纲：分层、工具选型、执行频率 |
+| [多端业务核验](docs/sports-qa/跨端业务核验.md) | 资讯球类与上线网站、聊天撤回重连、中场广告恢复的目标和证据要求 |
 | [docs/common-pitfalls.md](docs/common-pitfalls.md) | 常见陷阱与已知问题排查 |
 | [docs/agent-team/release-cadence.md](docs/agent-team/release-cadence.md) | 版本发布节奏：合代码 ≠ 发版本 |
 | [docs/ops/restore-drill.md](docs/ops/restore-drill.md) | 生产备份恢复演练手册 |

@@ -9,6 +9,7 @@ Runner 只负责“执行动作并采集事实”，不决定业务 PASS：
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -193,7 +194,7 @@ def _emit_security_event(db: Any, node: NodeRun, event_type: str, payload: dict[
             producer="system",
         )
     except Exception:
-        pass
+        logging.getLogger(__name__).warning("Security decision event could not be recorded")
 
 
 def _safe_url_for_event(url: str) -> str:
@@ -328,7 +329,7 @@ def _execute_db_secure(
                 {"project_id": getattr(node, "project_id", None) or 0},
             )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("Database policy metric unavailable")
         return NodeExecution(
             status="FAILED",
             error_class="DRIVER_ERROR",
@@ -615,6 +616,14 @@ def _execute_playwright(
     finally:
         driver.close()
     detail = result.data
+    cleanup = getattr(driver, "cleanup_errors", None)
+    if isinstance(cleanup, list) and cleanup:
+        detail["cleanup_errors"] = list(cleanup)
+        if result.status in {"SUCCEEDED", "PASSED"}:
+            return NodeExecution(
+                status="BLOCKED", error_class="BROWSER_CLEANUP_UNVERIFIED",
+                detail=detail, data=detail, evidence=result.evidence,
+            )
     if spec_input.get("_sports_readonly") and result.error_message:
         detail["error_message"] = result.error_message
     if result.status == "BLOCKED":
@@ -777,12 +786,19 @@ def _execute_appium(
                         detail=detail,
                         data=data,
                     )
-                return NodeExecution(status="PASSED", detail=detail, data=data)
             finally:
+                detail["session_released"] = False
                 try:
-                    client.delete(f"/session/{session_id}")
+                    released = client.delete(f"/session/{session_id}")
+                    released.raise_for_status()
+                    detail["session_released"] = released.status_code == 204 or released.json() == {"value": None}
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).warning("Device session release could not be verified")
+            if not detail["session_released"]:
+                return NodeExecution(
+                    status="BLOCKED", error_class="DEVICE_CLEANUP_UNVERIFIED", detail=detail, data=data,
+                )
+            return NodeExecution(status="PASSED", detail=detail, data=data)
     except Exception as exc:
         return NodeExecution(
             status="FAILED",
