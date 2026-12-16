@@ -1,5 +1,5 @@
 {
-  "count": 459,
+  "count": 470,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -650,6 +650,42 @@
       "method": "PUT"
     },
     {
+      "path": "/api/v1/eval-sets",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/eval-sets/generate",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/approve-and-dispatch",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/items",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/items/{item_id}",
+      "method": "PATCH"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/items/{item_id}/outcome",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/items/{item_id}/waive",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/sync-runs",
+      "method": "POST"
+    },
+    {
       "path": "/api/v1/execution-jobs",
       "method": "GET"
     },
@@ -768,6 +804,14 @@
     {
       "path": "/api/v1/knowledge/overview",
       "method": "GET"
+    },
+    {
+      "path": "/api/v1/knowledge/patches",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/knowledge/patches/{patch_id}/apply",
+      "method": "POST"
     },
     {
       "path": "/api/v1/knowledge/reembed",
