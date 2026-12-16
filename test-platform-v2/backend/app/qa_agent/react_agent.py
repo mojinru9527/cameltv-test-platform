@@ -192,15 +192,15 @@ def _search_knowledge_and_reqs(db: Session, project_id: int, pack: ProjectPackCo
     """Query platform RAG hybrid search + RequirementDocument + LanhuEvidenceJob + pack knowledge files."""
     from app.services.knowledge import search_service
 
-    limit = min(8, max(1, top_k))
-    rules = rule_hits(pack, query, limit=min(4, limit))
+    limit = min(3, max(1, top_k))
+    rules = rule_hits(pack, query, limit=limit)
     unavailable: list[str] = []
     tokens = sorted(set(search_service._tokenize(query)), key=lambda term: (-len(term), term))[:36]
     rag_hits: list[dict[str, Any]] = []
     try:
-        rag_limit = max(3, limit)
-        hits = search_service.hybrid_search(db, project_id=project_id, query=query, top_k=rag_limit)
-        for h in hits[:rag_limit]:
+        remaining = limit - len(rules)
+        hits = search_service.hybrid_search(db, project_id=project_id, query=query, top_k=remaining) if remaining else []
+        for h in hits[:remaining]:
             if any(hit["source_id"] == h.source_id and hit["chunk_id"] == h.chunk_id for hit in rag_hits):
                 continue
             rag_hits.append({

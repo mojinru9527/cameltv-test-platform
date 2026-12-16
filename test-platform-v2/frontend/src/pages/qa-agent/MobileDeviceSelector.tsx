@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge, Button, Card, CardContent } from '@/ui'
-import { RefreshCw, Wifi } from '@/lib/icons'
+import { CheckCircle2, RefreshCw, Wifi } from '@/lib/icons'
 import {
   fetchQaMobileDevices,
   probeQaMobileDevice,
@@ -135,8 +135,8 @@ export default function MobileDeviceSelector({ values, onChange, testUrl }: Prop
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-semibold truncate">
-                    {active ? '✓ ' : ''}
+                  <span className="text-xs font-semibold truncate flex items-center gap-1">
+                    {active && <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />}
                     {dev.real_device ? `${dev.brand ? `${dev.brand} ` : ''}${dev.model}` : '桌面浏览器 (Playwright)'}
                   </span>
                   <Badge variant={statusVariant(dev.status)} className="text-[10px] shrink-0">
@@ -169,9 +169,9 @@ export default function MobileDeviceSelector({ values, onChange, testUrl }: Prop
         </div>
 
         {activeHints.length > 0 && (
-          <div className="rounded bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+          <div className="rounded bg-muted/40 border border-border px-3 py-2 text-xs text-muted-foreground space-y-1">
             {activeHints.map((hint, idx) => (
-              <div key={idx}>• {hint}</div>
+              <div key={idx}>{hint}</div>
             ))}
           </div>
         )}
