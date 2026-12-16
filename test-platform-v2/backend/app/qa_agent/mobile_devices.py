@@ -280,72 +280,93 @@ def discover_android_devices() -> list[MobileDeviceInfo]:
 
 
 def _discover_ios_via_pymobiledevice3() -> list[MobileDeviceInfo]:
-    """Use pymobiledevice3 over local usbmuxd when installed."""
+    """Use pymobiledevice3 over local usbmuxd when installed (supports both sync and v11+ async APIs)."""
     try:
+        import asyncio
+        import inspect
         from pymobiledevice3.lockdown import create_using_usbmux
         from pymobiledevice3.usbmux import list_devices
     except Exception:
         return []
 
-    out: list[MobileDeviceInfo] = []
-    try:
-        usb_devs = list_devices()
-    except Exception:
-        return []
+    async def _maybe_await(val: Any) -> Any:
+        return await val if inspect.isawaitable(val) else val
 
-    for dev in usb_devs:
-        udid = str(getattr(dev, "serial", "") or "")
-        if not udid:
-            continue
-        did = f"ios:{udid[:12]}"
-        busy_by = device_lease_manager.holder(did)
-        model = "Apple iPhone"
-        os_ver = ""
-        paired = False
-        hints: list[str] = []
+    async def _query() -> list[MobileDeviceInfo]:
+        out: list[MobileDeviceInfo] = []
         try:
-            lockdown = create_using_usbmux(serial=udid, autopair=False)
-            model = str(lockdown.all_values.get("ProductType") or lockdown.all_values.get("DeviceName") or "Apple iPhone")
-            os_ver = str(lockdown.all_values.get("ProductVersion") or "")
-            paired = bool(getattr(lockdown, "paired", True))
-        except Exception as exc:
-            hints.append(f"iPhone 尚未完成信任/配对（请在手机解锁并点击「信任此电脑」）：{str(exc)[:120]}")
+            usb_devs = await _maybe_await(list_devices())
+        except Exception:
+            return []
 
-        major = 0
-        if os_ver:
-            m = re.match(r"^(\d+)", os_ver)
-            if m:
-                major = int(m.group(1))
-        if paired:
-            hints.append("请确认 iPhone 已开启：设置 → Safari 浏览器 → 高级 → 网页检查器")
-            if major >= 17:
-                hints.append("iOS 17+ 需在「设置 → 隐私与安全性 → 开发者模式」开启开发者模式")
+        for dev in usb_devs or []:
+            udid = str(getattr(dev, "serial", "") or "")
+            if not udid:
+                continue
+            did = f"ios:{udid[:12]}"
+            busy_by = device_lease_manager.holder(did)
+            model = "Apple iPhone"
+            os_ver = ""
+            paired = False
+            hints: list[str] = []
+            try:
+                lockdown = await _maybe_await(create_using_usbmux(serial=udid, autopair=False))
+                vals = getattr(lockdown, "all_values", None) or {}
+                if not vals and hasattr(lockdown, "get_value"):
+                    vals = await _maybe_await(lockdown.get_value()) or {}
+                model = str(vals.get("ProductType") or vals.get("DeviceName") or "Apple iPhone")
+                os_ver = str(vals.get("ProductVersion") or "")
+                paired = bool(getattr(lockdown, "paired", True))
+                if hasattr(lockdown, "close"):
+                    await _maybe_await(lockdown.close())
+            except Exception as exc:
+                hints.append(f"iPhone 尚未完成信任/配对（请在手机解锁并点击「信任此电脑」）：{str(exc)[:120]}")
 
-        status = "busy" if busy_by else ("ready" if paired else "needs_setup")
-        out.append(
-            MobileDeviceInfo(
-                device_id=did,
-                platform="ios",
-                client_kind="ios_real_safari",
-                browser_name="Safari",
-                browser_version=f"iOS {os_ver} Safari".strip() if os_ver else "Safari",
-                model=model,
-                brand="Apple",
-                os_version=f"iOS {os_ver}".strip() if os_ver else "iOS",
-                connection_mode="usb_webinspector",
-                status=status,
-                serial_or_udid=udid,
-                busy_by=busy_by,
-                setup_hints=hints,
-                capabilities={
-                    "usbmux_connected": True,
-                    "paired": paired,
-                    "webinspector_driver": "pymobiledevice3",
-                    "real_browser": True,
-                },
+            major = 0
+            if os_ver:
+                m = re.match(r"^(\d+)", os_ver)
+                if m:
+                    major = int(m.group(1))
+            if paired:
+                hints.append("请确认 iPhone 已开启：设置 → Safari 浏览器 → 高级 → 网页检查器")
+                if major >= 17:
+                    hints.append("iOS 17+ 需在「设置 → 隐私与安全性 → 开发者模式」开启开发者模式")
+
+            status = "busy" if busy_by else ("ready" if paired else "needs_setup")
+            out.append(
+                MobileDeviceInfo(
+                    device_id=did,
+                    platform="ios",
+                    client_kind="ios_real_safari",
+                    browser_name="Safari",
+                    browser_version=f"iOS {os_ver} Safari".strip() if os_ver else "Safari",
+                    model=model,
+                    brand="Apple",
+                    os_version=f"iOS {os_ver}".strip() if os_ver else "iOS",
+                    connection_mode="usb_webinspector",
+                    status=status,
+                    serial_or_udid=udid,
+                    busy_by=busy_by,
+                    setup_hints=hints,
+                    capabilities={
+                        "usbmux_connected": True,
+                        "paired": paired,
+                        "webinspector_driver": "pymobiledevice3",
+                        "real_browser": True,
+                    },
+                )
             )
-        )
-    return out
+        return out
+
+    try:
+        return asyncio.run(_query())
+    except RuntimeError:
+        # Already inside an event loop: run in a dedicated worker thread
+        holder: list[MobileDeviceInfo] = []
+        t = threading.Thread(target=lambda: holder.extend(asyncio.run(_query())), daemon=True)
+        t.start()
+        t.join(timeout=8)
+        return holder
 
 
 def _discover_ios_via_windows_pnp() -> list[MobileDeviceInfo]:
@@ -965,9 +986,10 @@ def visit_ios_real_safari(
                 url, device=device, actions=actions, timeout_seconds=timeout_seconds
             )
 
-        # Windows USB direct path via pymobiledevice3 WebInspector
+        # Windows USB direct path via pymobiledevice3 WebInspector (supports sync & v11+ async APIs)
         try:
             import asyncio
+            import inspect
             from pymobiledevice3.lockdown import create_using_usbmux
             from pymobiledevice3.services.webinspector import WebinspectorService
         except Exception as exc:
@@ -978,9 +1000,10 @@ def visit_ios_real_safari(
             ) from exc
 
         udid = device.serial_or_udid
-        lockdown = create_using_usbmux(serial=udid or None, autopair=False)
 
         async def _run_webinspector() -> dict[str, Any]:
+            maybe_ld = create_using_usbmux(serial=udid or None, autopair=False)
+            lockdown = await maybe_ld if inspect.isawaitable(maybe_ld) else maybe_ld
             inspector = WebinspectorService(lockdown=lockdown)
             await inspector.connect()
             try:
