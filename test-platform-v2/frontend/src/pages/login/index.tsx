@@ -20,7 +20,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-8">
+    <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-8">
       <Card className="w-full max-w-[380px] border border-border/60 shadow-lg">
         <CardHeader className="text-center">
           <CardTitle role="heading" aria-level={1} className="text-2xl">
@@ -45,6 +45,6 @@ export default function LoginPage() {
           </div>
         </CardFooter>
       </Card>
-    </div>
+    </main>
   )
 }
