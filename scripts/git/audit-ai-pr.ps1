@@ -34,7 +34,8 @@ function Invoke-CheckedGh {
     $previousEncoding = [Console]::OutputEncoding
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     try {
-        $output = @(& gh @Arguments 2>&1)
+        # gh 可在成功时向 stderr 打印等待评审的提示。只解析 stdout 中的 JSON。
+        $output = @(& gh @Arguments)
     }
     finally {
         [Console]::OutputEncoding = $previousEncoding
@@ -101,19 +102,34 @@ foreach ($entry in @($metadata.scope)) {
 
 $prArguments = @("pr", "view")
 if ($PrNumber) { $prArguments += [string]$PrNumber }
-$prArguments += @("--json", "number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup,files,url")
+$prArguments += @("--json", "number,state,isDraft,baseRefName,baseRefOid,headRefName,headRefOid,mergeStateStatus,statusCheckRollup,changedFiles,files,url")
 $pr = Invoke-CheckedGh -Arguments $prArguments | ConvertFrom-Json
 if ($pr.state -ne "OPEN") { throw "PR #$($pr.number) must be OPEN for delivery audit; state=$($pr.state)." }
 if ($pr.baseRefName -ne "main") { throw "PR base '$($pr.baseRefName)' must be 'main'." }
+if ($pr.baseRefOid -ne (@(Invoke-CheckedGit -Path $root -Arguments @("rev-parse", "origin/main")))[0].Trim()) {
+    throw "PR base changed since fetch. Recheck origin/main before auditing."
+}
 if ($pr.headRefName -ne $branch) { throw "PR head '$($pr.headRefName)' does not match current branch '$branch'." }
 if ($pr.headRefOid -ne $head) { throw "PR head SHA '$($pr.headRefOid)' does not match local/remote HEAD '$head'." }
 
-$outOfScope = @($pr.files | Where-Object { -not (Test-PathInScope -Path $_.path -Scope $scope) } | ForEach-Object { $_.path })
+$repoName = (Invoke-CheckedGh -Arguments @("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")).Trim()
+$paths = @($pr.files | ForEach-Object { $_.path })
+if ($paths.Count -ne $pr.changedFiles) {
+    # gh pr view 可能只返回前 100 个文件。逐行 JSON 编码保留路径中的特殊字符。
+    $rawPaths = Invoke-CheckedGh -Arguments @("api", "repos/$repoName/pulls/$($pr.number)/files?per_page=100",
+        "--paginate", "--jq", ".[] | .filename | @json")
+    $paths = @($rawPaths -split "\r?\n" | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+}
+$uniquePaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($path in $paths) { [void]$uniquePaths.Add($path) }
+if ($paths.Count -ne $pr.changedFiles -or $uniquePaths.Count -ne $pr.changedFiles) {
+    throw "PR file list incomplete or duplicated. Expected $($pr.changedFiles), got $($uniquePaths.Count) unique paths."
+}
+$outOfScope = @($paths | Where-Object { -not (Test-PathInScope -Path $_ -Scope $scope) })
 if ($outOfScope.Count -gt 0) {
     throw "PR contains file(s) outside declared worktree scope: $($outOfScope -join ', ')"
 }
 
-$repoName = (Invoke-CheckedGh -Arguments @("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")).Trim()
 $repository = Invoke-CheckedGh -Arguments @("api", "repos/$repoName") | ConvertFrom-Json
 if ($repository.default_branch -ne "main") { throw "Repository default branch must be main." }
 if (-not $repository.allow_squash_merge -or $repository.allow_merge_commit -or $repository.allow_rebase_merge) {
@@ -145,6 +161,7 @@ $result = [pscustomobject]@{
     Branch = $branch
     Base = [string]$pr.baseRefName
     Head = $head
+    FilesChecked = $paths.Count
     Draft = [bool]$pr.isDraft
     MergeState = [string]$pr.mergeStateStatus
     Scope = $scope -join ","
@@ -152,7 +169,7 @@ $result = [pscustomobject]@{
     Checks = $checkResults
 }
 
-$result | Format-List PullRequest,Url,Workflow,Executor,StartConfirmation,CompletionConfirmation,Branch,Base,Head,Draft,MergeState,Scope,ChecksRequired
+$result | Format-List PullRequest,Url,Workflow,Executor,StartConfirmation,CompletionConfirmation,Branch,Base,Head,FilesChecked,Draft,MergeState,Scope,ChecksRequired
 $checkResults | Format-Table -AutoSize
 $result
 
