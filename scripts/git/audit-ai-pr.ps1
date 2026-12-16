@@ -14,11 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-$requiredChecks = @(
-    "AI/Git 交付策略",
-    "后端全新检出与全量回归",
-    "前端全新检出与全量回归"
-)
+. (Join-Path $PSScriptRoot "pr-status-checks.ps1")
 
 function Invoke-CheckedGit {
     param([string]$Path, [string[]]$Arguments)
@@ -125,20 +121,19 @@ if (-not $repository.allow_squash_merge -or $repository.allow_merge_commit -or $
 }
 if (-not $repository.delete_branch_on_merge) { throw "Repository must delete task branches after merge." }
 
-$checkResults = @()
-foreach ($name in $requiredChecks) {
-    # statusCheckRollup 混含 CheckRun（有 name）与 StatusContext（如 Vercel，只有 context）。
-    # Set-StrictMode 下直接按 name 过滤会在 StatusContext 上抛属性不存在错误，先按属性存在性过滤。
-    $check = @($pr.statusCheckRollup | Where-Object {
-        $_.PSObject.Properties.Name -contains "name" -and $_.name -eq $name
-    } | Select-Object -Last 1)
-    $status = if ($check.Count -eq 1) { [string]$check[0].status } else { "MISSING" }
-    $conclusion = if ($check.Count -eq 1) { [string]$check[0].conclusion } else { "MISSING" }
-    $checkResults += [pscustomobject]@{ Name = $name; Status = $status; Conclusion = $conclusion }
-    if ($RequireSuccessfulChecks -and ($status -ne "COMPLETED" -or $conclusion -ne "SUCCESS")) {
-        throw "Required check '$name' is not successful: status=$status conclusion=$conclusion"
-    }
-}
+# 规则集和传统分支保护可以同时生效。查询失败时停止审计，新增但尚未上报的作业也必须检查。
+$rules = Invoke-CheckedGh -Arguments @("api", "repos/$repoName/rules/branches/main", "--paginate",
+    "--jq", '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context')
+$classic = Invoke-CheckedGh -Arguments @("api", "repos/$repoName/branches/main",
+    "--jq", '.protection.required_status_checks.contexts[]?')
+$required = @((@($rules) + @($classic)) -split "\r?\n" | Where-Object { $_ })
+# main 在 #649 退役了独立交付工作流。若基线或本次提交仍有该文件，继续要求其回执。
+$deliveryWorkflow = ".github/workflows/ai-delivery-policy.yml"
+$deliveryFiles = @(foreach ($revision in @("origin/main", $head)) {
+    Invoke-CheckedGit -Path $root -Arguments @("ls-tree", "--name-only", $revision, "--", $deliveryWorkflow)
+})
+$checkResults = @(Get-PrStatusChecks -Rollup $pr.statusCheckRollup -RequiredContexts $required `
+    -HasDeliveryWorkflow:($deliveryFiles.Count -gt 0) -RequireSuccessfulChecks:$RequireSuccessfulChecks)
 
 $result = [pscustomobject]@{
     PullRequest = [int]$pr.number
