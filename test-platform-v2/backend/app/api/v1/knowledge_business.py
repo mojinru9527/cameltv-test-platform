@@ -39,6 +39,18 @@ class ImportXmindDirIn(BaseModel):
     max_files: int = Field(default=25, ge=1, le=80)
 
 
+class DiscoverPageIn(BaseModel):
+    url: str = Field(min_length=8, max_length=500)
+    client_target: str = Field(default="desktop_chromium", max_length=80)
+    module_name: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=160)
+
+
+class SyncLanhuIn(BaseModel):
+    job_id: int | None = None
+    limit: int = Field(default=40, ge=1, le=100)
+
+
 @router.get("/business-cards", response_model=R[dict], summary="获取业务知识卡片与自然语言测试就绪度")
 def list_business_cards(
     card_type: str | None = Query(default=None),
@@ -113,4 +125,41 @@ def import_xmind_directory(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not body.dry_run:
         db.commit()
+    return R.ok(res)
+
+
+@router.post("/discover-page", response_model=R[dict], status_code=201, summary="自动探测实时页面结构并沉淀为页面规范知识")
+def discover_page_knowledge(
+    body: DiscoverPageIn,
+    current: CurrentUser = Depends(require_permission("knowledge:manage")),
+    db: Session = Depends(get_db),
+):
+    try:
+        res = business_kb_service.discover_page_to_knowledge(
+            db,
+            current.project_id or 0,
+            url=body.url,
+            client_target=body.client_target,
+            module_name=body.module_name,
+            title=body.title,
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
+@router.post("/sync-lanhu", response_model=R[dict], summary="将蓝湖证据页面（DOM+OCR）同步至统一页面规范知识库")
+def sync_lanhu_knowledge(
+    body: SyncLanhuIn | None = None,
+    current: CurrentUser = Depends(require_permission("knowledge:manage")),
+    db: Session = Depends(get_db),
+):
+    res = business_kb_service.sync_lanhu_pages_to_kb(
+        db,
+        current.project_id or 0,
+        job_id=body.job_id if body else None,
+        limit=body.limit if body else 40,
+    )
+    db.commit()
     return R.ok(res)

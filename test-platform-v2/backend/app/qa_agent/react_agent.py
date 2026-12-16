@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.aiqe.services.evidence_redactor import redact
 from app.core.exceptions import APIException
-from app.models.lanhu_evidence import LanhuEvidenceJob
+from app.models.lanhu_evidence import LanhuEvidenceJob, LanhuEvidencePage
 from app.models.requirement import RequirementDocument
 from app.qa_agent.pack_loader import dump_suite_yaml, json_path_get, parse_suite_yaml, stable_digest
 from app.qa_agent.risk_policy import evaluate_autonomy, normalize_origin
@@ -231,25 +231,49 @@ def _search_knowledge_and_reqs(db: Session, project_id: int, pack: ProjectPackCo
 
     lanhu_hits: list[dict[str, Any]] = []
     try:
-        jobs = list(
+        pages = list(
             db.scalars(
-                select(LanhuEvidenceJob)
-                .where(LanhuEvidenceJob.project_id == int(project_id))
-                .order_by(LanhuEvidenceJob.id.desc())
-                .limit(10)
+                select(LanhuEvidencePage)
+                .where(LanhuEvidencePage.project_id == int(project_id))
+                .order_by(LanhuEvidencePage.id.desc())
+                .limit(25)
             )
         )
-        for j in jobs:
-            if not relevant_excerpt(str(getattr(j, "name", "") or getattr(j, "source_url", "")), tokens, 120):
-                continue
-            lanhu_hits.append(
-                {
-                    "type": "lanhu_job",
-                    "id": j.id,
-                    "name": str(getattr(j, "name", "") or getattr(j, "source_url", "") or f"蓝湖 #{j.id}")[:120],
-                    "status": str(getattr(j, "status", "")),
-                }
+        for p in pages:
+            page_txt = str(p.merged_text or p.dom_text or p.ocr_text or "")
+            page_title = str(p.page_name or p.page_path or f"蓝湖页 #{p.id}")
+            excerpt = relevant_excerpt(page_txt, tokens, 360)
+            if excerpt or relevant_excerpt(page_title, tokens, 120):
+                lanhu_hits.append(
+                    {
+                        "type": "lanhu_page",
+                        "id": p.id,
+                        "job_id": p.job_id,
+                        "name": page_title[:120],
+                        "folder": str(p.folder or ""),
+                        "excerpt": excerpt or page_txt[:360],
+                    }
+                )
+        if not lanhu_hits:
+            jobs = list(
+                db.scalars(
+                    select(LanhuEvidenceJob)
+                    .where(LanhuEvidenceJob.project_id == int(project_id))
+                    .order_by(LanhuEvidenceJob.id.desc())
+                    .limit(10)
+                )
             )
+            for j in jobs:
+                if not relevant_excerpt(str(getattr(j, "document_name", "") or getattr(j, "source_url", "")), tokens, 120):
+                    continue
+                lanhu_hits.append(
+                    {
+                        "type": "lanhu_job",
+                        "id": j.id,
+                        "name": str(getattr(j, "document_name", "") or getattr(j, "source_url", "") or f"蓝湖 #{j.id}")[:120],
+                        "status": str(getattr(j, "status", "")),
+                    }
+                )
     except Exception:
         unavailable.append("lanhu")
 
@@ -1088,6 +1112,13 @@ def run_react_qa_session(
         verdict = "BLOCKED"
     learned_saved = (append_learned_facts(pack, instruction=instruction, facts=list(final_payload.get("learned_facts") or []))
                      if verdict == "PASS" else [])
+    if learned_saved:
+        try:
+            from app.services.knowledge.business_kb_service import sync_learned_facts_to_kb
+
+            sync_learned_facts_to_kb(db, project_id, pack_slug=pack.slug, instruction=instruction, facts=learned_saved)
+        except Exception:
+            pass
     if verdict != "PASS":
         final_payload["summary"] = ("核验未通过，存在失败步骤" if verdict == "FAIL"
                                     else "证据不足、执行中断或会话回收未核销，请核对执行记录")

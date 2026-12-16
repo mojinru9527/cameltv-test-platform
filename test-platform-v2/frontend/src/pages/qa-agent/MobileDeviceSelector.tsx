@@ -10,8 +10,8 @@ import {
 } from '@/api/qaAgent'
 
 interface Props {
-  value: string
-  onChange: (deviceId: string) => void
+  values: string[]
+  onChange: (deviceIds: string[]) => void
   testUrl?: string
 }
 
@@ -29,7 +29,7 @@ function statusLabel(status: string): string {
   return '离线'
 }
 
-export default function MobileDeviceSelector({ value, onChange, testUrl }: Props) {
+export default function MobileDeviceSelector({ values, onChange, testUrl }: Props) {
   const [data, setData] = useState<QaMobileDeviceList | null>(null)
   const [loading, setLoading] = useState(false)
   const [probingId, setProbingId] = useState<string | null>(null)
@@ -49,6 +49,16 @@ export default function MobileDeviceSelector({ value, onChange, testUrl }: Props
   useEffect(() => {
     void loadDevices()
   }, [loadDevices])
+
+  const toggleClient = (deviceId: string) => {
+    const exists = values.includes(deviceId)
+    if (exists) {
+      if (values.length <= 1) return // always keep at least one client selected
+      onChange(values.filter((v) => v !== deviceId))
+    } else {
+      onChange([...values, deviceId])
+    }
+  }
 
   const handleProbe = async (device: QaMobileDevice) => {
     setProbingId(device.device_id)
@@ -81,15 +91,21 @@ export default function MobileDeviceSelector({ value, onChange, testUrl }: Props
         },
       ]
 
-  const selectedDevice = allClients.find((d) => d.device_id === value)
+  const selectedDevices = allClients.filter((d) => values.includes(d.device_id))
+  const activeHints = selectedDevices.flatMap((d) =>
+    d.real_device && d.setup_hints ? d.setup_hints.map((h) => `[${d.model}] ${h}`) : [],
+  )
 
   return (
     <Card className="border-dashed">
       <CardContent className="pt-4 pb-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-medium">
+          <div className="flex items-center gap-2 text-sm font-medium flex-wrap">
             <Wifi className="h-4 w-4 text-primary" />
-            <span>执行客户端（桌面 / 本地移动真机 Chrome & Safari）</span>
+            <span>执行客户端（支持多选矩阵：桌面 / 本地移动真机 Chrome & Safari）</span>
+            <Badge variant="outline" className="text-xs">
+              已选 {values.length} 端
+            </Badge>
             {data && (
               <Badge variant="secondary" className="text-xs">
                 在线真机 {data.summary.total} 台（Android {data.summary.android} / iOS {data.summary.ios}）
@@ -104,15 +120,15 @@ export default function MobileDeviceSelector({ value, onChange, testUrl }: Props
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           {allClients.map((dev) => {
-            const active = value === dev.device_id
+            const active = values.includes(dev.device_id)
             return (
               <div
                 key={dev.device_id}
                 role="button"
                 tabIndex={0}
-                onClick={() => onChange(dev.device_id)}
+                onClick={() => toggleClient(dev.device_id)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') onChange(dev.device_id)
+                  if (e.key === 'Enter' || e.key === ' ') toggleClient(dev.device_id)
                 }}
                 className={`rounded-md border p-2.5 text-left transition cursor-pointer ${
                   active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/40'
@@ -120,6 +136,7 @@ export default function MobileDeviceSelector({ value, onChange, testUrl }: Props
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="text-xs font-semibold truncate">
+                    {active ? '✓ ' : ''}
                     {dev.real_device ? `${dev.brand ? `${dev.brand} ` : ''}${dev.model}` : '桌面浏览器 (Playwright)'}
                   </span>
                   <Badge variant={statusVariant(dev.status)} className="text-[10px] shrink-0">
@@ -151,9 +168,9 @@ export default function MobileDeviceSelector({ value, onChange, testUrl }: Props
           })}
         </div>
 
-        {selectedDevice?.real_device && selectedDevice.setup_hints && selectedDevice.setup_hints.length > 0 && (
+        {activeHints.length > 0 && (
           <div className="rounded bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 space-y-1">
-            {selectedDevice.setup_hints.map((hint, idx) => (
+            {activeHints.map((hint, idx) => (
               <div key={idx}>• {hint}</div>
             ))}
           </div>

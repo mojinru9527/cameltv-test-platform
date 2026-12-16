@@ -153,3 +153,26 @@ export async function importXmindDirectoryToKnowledge(body: {
 }> {
   return api.post('/knowledge/import-xmind-dir', body)
 }
+
+export async function discoverPageToKnowledge(body: {
+  url: string
+  client_target?: string
+  module_name?: string
+  title?: string
+}): Promise<{
+  source_id: number | null
+  title: string
+  final_url: string
+  http_status: number
+  interactive_count: number
+}> {
+  return api.post('/knowledge/discover-page', body)
+}
+
+export async function syncLanhuToKnowledge(body?: { job_id?: number; limit?: number }): Promise<{
+  scanned_pages: number
+  synced_sources: number
+  total_chunks: number
+}> {
+  return api.post('/knowledge/sync-lanhu', body ?? {})
+}

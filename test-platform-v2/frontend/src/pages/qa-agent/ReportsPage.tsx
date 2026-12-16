@@ -234,6 +234,43 @@ function PatrolDetailPanel({ item }: { item: QaRunCase }) {
     )
   }
 
+  // 5. Real mobile device client evidence & viewport layout checks
+  const clientEv = detail.client_evidence as Record<string, unknown> | undefined
+  const mobileChecks = detail.mobile_checks as Record<string, unknown> | undefined
+  if (clientEv || (mobileChecks && Object.keys(mobileChecks).length > 0)) {
+    const isReal = Boolean(clientEv?.real_device)
+    const overflow = Boolean(mobileChecks?.horizontal_overflow)
+    return (
+      <div className="mt-2 rounded-md border bg-muted/15 p-2.5 text-[11px] space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-xs">客户端执行证据</span>
+          <Badge variant={isReal ? 'default' : 'secondary'} className="text-[10px]">
+            {isReal ? '真机实测' : '桌面浏览器'}
+          </Badge>
+          {clientEv?.device_model ? <span>{String(clientEv.device_model)}</span> : null}
+          {clientEv?.os_version ? <span className="text-muted-foreground">{String(clientEv.os_version)}</span> : null}
+          {clientEv?.browser_name ? (
+            <span className="text-muted-foreground">
+              {String(clientEv.browser_name)} {String(clientEv.browser_version || '')}
+            </span>
+          ) : null}
+        </div>
+        {mobileChecks && Object.keys(mobileChecks).length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span>
+              视口 {String(mobileChecks.viewport_width ?? '-')}×{String(mobileChecks.viewport_height ?? '-')}
+            </span>
+            <span>scrollWidth={String(mobileChecks.scroll_width ?? '-')}</span>
+            <span>DPR={String(mobileChecks.device_pixel_ratio ?? '-')}</span>
+            <Badge variant={overflow ? 'destructive' : 'outline'} className="text-[10px]">
+              {overflow ? `横向溢出 +${String(mobileChecks.overflow_px ?? 0)}px` : '无水平溢出'}
+            </Badge>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return null
 }
 

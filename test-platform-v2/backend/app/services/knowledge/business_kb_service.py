@@ -554,3 +554,182 @@ def sync_pack_to_knowledge_base(
         "api_services": len(by_service),
         "business_rules": len(pack.sources.business_rules),
     }
+
+
+def sync_learned_facts_to_kb(
+    db: Session,
+    project_id: int,
+    *,
+    pack_slug: str,
+    instruction: str,
+    facts: list[str],
+) -> int:
+    """Dual-write verified ReAct learned facts into the unified platform KB for RAG retrieval."""
+    clean = [str(f).strip() for f in (facts or []) if str(f).strip() and len(str(f).strip()) >= 6][:10]
+    if not clean:
+        return 0
+    body = sanitize(
+        f"# 实测沉淀业务事实（{pack_slug}）\n"
+        f"来源任务：{instruction[:120]}\n\n"
+        + "\n".join(f"- {item}" for item in clean)
+    )
+    src = _record_business_source(
+        db,
+        project_id=project_id,
+        source_type="learned_fact",
+        title=f"实测沉淀：{instruction[:56]}",
+        source_ref=f"learned://{pack_slug}/{datetime.now().strftime('%Y%m%d%H%M%S')}",
+        raw_content=body[:20000],
+        para_category="area",
+        metadata={"pack_slug": pack_slug, "fact_count": len(clean)},
+        module_name="learned_memory",
+    )
+    if src is None:
+        return 0
+    chunks = [
+        {"chunk_type": "learned_fact", "title": f"实测沉淀 #{i + 1}", "content": p, "tags": [pack_slug, "learned_fact"]}
+        for i, p in enumerate(chunk_service.slice_text(body))
+    ]
+    chunk_service.make_chunks(db, src, chunks)
+    db.flush()
+    embed_pending_chunks_in_new_session(project_id, source_id=src.id)
+    return len(clean)
+
+
+def discover_page_to_knowledge(
+    db: Session,
+    project_id: int,
+    *,
+    url: str,
+    client_target: str = "desktop_chromium",
+    module_name: str = "",
+    title: str = "",
+    visitor: Any = None,
+) -> dict[str, Any]:
+    """Visit a live page on desktop or real mobile device and distill its DOM/layout into a page_spec card."""
+    clean_url = (url or "").strip()
+    if not clean_url.startswith(("http://", "https://")):
+        raise ValueError("url 必须以 http:// 或 https:// 开头")
+
+    if visitor is not None:
+        obs = visitor(clean_url)
+    else:
+        from app.qa_agent.mobile_devices import visit_browser_on_client
+
+        obs = visit_browser_on_client(
+            clean_url,
+            client_target=client_target or "desktop_chromium",
+            owner=f"kb-discover:{project_id}",
+            timeout_seconds=30,
+        )
+
+    page_title = str(title or obs.get("title") or clean_url).strip()
+    ce = obs.get("client_evidence") or {}
+    mc = obs.get("mobile_checks") or {}
+    dom_items = list(obs.get("interactive_dom_snapshot") or [])[:25]
+    dom_lines = [
+        f"- `{d.get('css_hint', d.get('tag', ''))}` ({d.get('tag', '')}): {d.get('text') or d.get('aria_label') or d.get('placeholder') or '-'}"
+        for d in dom_items
+        if isinstance(d, dict)
+    ]
+    md = "\n".join(
+        [
+            f"# 页面规范自动探测：{page_title}",
+            f"- **目标地址**：{obs.get('final_url') or clean_url}",
+            f"- **HTTP 状态**：{obs.get('http_status', 0)}",
+            f"- **页面方向 (`dir`)**：{obs.get('dir') or 'ltr'}",
+            f"- **采集客户端**：{ce.get('client_kind', client_target)} ({ce.get('device_model', '')} {ce.get('browser_name', '')} {ce.get('browser_version', '')})".strip(),
+            f"- **移动端视口校验**：viewport={mc.get('viewport_width', '-')}x{mc.get('viewport_height', '-')}, scrollWidth={mc.get('scroll_width', '-')}, horizontal_overflow={mc.get('horizontal_overflow', False)}",
+            f"- **控制台报错数**：{len(obs.get('console_errors') or [])}，**失败请求数**：{len(obs.get('failed_requests') or [])}",
+            "",
+            "## 关键可交互元素锚点",
+            *(dom_lines or ["- （未提取到显式交互元素）"]),
+            "",
+            "## 首屏文本摘录",
+            str(obs.get("text") or "")[:1500],
+        ]
+    )
+    saved = upsert_business_card(
+        db,
+        project_id,
+        card_type="page_spec",
+        title=f"页面规范：{page_title[:90]}",
+        content=md,
+        module_name=module_name or "page_discovery",
+        tags=["page_spec", str(ce.get("client_kind") or client_target)],
+        metadata={
+            "url": obs.get("final_url") or clean_url,
+            "client_evidence": ce,
+            "mobile_checks": mc,
+            "interactive_count": len(dom_lines),
+        },
+    )
+    return {
+        **saved,
+        "final_url": obs.get("final_url") or clean_url,
+        "http_status": obs.get("http_status", 0),
+        "interactive_count": len(dom_lines),
+        "client_evidence": ce,
+        "mobile_checks": mc,
+    }
+
+
+def sync_lanhu_pages_to_kb(
+    db: Session,
+    project_id: int,
+    *,
+    job_id: int | None = None,
+    limit: int = 40,
+) -> dict[str, Any]:
+    """Sync captured Lanhu evidence pages (DOM + OCR merged_text) into unified page_spec KB."""
+    from app.models.lanhu_evidence import LanhuEvidencePage
+
+    stmt = (
+        select(LanhuEvidencePage)
+        .where(LanhuEvidencePage.project_id == project_id)
+        .order_by(LanhuEvidencePage.id.desc())
+        .limit(max(1, min(limit, 100)))
+    )
+    if job_id is not None:
+        stmt = stmt.where(LanhuEvidencePage.job_id == int(job_id))
+    pages = list(db.scalars(stmt).all())
+
+    synced = 0
+    total_chunks = 0
+    for p in pages:
+        body_text = (p.merged_text or p.dom_text or p.ocr_text or "").strip()
+        if len(body_text) < 10:
+            continue
+        title = p.page_name or p.page_path or f"蓝湖页面 #{p.id}"
+        raw = sanitize(
+            f"# 蓝湖原型页面规格：{title}\n"
+            f"- 目录：{p.folder or '-'}\n"
+            f"- 路径：{p.page_path or '-'}\n"
+            f"- 链接：{p.page_url or '-'}\n\n"
+            f"{body_text[:16000]}"
+        )
+        src = _record_business_source(
+            db,
+            project_id=project_id,
+            source_type="page_spec",
+            title=f"蓝湖页面：{title[:100]}",
+            source_ref=p.page_url or f"lanhu://job/{p.job_id}/page/{p.page_id or p.id}",
+            raw_content=raw,
+            para_category="area",
+            metadata={"lanhu_job_id": p.job_id, "lanhu_page_id": p.page_id, "folder": p.folder},
+            module_name=p.folder or "lanhu",
+        )
+        if src is not None:
+            chunks = [
+                {"chunk_type": "page_spec", "title": f"蓝湖-{title[:60]} #{i + 1}", "content": part, "tags": ["lanhu", "page_spec"]}
+                for i, part in enumerate(chunk_service.slice_text(raw))
+            ]
+            chunk_service.make_chunks(db, src, chunks)
+            synced += 1
+            total_chunks += len(chunks)
+
+    if synced > 0:
+        db.flush()
+        embed_pending_chunks_in_new_session(project_id)
+
+    return {"scanned_pages": len(pages), "synced_sources": synced, "total_chunks": total_chunks}

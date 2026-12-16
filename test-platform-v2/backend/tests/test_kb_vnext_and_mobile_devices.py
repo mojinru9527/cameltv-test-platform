@@ -15,10 +15,13 @@ from app.qa_agent.mobile_devices import (
 )
 from app.qa_agent.nl_planner import _detect_recommended_client
 from app.services.knowledge.business_kb_service import (
+    discover_page_to_knowledge,
     import_xmind_directory,
     is_xmind_relevant,
     list_business_cards,
     parse_xmind_file,
+    sync_lanhu_pages_to_kb,
+    sync_learned_facts_to_kb,
     sync_pack_to_knowledge_base,
     upsert_business_card,
 )
@@ -169,3 +172,68 @@ def test_nl_planner_recommended_client_detection():
     assert _detect_recommended_client("用安卓真机 Google 浏览器测试首页和篮球页") == "android_real_chrome"
     assert _detect_recommended_client("在 iPhone Safari 上检查直播间交互和布局") == "ios_real_safari"
     assert _detect_recommended_client("冒烟测试核心接口和首页") == "desktop_chromium"
+
+
+def test_learned_facts_page_discovery_lanhu_sync_and_rag_recall(db_session):
+    from app.models.lanhu_evidence import LanhuEvidencePage
+    from app.services.knowledge import search_service
+
+    # 1. Dual-write learned facts
+    saved_n = sync_learned_facts_to_kb(
+        db_session,
+        project_id=1,
+        pack_slug="cameltv-sports",
+        instruction="核验安卓真机首页视口与广告合规",
+        facts=["OPPO Find X3 Chrome 视口为 360x716 且无水平溢出", "篮球页独立走 basketball-service 微服务"],
+    )
+    assert saved_n == 2
+
+    # 2. Automatic page discovery into page_spec
+    def fake_visitor(url: str):
+        return {
+            "final_url": url,
+            "http_status": 200,
+            "title": "Camel Live Mobile Home",
+            "dir": "ltr",
+            "text": "Live football matches and basketball schedule",
+            "console_errors": [],
+            "failed_requests": [],
+            "interactive_dom_snapshot": [
+                {"tag": "button", "css_hint": "button.tab-basketball", "text": "Basketball"},
+                {"tag": "a", "css_hint": "a.nav-tips", "text": "Tips"},
+            ],
+            "client_evidence": {"client_kind": "android_real_chrome", "device_model": "OPPO PEDM00", "real_device": True},
+            "mobile_checks": {"viewport_width": 360, "viewport_height": 716, "scroll_width": 360, "horizontal_overflow": False},
+        }
+
+    disc = discover_page_to_knowledge(
+        db_session,
+        project_id=1,
+        url="https://camelive-g3-test5.elelive.cn/",
+        client_target="android_real_chrome",
+        visitor=fake_visitor,
+    )
+    assert disc["http_status"] == 200
+    assert disc["interactive_count"] == 2
+
+    # 3. Lanhu evidence page sync
+    db_session.add(
+        LanhuEvidencePage(
+            job_id=101,
+            project_id=1,
+            page_id="p-silver-1",
+            page_name="体育银钻任务中心",
+            page_path="/tasks/silver",
+            folder="体育银钻系统",
+            merged_text="体育银钻系统支持每日签到领取银钻，禁止未登录用户触发兑换操作。",
+        )
+    )
+    db_session.flush()
+    lanhu_res = sync_lanhu_pages_to_kb(db_session, project_id=1)
+    assert lanhu_res["synced_sources"] == 1
+
+    # 4. Verify RAG hybrid_search recalls these newly synced items
+    hits = search_service.hybrid_search(db_session, project_id=1, query="体育银钻 签到", top_k=5)
+    assert len(hits) >= 1
+    assert any("银钻" in h.snippet or "银钻" in h.title for h in hits)
+

@@ -15,10 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/ui'
-import { Database, RefreshCw, Sparkles } from '@/lib/icons'
+import { Database, Globe, RefreshCw, Sparkles } from '@/lib/icons'
 import {
+  discoverPageToKnowledge,
   fetchBusinessKnowledgeCards,
   importXmindDirectoryToKnowledge,
+  syncLanhuToKnowledge,
   syncPackToKnowledge,
   upsertBusinessKnowledgeCard,
   type BusinessKnowledgeList,
@@ -37,31 +39,36 @@ const CARD_TYPE_LABELS: Record<string, string> = {
 
 export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean }) {
   const [data, setData] = useState<BusinessKnowledgeList | null>(null)
+  const [filterType, setFilterType] = useState<string>('')
   const [loading, setLoading] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [syncingLanhu, setSyncingLanhu] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [discovering, setDiscovering] = useState(false)
   const [xmindDir, setXmindDir] = useState('H:\\用例xmind\\XMind')
+  const [discoverUrl, setDiscoverUrl] = useState('https://camelive-g3-test5.elelive.cn/')
+  const [discoverClient, setDiscoverClient] = useState<'desktop_chromium' | 'android_real_chrome'>('desktop_chromium')
 
   const [cardType, setCardType] = useState<'domain_glossary' | 'page_spec' | 'user_journey' | 'business_rule'>('domain_glossary')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const loadCards = useCallback(async () => {
+  const loadCards = useCallback(async (typeFilter = filterType) => {
     setLoading(true)
     try {
-      const res = await fetchBusinessKnowledgeCards()
+      const res = await fetchBusinessKnowledgeCards(typeFilter || undefined)
       setData(res)
     } catch {
       // ignore initial error if permissions restrict
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [filterType])
 
   useEffect(() => {
-    void loadCards()
-  }, [loadCards])
+    void loadCards(filterType)
+  }, [filterType, loadCards])
 
   const handleSyncPack = async () => {
     setSyncing(true)
@@ -73,6 +80,19 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
       toast.error(err instanceof Error ? err.message : '同步 Pack 知识失败')
     } finally {
       setSyncing(false)
+    }
+  }
+
+  const handleSyncLanhu = async () => {
+    setSyncingLanhu(true)
+    try {
+      const res = await syncLanhuToKnowledge()
+      toast.success(`扫描蓝湖 ${res.scanned_pages} 页，新同步 ${res.synced_sources} 份页面规格（${res.total_chunks} 切片）`)
+      await loadCards()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '同步蓝湖页面规格失败')
+    } finally {
+      setSyncingLanhu(false)
     }
   }
 
@@ -94,6 +114,23 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
       toast.error(err instanceof Error ? err.message : '导入 XMind 目录失败')
     } finally {
       setImporting(false)
+    }
+  }
+
+  const handleDiscoverPage = async () => {
+    if (!discoverUrl.trim()) return
+    setDiscovering(true)
+    try {
+      const res = await discoverPageToKnowledge({
+        url: discoverUrl.trim(),
+        client_target: discoverClient,
+      })
+      toast.success(`已探测 ${res.final_url}（HTTP ${res.http_status}，提取 ${res.interactive_count} 个交互元素）并入库`)
+      await loadCards()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '页面自动探测失败')
+    } finally {
+      setDiscovering(false)
     }
   }
 
@@ -130,7 +167,7 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
               自然语言测试业务知识底座（KB vNext）
             </CardTitle>
             <CardDescription>
-              汇聚业务术语、移动端/Web 页面规范、核心业务链路、Pack 接口目录与筛选后的 XMind 用例知识
+              汇聚业务术语、移动端/Web 页面规范、核心业务链路、蓝湖原型页、Pack 接口目录与筛选后的 XMind 用例知识
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -145,9 +182,21 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          <Badge
+            variant={filterType === '' ? 'default' : 'outline'}
+            className="text-xs cursor-pointer"
+            onClick={() => setFilterType('')}
+          >
+            全部
+          </Badge>
           {Object.entries(CARD_TYPE_LABELS).map(([k, label]) => (
-            <Badge key={k} variant="outline" className="text-xs">
+            <Badge
+              key={k}
+              variant={filterType === k ? 'default' : 'outline'}
+              className="text-xs cursor-pointer"
+              onClick={() => setFilterType(filterType === k ? '' : k)}
+            >
               {label}: {data?.counts?.[k] ?? 0}
             </Badge>
           ))}
@@ -158,11 +207,14 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
             <div className="rounded-md border p-3 space-y-2.5">
               <div className="text-xs font-semibold flex items-center gap-1.5">
                 <Database className="h-3.5 w-3.5" />
-                一键知识同步（Project Pack + 本地 XMind 用例筛选导入）
+                一键知识同步（Project Pack / 蓝湖 / 本地 XMind 筛选导入）
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" onClick={() => void handleSyncPack()} disabled={syncing}>
                   {syncing ? '同步中...' : '同步 cameltv-sports Pack'}
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => void handleSyncLanhu()} disabled={syncingLanhu}>
+                  {syncingLanhu ? '同步中...' : '同步蓝湖页面规格'}
                 </Button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -170,13 +222,34 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
                   value={xmindDir}
                   onChange={(e) => setXmindDir(e.target.value)}
                   placeholder="本地 XMind 目录路径"
-                  className="h-8 text-xs flex-1 min-w-[200px]"
+                  className="h-8 text-xs flex-1 min-w-[180px]"
                 />
                 <Button type="button" size="sm" variant="outline" onClick={() => void handleImportXmind(true)} disabled={importing}>
                   预筛选
                 </Button>
                 <Button type="button" size="sm" variant="secondary" onClick={() => void handleImportXmind(false)} disabled={importing}>
                   {importing ? '导入中...' : '筛选导入'}
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
+                <Globe className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <Input
+                  value={discoverUrl}
+                  onChange={(e) => setDiscoverUrl(e.target.value)}
+                  placeholder="输入测试页 URL 自动探测页面规范..."
+                  className="h-8 text-xs flex-1 min-w-[160px]"
+                />
+                <Select value={discoverClient} onValueChange={(v) => setDiscoverClient(v as typeof discoverClient)}>
+                  <SelectTrigger className="w-[120px] h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="desktop_chromium">桌面抓取</SelectItem>
+                    <SelectItem value="android_real_chrome">安卓真机抓取</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button type="button" size="sm" variant="outline" onClick={() => void handleDiscoverPage()} disabled={discovering}>
+                  {discovering ? '探测中...' : '探测入库'}
                 </Button>
               </div>
             </div>
@@ -214,6 +287,22 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
                 </Button>
               </div>
             </div>
+          </div>
+        )}
+
+        {data && data.items.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+            {data.items.slice(0, 20).map((item) => (
+              <div key={item.id} className="rounded-md border p-2.5 text-xs space-y-1 bg-muted/10">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold truncate">{item.title}</span>
+                  <Badge variant="secondary" className="text-[10px] shrink-0">
+                    {CARD_TYPE_LABELS[item.card_type] || item.card_type}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground line-clamp-2 whitespace-pre-wrap">{item.excerpt}</p>
+              </div>
+            ))}
           </div>
         )}
       </CardContent>

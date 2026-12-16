@@ -144,7 +144,7 @@ export default function TasksPage() {
   const [runningSuite, setRunningSuite] = useState<string | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<QaSuiteSummary | null>(null)
   const [asyncMode, setAsyncMode] = useState(true)
-  const [clientTarget, setClientTarget] = useState('desktop_chromium')
+  const [clientTargets, setClientTargets] = useState<string[]>(['desktop_chromium'])
 
   // Conversational Agent & NL Planner state
   const [heroMode, setHeroMode] = useState<'instant' | 'requirement'>('instant')
@@ -302,13 +302,19 @@ export default function TasksPage() {
     changePrompt(prompt)
     setAgentBusy(true)
     try {
-      const record = await launchQaAgentTask({
-        pack_slug: activePack.slug,
-        instruction: prompt,
-        environment: 'test',
-        async_mode: asyncMode,
-        client_target: clientTarget !== 'desktop_chromium' ? clientTarget : undefined,
-      })
+      const targetsToRun = clientTargets.length > 0 ? clientTargets : ['desktop_chromium']
+      let lastRecord: QaRunRecord | null = null
+      for (const ct of targetsToRun) {
+        lastRecord = await launchQaAgentTask({
+          pack_slug: activePack.slug,
+          instruction: prompt,
+          environment: 'test',
+          async_mode: asyncMode,
+          client_target: ct !== 'desktop_chromium' ? ct : undefined,
+        })
+      }
+      if (!lastRecord) return
+      const record = lastRecord
       focusRun(record)
       if (record.status === 'RUNNING') {
         toast.success('AI 资深测试 Agent 已启动自主核验，下方实时展示每步接口调用与结论')
@@ -377,17 +383,23 @@ export default function TasksPage() {
     setRunningSuite(suite.suite_id)
     setPendingConfirm(null)
     try {
-      const record = await launchQaRun({
-        pack_slug: activePack.slug,
-        suite_id: suite.suite_id,
-        environment: suite.environment,
-        extra_vars: targets,
-        human_confirmed: humanConfirmed,
-        template_hash: humanConfirmed ? suite.template_hash : undefined,
-        mode: suite.category === 'patrol' || suite.category === 'i18n' || suite.category === 'ads' ? 'patrol' : 'suite',
-        async_mode: asyncMode,
-        client_target: clientTarget !== 'desktop_chromium' ? clientTarget : undefined,
-      })
+      const targetsToRun = clientTargets.length > 0 ? clientTargets : ['desktop_chromium']
+      let lastRecord: QaRunRecord | null = null
+      for (const ct of targetsToRun) {
+        lastRecord = await launchQaRun({
+          pack_slug: activePack.slug,
+          suite_id: suite.suite_id,
+          environment: suite.environment,
+          extra_vars: targets,
+          human_confirmed: humanConfirmed,
+          template_hash: humanConfirmed ? suite.template_hash : undefined,
+          mode: suite.category === 'patrol' || suite.category === 'i18n' || suite.category === 'ads' ? 'patrol' : 'suite',
+          async_mode: asyncMode,
+          client_target: ct !== 'desktop_chromium' ? ct : undefined,
+        })
+      }
+      if (!lastRecord) return
+      const record = lastRecord
       focusRun(record)
       if (record.status === 'RUNNING') toast.success(`${suite.name} 已启动，实时进度见上方实况面板`)
       else if (record.outcome === 'PASS') toast.success(`${suite.name} 通过（${record.passed_cases}/${record.total_cases}）`)
@@ -564,8 +576,8 @@ export default function TasksPage() {
       </PageHeader>
 
       <MobileDeviceSelector
-        value={clientTarget}
-        onChange={setClientTarget}
+        values={clientTargets}
+        onChange={setClientTargets}
         testUrl={activePack?.environments?.test?.web_url}
       />
 
