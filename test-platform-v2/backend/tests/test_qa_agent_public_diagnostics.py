@@ -269,3 +269,54 @@ def test_timer_and_populated_catalog_are_never_evidence_of_an_operator_close(scr
     result = observe("game-3", "")
     assert posts == ["PC", "H5"] and result["samples"][0]["both_catalogs_populated"]
     assert result["event_acceptance"] == "BLOCKED"
+
+
+def test_initial_live_phase_uses_detail_and_counts_only_same_match_streams(script, monkeypatch):
+    probe = script("test5_match")
+    observe = probe["observe"]
+
+    def handler(request):
+        assert request.url.host == "camel-test5.elelive.cn"
+        if request.url.path == probe["HOME"]:
+            data = {"living_group": [{"match": [
+                {"id": "game-1", "status_id": 1}, {"id": "game-2", "status_id": 2},
+                {"id": "game-3", "status_id": 3, "is_blocked": True},
+            ]}]}
+        elif request.method == "GET":
+            assert request.url.params["matchId"] == "game-2"
+            if request.url.path == probe["DETAIL"]:
+                data = {"id": "game-2", "score": ["game-2", 3]}
+            elif request.url.path == probe["ANCHORS"]:
+                return httpx.Response(200, json={"code": 0, "success": True, "detail": {
+                    "anchorIds": [23, "23"], "streams": [{"matchId": "game-2", "link": "private-stream"}],
+                }})
+            else:
+                assert request.url.path == probe["STREAMS"]
+                data = [{"matchId": "game-2", "url": "https://example.invalid/private-stream"}]
+        else:
+            assert request.url.path == probe["CATALOG"] and json.loads(request.content)["matchId"] == "game-2"
+            data = {"matchId": "game-2", "displayPage": "MATCH", "adPagePositionData": {}}
+        return httpx.Response(200, json={"status": 200, "data": data})
+
+    monkeypatch.setitem(
+        observe.__globals__, "_client", lambda timeout: httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    result = observe("", "", streams=True, playing=True)
+    sample, = result["samples"]
+    assert sample["halftime"] and sample["stream_entries"] == 1
+    assert sample["anchor_count"] == 1 and sample["anchor_stream_entries"] == 1
+    assert result["event_acceptance"] == "BLOCKED" and "private-stream" not in json.dumps(result)
+    assert probe["_stream_count"]([], "game-2") == 0
+    for malformed in (None, {}, [None], [{}], [{"match_id": "game-9"}]):
+        with pytest.raises(Unavailable):
+            probe["_stream_count"](malformed, "game-2")
+    read = probe["_anchor_counts"]
+    good = {"code": 0, "success": True, "detail": {"streams": [], "anchorIds": []}}
+    assert read(httpx.Response(200, json=good), 1024, "game-2") == {"anchor_count": 0, "anchor_stream_entries": 0}
+    for bad in (
+        {**good, "code": False}, {**good, "success": False}, {**good, "status": 403},
+        {"code": 0, "success": True, "data": good["detail"]},
+        {**good, "detail": {"streams": []}}, {**good, "detail": {**good["detail"], "matchId": "game-9"}},
+    ):
+        with pytest.raises(Unavailable):
+            read(httpx.Response(200, json=bad), 1024, "game-2")

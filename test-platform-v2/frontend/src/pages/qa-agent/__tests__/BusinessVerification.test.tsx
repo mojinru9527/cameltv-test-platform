@@ -60,21 +60,49 @@ describe('多端业务核验', () => {
     fireEvent.click(screen.getByLabelText('H5'))
     expect((screen.getByRole('button', { name: '开始核验' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByLabelText('iOS'))
+    expect(screen.getByText(/同一账号体系内选择两端/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '开始核验' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByLabelText('H5'))
+    fireEvent.click(screen.getByLabelText('Android'))
+    expect(screen.getByLabelText('Web 原房间 ID')).toBeTruthy()
+    expect(screen.getByLabelText('App 原房间 ID')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('数据库'))
     for (const input of screen.getAllByRole('textbox')) {
       fireEvent.change(input, { target: { value: input.getAttribute('placeholder') + '-id' } })
     }
     fireEvent.click(screen.getByRole('button', { name: '开始核验' }))
     expect(submit).toHaveBeenCalledWith(pack.suites[1], {
       event_id: 'event_id-id', room_id: 'room_id-id', message_id: 'message_id-id',
-      control_room_id: 'control_room_id-id', control_message_id: 'control_message_id-id', clients: ['pc', 'ios'],
+      control_room_id: 'control_room_id-id', control_message_id: 'control_message_id-id',
+      app_event_id: 'app_event_id-id', app_room_id: 'app_room_id-id', app_message_id: 'app_message_id-id',
+      app_control_room_id: 'app_control_room_id-id', app_control_message_id: 'app_control_message_id-id',
+      clients: ['pc', 'ios', 'h5', 'android'], sources: ['db'],
+      user_alias: 'user_alias-id', app_user_alias: 'app_user_alias-id',
     })
     fireEvent.click(screen.getByRole('button', { name: '中场广告关闭与恢复' }))
-    expect(screen.queryByLabelText('原房间 ID')).toBeNull()
+    expect(screen.queryByLabelText('Web 原房间 ID')).toBeNull()
+    expect(screen.queryByLabelText('App 原房间 ID')).toBeNull()
     expect((screen.getByLabelText('关闭事件 ID') as HTMLInputElement).value).toEqual('')
     expect((screen.getByLabelText(/Konfi（必需）/) as HTMLInputElement).disabled).toBe(true)
     fireEvent.click(screen.getByLabelText('日志'))
     expect(screen.getByLabelText('跟踪 ID')).toBeTruthy()
     expect(screen.getByLabelText('服务名')).toBeTruthy()
+  })
+
+  it('独立显示 Web 和 App 侧的房管及对照证据', () => {
+    const run = {
+      total_cases: 1, passed_cases: 0, summary: { goal_suites: ['chat-recall-reconnect'] },
+      cases: [{
+        title: '撤回', case_id: 'CHAT', outcome: 'BLOCKED',
+        assertions: ['web', 'app'].map((account_scope, i) => ({
+          path: '管理端', kind: 'business_observation', expected: '全局撤回', status: i ? 'BLOCKED' : 'PASS',
+          actual: i ? '缺少原生证据' : '已确认事件', scope: { account_scope },
+        })),
+      }],
+    } as unknown as QaRunRecord
+    render(<BusinessChecks run={run} />)
+    expect(screen.getByText('Web 聊天室')).toBeTruthy()
+    expect(screen.getByText('原生 App 聊天室')).toBeTruthy()
   })
 
   it('保留首屏误展示、切回后隐藏、缺端、回放身份和账号处置', () => {

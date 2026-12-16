@@ -22,6 +22,7 @@ from app.qa_agent.verification.news import (
     site_map,
     sport_name,
 )
+from app.qa_agent.verification.news_browser import _observed_node
 
 
 @pytest.fixture(scope="module")
@@ -93,17 +94,23 @@ def run(pack, tmp_path, monkeypatch, article):
             assert req.url.host == "camel-admintest5.elelive.cn"
             assert req.headers["cookie"] == "session=private-test-only"
             assert req.headers["content-type"].startswith("application/x-www-form-urlencoded")
-            assert form["news_id"] == [article["news_id"]]
-            rows = state["admin"]
+            if "translation" in state and form.get("news_id") != [article["news_id"]]:
+                translated = state["translation"]
+                assert form.get("language") == ["5"] or form.get("news_id") == [translated["news_id"]]
+                rows = [translated]
+            else:
+                assert form["news_id"] == [article["news_id"]]
+                rows = state["admin"]
         else:
             assert req.url.path == VISIBLE_LIST
             assert req.url.host == "camel-test5.elelive.cn"
             assert "cookie" not in req.headers
             body = json.loads(req.content)
             filters = {f["key"]: f["value1"] for f in body["queryList"]}
-            assert filters["language"] == "0"
+            spanish = "translation" in state and req.headers["node"] == "camel1_g6"
+            assert filters["language"] == ("5" if spanish else "0")
             assert body["page"] == 1 and body["size"] == 15
-            rows = state["public"]
+            rows = [state["translation"]] if spanish else state["public"]
             if state.get("auto"):
                 rows = (
                     [article]
@@ -132,6 +139,12 @@ def run(pack, tmp_path, monkeypatch, article):
         )
 
     def browser(url, *, client, sports, **kwargs):
+        if kwargs.get("locale") == "es" and "translation" in state:
+            translated = state["translation"]
+            return {"views": [{
+                **view(url, client, "football"), "locale": "es",
+                "links": [{"key": translated["news_id"], "title": translated["sport_live_news_title"]}],
+            }]}
         if state.get("mix"):
             clean = view(url, client, "football")
             clean.update(links=[{"key": "other-key"}], empty=False)
@@ -190,6 +203,31 @@ def run(pack, tmp_path, monkeypatch, article):
     return execute, state, calls
 
 
+def test_multilingual_retest_pins_the_translated_cms_record(run, article):
+    execute, state, calls = run
+    article.update(sportType="football", nodes=["camel", "camel1_g6"])
+    translated = {**article, "id": "1002", "news_id": "not-a-derived-suffix",
+                  "language": "5", "sport_live_news_title": "Partido"}
+    state["translation"] = translated
+    single = execute(site="g6_camello", sport="football")
+    assert single.outcome == "BLOCKED"
+    assert any("同组译稿" in row["actual"] and row["scope"]["locale"] == "es"
+               for row in single.cases[0]["assertions"])
+    assert all(r.url.path == ADMIN_QUERY for r in calls)
+    calls.clear()
+    params = {"sites": ["g3_tv", "g6_camello"], "sport": "football"}
+    result = execute(**params)
+    assert result.outcome == "PASS", result.cases
+    assert sum(r.url.path == ADMIN_QUERY for r in calls) == 3
+    assert all("cookie" not in r.headers for r in calls if r.url.path == VISIBLE_LIST)
+    retained = result.summary["targets"]["news_variant_refs"]
+    assert len(retained) == 1 and retained[0].startswith("es:")
+    translated["id"] = "9999"
+    retest = execute(**params, news_variant_refs=retained)
+    assert retest.outcome == "BLOCKED"
+    assert any("译稿标识已变化" in a["actual"] for a in retest.cases[0]["assertions"])
+
+
 def test_news_multi_site_matrix_admin_once_scoped_headers_and_per_device_proof(run, tmp_path):
     execute, state, calls = run
     state["auto"] = True
@@ -200,11 +238,46 @@ def test_news_multi_site_matrix_admin_once_scoped_headers_and_per_device_proof(r
     assert {a["path"] for a in assertions} == {"内容管理 / 资讯列表", "API", "PC", "H5"}
     assert len({a["ref"] for a in assertions}) == len(assertions)
     assert [r.url.path for r in calls].count(ADMIN_QUERY) == 1
+    assert parse_qs(calls[0].content.decode()) == {"news_id": ["match-preview"], "current": ["1"], "size": ["3"]}
     assert [r.headers.get("node") for r in calls[1:]] == ["camel", "camel", "camel2", "camel2"]
     assert sum(a["expected"] == "应展示" for a in assertions) == 3
     assert sum(a["expected"] == "应隐藏" for a in assertions) == 13
     for artifact in tmp_path.rglob("*.json"):
         assert "private-test-only" not in artifact.read_text(encoding="utf8")
+
+
+@pytest.mark.parametrize("problem", [
+    "valid", "wrong_group", "wrong_language", "duplicate", "truncated", "replaced", "nodes", "sport", "offline",
+])
+def test_match_translated_cms_row_and_reconfirm_id(article, problem):
+    from app.qa_agent.verification.news_check import _translated_article
+
+    translated = {**article, "news_id": "independent-id", "id": "1077", "language": "5"}
+    changes = {
+        "wrong_group": {"groupId": "unrelated"}, "wrong_language": {"language": "4"},
+        "nodes": {"nodes": ["camel"]}, "sport": {"sportType": "football"}, "offline": {"audit_status": 0},
+    }
+    translated.update(changes.get(problem, {}))
+    calls = []
+
+    def query(form):
+        calls.append(form)
+        if "language" in form:
+            assert form["current"] == 1 and form["size"] == 50
+            rows = [dict(translated, groupId="other"), translated]
+            if problem == "duplicate":
+                rows.append(dict(translated, id="1088"))
+            return rows, len(rows) + int(problem == "truncated")
+        assert form == {"current": 1, "size": 3, "news_id": "independent-id"}
+        return [dict(translated, id="1099") if problem == "replaced" else translated], 1
+
+    source = Article.from_admin(article)
+    if problem == "valid":
+        result = _translated_article(source, "5", query)
+        assert result.record_id == "1077" and result.group_id == source.group_id and len(calls) == 2
+    else:
+        with pytest.raises(Unavailable):
+            _translated_article(source, "5", query)
 
 
 @pytest.mark.parametrize(
@@ -318,6 +391,39 @@ def test_single_sport_does_not_hide_other_list_errors(run, article, site, sport,
         assert {c["path"] for c in checks if c["status"] == outcome} == {"PC", "H5"}
 
 
+@pytest.mark.parametrize(
+    ("nodes", "expected"),
+    [(set(), None), ({"camel"}, "camel"), ({""}, ""), ({"camel", "camel3"}, ""), ({"", "camel"}, "")],
+)
+def test_initial_render_checks_consistency_of_all_observed_request_nodes(nodes, expected):
+    assert _observed_node(nodes) == expected
+
+
+@pytest.mark.parametrize(
+    ("node", "extra", "outcome", "reads"),
+    [
+        ("bball1", "foreign", "FAIL", 2),
+        ("bball1", "unknown", "BLOCKED", 2),
+        ("bball1", "", "PASS", 1),
+        ("camel", "foreign", "BLOCKED", 1),
+        (None, "foreign", "BLOCKED", 1),
+    ],
+)
+def test_single_column_cross_checks_other_feed_only_after_node_confirmation(run, node, extra, outcome, reads):
+    execute, state, calls = run
+    state.update(opposite=True, sent_node=node, extra_link=extra)
+    result = execute(site="bball1", sport="basketball")
+    assert result.outcome == outcome, result.cases
+    public = [r for r in calls if r.url.path == VISIBLE_LIST]
+    assert len(public) == reads
+    assert all(r.headers["node"] == "bball1" for r in public)
+    if outcome == "FAIL":
+        checks = result.cases[0]["assertions"]
+        assert {c["path"] for c in checks if c["scope"].get("mixed") == 1} == {"PC", "H5"}
+        assert all(c["scope"]["request_node"] == "bball1" for c in checks if c["scope"].get("phase")
+                   and c["expected"] == "应展示")
+
+
 def test_only_the_affected_client_fails_on_a_single_requested_tab(run):
     execute, state, calls = run
     state.update(opposite=True, extra_link="foreign", extra_clients=["h5"])
@@ -325,6 +431,17 @@ def test_only_the_affected_client_fails_on_a_single_requested_tab(run):
     assert result.outcome == "FAIL"
     assert [c["path"] for c in result.cases[0]["assertions"] if c["status"] == "FAIL"] == ["H5"]
     assert len(calls) == 3
+
+
+def test_node_conflict_blocks_article_verdict_without_exposing_arbitrary_header(run):
+    execute, state, _ = run
+    state["sent_node"] = "unknown-private-header"
+    result = execute(site="bball1", sport="basketball")
+    assert result.outcome == "BLOCKED"
+    rows = [c for c in result.cases[0]["assertions"] if c["scope"].get("node_conflict")]
+    assert {c["path"] for c in rows} == {"PC", "H5"}
+    assert all(c["status"] == "BLOCKED" and "node" in c["actual"] for c in rows)
+    assert "unknown-private-header" not in str(result.cases)
 
 
 def test_public_diagnostic_bounds_follow_up_and_never_counts_uncertain_keys(monkeypatch):

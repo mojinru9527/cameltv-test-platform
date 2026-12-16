@@ -55,6 +55,15 @@ jobs:
             tests/test_qa_agent_v2.py \
             tests/test_qa_agent_v3.py \
             tests/test_qa_agent_v4_react.py \
+            tests/test_qa_agent_live_contracts.py \
+            tests/test_qa_agent_live_moderation.py \
+            tests/test_qa_agent_live_halftime.py \
+            tests/test_qa_agent_halftime_banner.py \
+            tests/test_qa_agent_news_visibility.py \
+            tests/test_qa_agent_event_verification.py \
+            tests/test_qa_agent_partial_plans.py \
+            tests/test_qa_agent_recovery_history.py \
+            tests/test_qa_agent_public_diagnostics.py \
             tests/test_route_layer_orm_ban.py \
             tests/test_route_inventory.py -q
 

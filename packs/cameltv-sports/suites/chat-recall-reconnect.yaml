@@ -1,6 +1,6 @@
 suite_id: chat-recall-reconnect
 name: 聊天室撤回后重连与切流
-description: 只读核对已发生的全局撤回事件、同房两名观众与异房对照，缺少事件或观察端时保留阻塞。
+description: Web 和原生 App 的用户与弹幕隔离。分别只读核对各自房管的全局撤回事件、同房两名观众与异房对照，缺少事件或观察端时保留阻塞。
 category: cross_end
 risk_level: L0
 environment: test

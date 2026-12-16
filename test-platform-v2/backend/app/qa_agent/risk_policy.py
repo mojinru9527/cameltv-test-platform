@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -74,6 +75,18 @@ def compute_effective_risk(pack: ProjectPackConfig, suite: SuiteSpec, environmen
     return max_level
 
 
+def _native_user_target(values: dict) -> bool:
+    """Only explicit account and device selectors matter, never arbitrary article/message text."""
+    for key, value in values.items():
+        if str(key).lower() not in {"clients", "client", "platform", "device", "node", "account_scope"}:
+            continue
+        items = value if isinstance(value, (list, tuple)) else [value]
+        for item in items:
+            if re.search(r"\b(?:android|ios|app|native|iphone)\b|原生|安卓", str(item), re.I):
+                return True
+    return False
+
+
 def evaluate_autonomy(
     pack: ProjectPackConfig,
     suite: SuiteSpec,
@@ -90,6 +103,19 @@ def evaluate_autonomy(
     env_vars = env_profile.model_dump() if env_profile else {}
 
     blocked: list[str] = []
+    variables = {**suite.variables, **(extra_vars or {})}
+    if pack.slug == "cameltv-sports":
+        web_steps = [
+            s for s in (*suite.steps, *suite.teardown_steps)
+            if s.auth_profile in {"user_test", "user_test5_live"}
+        ]
+        if web_steps and (
+            _native_user_target(variables)
+            or any(_native_user_target(s.headers) for s in web_steps)
+            or any(_native_user_target(pack.auth_profiles[s.auth_profile].headers) for s in web_steps
+                   if s.auth_profile in pack.auth_profiles)
+        ):
+            blocked.append("ACCOUNT_SCOPE_MISMATCH: Web 用户凭据不能执行原生 App 用户或弹幕任务")
     if env_profile is None:
         blocked.append("UNKNOWN_ENVIRONMENT: 未找到指定环境")
     boundary = pack.target_boundary

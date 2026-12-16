@@ -24,11 +24,14 @@ from app.qa_agent.ad_catalog import read_catalog
 from app.qa_agent.pack_loader import discover_packs
 from app.qa_agent.risk_policy import _matches_denied_path, normalize_origin
 from app.qa_agent.verification.checks import Unavailable
+from app.qa_agent.verification.halftime_banner import HALFTIME_BANNER_PROBE
 
 API = "https://camel-test5.elelive.cn"
 WEB = "https://camelive-g3-test5.elelive.cn"
 IM = "wss://camel-mimotest5.elelive.cn"
 DETAIL = "/camel-service/ee/sports_live/football/match/detail_live"
+STREAMS = "/camel-service/ee/sports_live/football/stream"
+ANCHORS = "/camel-service/ee/sports_live/loadAnchorsByMatchId"
 HOME = "/camel-service/ee/sports_live/home_match"
 CATALOG = "/account-service/ee/ads/activity/get"
 HISTORY = "/account-service/ee/client/getHistoryMessage"
@@ -64,20 +67,59 @@ def _checked(response: httpx.Response, limit: int) -> Any:
     return value.get("data")
 
 
-def _active(data: Any) -> list[str]:
+def _active(data: Any, *, playing: bool = False) -> list[str]:
     if not isinstance(data, dict) or not isinstance(data.get("living_group"), list):
         raise Unavailable("未取得直播列表")
     result: list[str] = []
+    phases = (2, 3, 4) if playing else (3,)
     for group in data["living_group"]:
         if not isinstance(group, dict) or not isinstance(group.get("match"), list):
             raise Unavailable("未取得直播分组")
         for item in group["match"]:
-            if not isinstance(item, dict) or item.get("status_id") != 3 or item.get("is_blocked"):
+            if not isinstance(item, dict) or item.get("status_id") not in phases or item.get("is_blocked"):
                 continue
             key = item.get("id")
             if isinstance(key, str) and IDENTIFIER.fullmatch(key) and key not in result:
                 result.append(key)
     return result[:3]
+
+
+def _stream_count(rows: Any, match_id: str) -> int:
+    """Count stream entries without copying playback addresses or claiming decoded video."""
+    if not isinstance(rows, list) or any(
+        not isinstance(row, dict) or not row
+        or any(row[key] != match_id for key in ("matchId", "match_id") if key in row)
+        for row in rows
+    ):
+        raise Unavailable("未取得有效的同场视频列表")
+    return len(rows)
+
+
+def _anchor_counts(response: httpx.Response, limit: int, match_id: str) -> dict[str, int]:
+    """This endpoint returns code=0 and detail, unlike the football list with status=200 and data."""
+    if response.status_code != 200 or len(response.content) > limit:
+        raise Unavailable("主播查询未返回完整的成功响应")
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise Unavailable("主播查询未返回 JSON") from exc
+    if (
+        not isinstance(body, dict) or body.get("success") is not True
+        or type(body.get("code")) is not int or body["code"] != 0
+        or type(body.get("status", 200)) is not int or body.get("status", 200) != 200
+    ):
+        raise Unavailable("主播查询业务状态异常")
+    detail = body.get("detail")
+    if (
+        not isinstance(detail, dict) or not isinstance(detail.get("anchorIds"), list)
+        or any(detail[key] != match_id for key in ("matchId", "match_id") if key in detail)
+        or any(type(value) not in (int, str) or not str(value).strip() for value in detail["anchorIds"])
+    ):
+        raise Unavailable("未取得同场主播列表")
+    return {
+        "anchor_count": len({str(value) for value in detail["anchorIds"]}),
+        "anchor_stream_entries": _stream_count(detail.get("streams"), match_id),
+    }
 
 
 def _match(data: Any, match_id: str) -> dict[str, Any]:
@@ -233,6 +275,8 @@ def _observe_room(path: str, match_id: str, device: str, boundary: Any) -> dict[
                         "history": history[before:],
                         "new_connection": any(s["login_observed"] for s in sockets[connections:]),
                         "chat_container": bool(page.locator('[class*="roomLiveChat"]:visible').count()),
+                        # An anonymous room may only have the login prompt. Preserve that uncertainty.
+                        "player_observation": page.evaluate(HALFTIME_BANNER_PROBE),
                     }
                 )
             old_closed = bool(sockets and sockets[0]["closed"])
@@ -263,7 +307,7 @@ def _same_room(rooms: list[dict[str, Any]]) -> bool:
     return len(refs) == 1
 
 
-def observe(match_id: str, path: str) -> dict[str, Any]:
+def observe(match_id: str, path: str, *, streams: bool = False, playing: bool = False) -> dict[str, Any]:
     pack = discover_packs()["cameltv-sports"]
     env = pack.environments["test"]
     boundary = pack.target_boundary
@@ -276,6 +320,7 @@ def observe(match_id: str, path: str) -> dict[str, Any]:
         or not {API, WEB}.issubset(boundary.allowed_origins)
         or {API, WEB}.intersection(boundary.prod_origins)
         or CATALOG not in boundary.allowed_read_post_paths
+        or (streams and any(_matches_denied_path(p, boundary.denied_paths) for p in (STREAMS, ANCHORS)))
         or any(_matches_denied_path(p, boundary.denied_paths) for p in (HOME, DETAIL, CATALOG))
     ):
         raise Unavailable("缺少 Test5 只读环境配置")
@@ -289,10 +334,22 @@ def observe(match_id: str, path: str) -> dict[str, Any]:
                 client.get(API + endpoint, params=params, headers=boundary.default_headers), boundary.max_response_bytes
             )
 
-        targets = [match_id] if match_id else _active(fetch(HOME))
+        # The homepage can lag behind detail_live at the start of halftime.
+        targets = [match_id] if match_id else _active(fetch(HOME), playing=playing)
         for mid in targets:
             result = _match(fetch(DETAIL, matchId=mid), mid)
             result["utc"] = _now()
+            if streams:
+                try:
+                    result["stream_entries"] = _stream_count(fetch(STREAMS, matchId=mid), mid)
+                except (httpx.HTTPError, Unavailable) as exc:
+                    result["stream_entries"] = None
+                    result["stream_lookup_error"] = type(exc).__name__
+                try:
+                    anchors = client.get(API + ANCHORS, params={"matchId": mid}, headers=boundary.default_headers)
+                    result.update(_anchor_counts(anchors, boundary.max_response_bytes, mid))
+                except (httpx.HTTPError, Unavailable) as exc:
+                    result.update(anchor_count=None, anchor_stream_entries=None, anchor_lookup_error=type(exc).__name__)
             result["catalogs"] = []
             for platform in ("PC", "H5"):
                 config = cfg.model_copy(deep=True)
@@ -344,10 +401,12 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--match-id", default="")
     group.add_argument("--active", action="store_true", help="inspect up to three current halftime matches")
+    group.add_argument("--playing", action="store_true", help="include first and second halves, check up to three matches")
+    parser.add_argument("--streams", action="store_true", help="count Test5 stream entries without requesting video")
     parser.add_argument("--web-path", default="", help="optional Test5 football live page path for --match-id")
     args = parser.parse_args()
     try:
-        report = observe(args.match_id, args.web_path)
+        report = observe(args.match_id, args.web_path, streams=args.streams, playing=args.playing)
     except Unavailable as error:
         parser.error(str(error))
     except httpx.HTTPError:

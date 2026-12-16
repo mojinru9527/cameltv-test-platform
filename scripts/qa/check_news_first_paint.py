@@ -102,7 +102,7 @@ def _explain_missing(
     missing: set[str],
     fetch: Callable[..., dict[str, Any]],
 ) -> dict[str, Any]:
-    """Resolve one page of missing keys. A single-column page is still subject to manual scope review."""
+    """Resolve one page of missing keys without assuming the site has a second tab."""
     if len(missing) > 15 or any(len(key) > 240 for key in missing):
         return {"unresolved": len(missing)}
     other = "basketball" if sport == "football" else "football"
@@ -235,19 +235,27 @@ def diagnose(
         }
     observations = []
     visible: dict[str, set[str]] = {}
+    configured_nodes = {s.node for s in sites.values()}
     for client in clients:
         data = results[client]
         for view in [] if isinstance(data, Unavailable) else data["views"]:
             sport = view["sport"]
             keys = results[sport]
             other = results[sports[1 - sports.index(sport)]] if len(sports) == 2 else {"keys": set()}
+            node = view.get("node")
+            if node not in (None, site.node):
+                detail.setdefault("node_conflicts", []).append({
+                    "client": client, "phase": view["phase"], "expected": site.node,
+                    "observed": node if isinstance(node, str) and node in configured_nodes else None,
+                })
+                incomplete = True
+                continue
             if (
                 isinstance(keys, Unavailable)
                 or isinstance(other, Unavailable)
                 or view.get("url") not in (url, f"{url}#sport={sport}")
                 or view.get("client") != client
                 or view.get("locale") != site.news_locale
-                or view.get("node") not in (None, site.node)
                 or view.get("request_sport") not in (None, sport)
             ):
                 continue
@@ -270,6 +278,9 @@ def diagnose(
                 {
                     "client": client,
                     "phase": view["phase"],
+                    "request_node": view.get("node"),
+                    "node_source": view.get("node_source"),
+                    "request_sport": view.get("request_sport"),
                     "sport": sport,
                     "public": len(keys["keys"]),
                     "empty": view["empty"],
@@ -300,6 +311,12 @@ def diagnose(
             missing = visible["pc"] - first["keys"]
             if missing:
                 follow_up = _explain_missing(sports[0], first, missing, fetch)
+                if (
+                    status == "INCOMPLETE"
+                    and follow_up.get("matched_other_first")
+                    and all(o.get("request_node") == site.node for o in observations)
+                ):
+                    status = "MIXED_SPORTS"
     return {
         "observed_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "environment": "test5",

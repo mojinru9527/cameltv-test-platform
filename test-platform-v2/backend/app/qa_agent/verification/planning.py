@@ -9,6 +9,7 @@ from app.qa_agent.risk_policy import compute_effective_risk
 from app.qa_agent.schema import ProjectPackConfig, StepSpec, SuiteSpec
 from app.qa_agent.verification.news import site_aliases, site_map
 from app.qa_agent.verification.retrieval import contains, rule_hits
+from app.qa_agent.verification.sources import APP_CLIENTS, CHAT_FIELDS, WEB_CLIENTS
 
 FLOW_RULES = {
     "cross-end-sync": ("CT-NEWS", "news_visibility"),
@@ -16,6 +17,7 @@ FLOW_RULES = {
     "halftime-ad-recovery": ("CT-ADS-HALF", "halftime_recovery"),
 }
 ID_FIELDS = (
+    *("app_" + field for field in CHAT_FIELDS),
     "news_id",
     "news_record_id",
     "room_id",
@@ -41,7 +43,7 @@ ID_FIELDS = (
     "site",
     "node",
 )
-TARGET_FIELDS = {*ID_FIELDS, "sites", "sport", "sportType", "sports", "clients", "sources"}
+TARGET_FIELDS = {*ID_FIELDS, "sites", "sport", "sportType", "sports", "clients", "sources", "news_variant_refs"}
 
 
 def step_inputs(step: StepSpec) -> set[str]:
@@ -112,6 +114,7 @@ def _parameters(pack: ProjectPackConfig, instruction: str) -> dict[str, Any]:
             if keys:
                 params.pop("site", None)
                 params["sites"] = keys
+    text = browser_clients(text)
     aliases: dict[str, dict[str, tuple[str, ...]]] = {
         "sports": {"football": ("足球", "football"), "basketball": ("篮球", "basketball")},
         "clients": {
@@ -130,6 +133,14 @@ def _parameters(pack: ProjectPackConfig, instruction: str) -> dict[str, Any]:
         if not any(k in params.get("clients", []) for k in ("ios", "android")):
             params.setdefault("clients", []).append("h5")
     return params
+
+
+def browser_clients(text: str) -> str:
+    """A browser on a physical phone is still part of the Web account system."""
+    return re.sub(
+        r"(?:安卓|android|ios|iphone|苹果手机)\s*(?:真机)?\s*(?:上(?:的)?|端)?\s*(?:chrome|safari|浏览器|h5|移动网页)",
+        " h5 ", text, flags=re.I,
+    )
 
 
 def business_plan(pack: ProjectPackConfig, instruction: str) -> dict[str, Any] | None:
@@ -155,6 +166,20 @@ def business_plan(pack: ProjectPackConfig, instruction: str) -> dict[str, Any] |
         return None
     targets = _parameters(pack, instruction)
     missing: list[str] = []
+    chat = "chat-recall-reconnect" in selected
+    if chat:
+        clients = set(targets.get("clients", []))
+        if contains(text, "app") or "原生" in text or any(k.startswith("app_") for k in targets):
+            if not APP_CLIENTS.intersection(clients):
+                targets.setdefault("clients", []).append("android")
+        if contains(text, "web") or "网页端" in text:
+            if not WEB_CLIENTS.intersection(clients):
+                targets.setdefault("clients", []).extend(["pc", "h5"])
+        requested = set(targets.get("clients", ["pc", "h5"]))
+        if len(requested & APP_CLIENTS) == 1:
+            missing.append("App 用户和弹幕独立，需另一个原生观察端，不能用 Web 消息替代")
+        if len(requested & WEB_CLIENTS) == 1:
+            missing.append("Web 聊天室需两端独立观察，不能用原生 App 补足")
     if "cross-end-sync" in selected:
         if re.search(
             r"置顶|排序|关联球队|关联球员|关联标签|关联比赛|关联联赛|发布耗时|延时|时延|晚出现|发布延迟|撤稿|下架", text
@@ -169,11 +194,12 @@ def business_plan(pack: ProjectPackConfig, instruction: str) -> dict[str, Any] |
         if re.search(r"指定资讯|按标题|该篇|这篇|这条稿|别按列表第一条", text) and not targets.get("news_id"):
             missing.append("需要具体 news_id，抽样结果仅供参考")
     if re.search(
-        r"积分榜|热搜|支付|充值|注册|收藏|反馈|排行榜|礼物|派奖|签到|赔率|冒烟|占位|视觉|热[门搜]|禁言|拉黑|切屏|竖屏|全屏",
+        r"积分榜|热搜|支付|充值|注册|收藏|反馈|排行榜|礼物|派奖|签到|赔率|冒烟|占位|视觉|热[门搜]|禁言|拉黑|切屏|竖屏|全屏|"
+        r"回放|录像|语言入口|时区|广告频次",
         text,
     ):
         missing.append("指令包含其他业务条件，需要单独核验")
-    if re.search(r"原生|真机|\bapp\b|手机端", text) and not {"android", "ios"}.intersection(targets.get("clients", [])):
+    if re.search(r"原生|真机|\bapp\b|手机端", browser_clients(text)) and not APP_CLIENTS.intersection(targets.get("clients", [])):
         missing.append("需明确 Android 或 iOS，H5 不能作为原生设备证据")
     if re.search(r"(?:两|2|多)[部台]手机|一[部台]手机.*另[一1]?[部台]", text):
         mobile = {"h5", "android", "ios"}.intersection(targets.get("clients", []))
@@ -194,6 +220,8 @@ def business_plan(pack: ProjectPackConfig, instruction: str) -> dict[str, Any] |
     primary = [FLOW_RULES[sid][0] for sid in selected]
     refs = list(dict.fromkeys([*primary, *(h["id"] for h in rule_hits(pack, text, priority=tuple(primary)))]))[:3]
     steps = [pack.suites[sid].steps[0].title for sid in selected]
+    if chat:
+        steps.insert(0, "Web 与 App 分别核对账号、房管、禁言、房间及撤回事件，各自保留异房对照。")
     if "CT-NEWS" in refs:
         steps.insert(0, "先查后台已上线资讯。球类相同且上线网站包含目标 node 时应展示，否则应隐藏。")
     return {

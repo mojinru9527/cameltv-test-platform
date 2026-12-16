@@ -30,6 +30,7 @@ profiles:
     verify_method: POST
     verify_params: {page: "1", size: "1"}
     verify_records_path: data.records
+    verify_invalid_token_status: 10000
     login_params:
       countryCode: "${SECRET:TEST5_USER_COUNTRY_CODE}"
       mobile: "${SECRET:TEST5_USER_MOBILE}"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import cache, partial
 from typing import Any
 from collections.abc import Callable
@@ -183,13 +184,24 @@ def _web_checks(
             checks.add(source.upper(), label, "缺少本轮有效的页面观察", None, role="viewer", **scope, phase=phase)
             continue
         if not _matches_page(view, site, source, sport):
+            node_conflict = view.get("node") not in (None, site.node)
+            conflict: dict[str, Any] = {}
+            if node_conflict:
+                conflict = {
+                    "node_conflict": True,
+                    "source_ref": stable_digest([source, view])[:16],
+                    "node_source": view.get("node_source") if view.get("node_source") in ("general", "list") else None,
+                }
             checks.add(
                 source.upper(),
                 label,
-                "页面站点、球类、语言或观察端与目标不符",
+                "浏览器请求的 node 与站点映射不一致，不能据此判定稿件可见性"
+                if node_conflict else "页面站点、球类、语言或观察端与目标不符",
                 None,
                 role="viewer",
+                observed_ms=at,
                 **scope,
+                **conflict,
                 phase=phase,
             )
             continue
@@ -206,6 +218,8 @@ def _web_checks(
             **scope,
             phase=phase,
             source_ref=stable_digest([source, view])[:16],
+            request_node=site.node if view.get("node") == site.node else None,
+            node_source=view.get("node_source") if view.get("node_source") in ("list", "general") else None,
             link_count=len(links),
             target_links=sum(isinstance(link, dict) and link.get("key") == article.key for link in links),
         )
@@ -221,8 +235,10 @@ def _web_checks(
             if not both_requested and all(str(link["key"]) in known for link in links):
                 continue
             # Even a matching target can be surrounded by articles from another sport.
-            # A single-column page without an independently verified tab stays inconclusive.
-            other_keys = comparison_page(sport)
+            # A single-column site has no tab. Compare the other feed only after the
+            # browser independently identifies the node, never by assuming a site alias.
+            confirmed = len(site.news_sports) > 1 or view.get("node") == site.node
+            other_keys = comparison_page(sport) if confirmed else set()
             comparison = compare_keys(view, known, other_keys)
             mixed = comparison["mixed"]
             if comparison["visible"]:
@@ -275,7 +291,13 @@ def _observe_site(
         }
         if sport not in site.news_sports or LANGUAGES.get(site.news_locale) != article.language:
             label = "应展示" if article.expected(sport, site.node) else "应隐藏"
-            checks.add("站点栏目", label, "未配置该球类或该稿语言的可比页面", None, **scope)
+            if sport not in site.news_sports:
+                reason = "该观察端没有开放所选球类栏目，请核对本站栏目配置"
+            else:
+                reason = f"稿件语言与目标页 {site.news_locale} 不一致，请提供该语种的稿件 ID"
+                if not native_client:
+                    reason += "，或同时选择原稿语言的站点以核对同组译稿"
+            checks.add("站点栏目", label, reason, None, locale=site.news_locale, **scope)
             continue
         scopes[sport] = scope
         jobs[sport] = partial(_public, factory, pack, env, site, article, sport, timeout, device=native_client)
@@ -316,8 +338,6 @@ def _observe_site(
     @cache
     def comparison_page(current: str) -> set[str]:
         other = "football" if current == "basketball" else "basketball"
-        if other not in site.news_sports:
-            return set()
         page = results.get(other)
         if page is None:
             # The user selected just one tab. Only fetch the other first page for
@@ -391,6 +411,32 @@ def _observe_site(
             )
 
 
+def _translated_article(
+    source: Article,
+    language: str,
+    query: Callable[[dict[str, Any]], tuple[list[dict[str, Any]], int]],
+) -> Article:
+    """The CMS ignores groupId as a filter. Resolve it locally and reconfirm the exact translated row."""
+    rows, total = query({"language": language, "current": 1, "size": 50, "sport_live_news_show": "1", "audit_status": 1})
+    if len(rows) != total:
+        raise Unavailable("译稿列表不完整，不能确认同组记录唯一")
+    variants = [
+        row for row in rows
+        if str(row.get("groupId")) == source.group_id and str(row.get("language")) == language
+    ]
+    if len(variants) != 1:
+        raise Unavailable("未唯一匹配到同组同语种的上线译稿")
+    candidate = Article.from_admin(variants[0])
+    if candidate.record_id == source.record_id or candidate.key == source.key or len(candidate.key) > 240:
+        raise Unavailable("译稿缺少独立记录标识")
+    exact, count = query({"news_id": candidate.key, "current": 1, "size": 3})
+    if count != 1 or len(exact) != 1 or Article.from_admin(exact[0]) != candidate:
+        raise Unavailable("译稿精查与后台列表不一致")
+    if candidate.sport != source.sport or candidate.nodes != source.nodes:
+        raise Unavailable("译稿与原稿的球类或上线网站不一致，需单独核对")
+    return candidate
+
+
 def check_news(
     checks: Checks,
     pack: ProjectPackConfig,
@@ -436,28 +482,67 @@ def check_news(
             or path not in pack.target_boundary.allowed_read_post_paths
         ):
             raise Unavailable("后台或公开查询不在本环境只读范围内")
-    form: dict[str, Any] = {"page": 1, "limit": 3 if key else 30}
+    form: dict[str, Any] = {"current": 1, "size": 3 if key else 30}
     if key:
         form["news_id"] = key
     else:
         form.update({"language": LANGUAGES[first.news_locale], "sport_live_news_show": "1", "audit_status": 1})
         if len(sports) == 1:
             form["sportType"] = sports[0]
-    with factory(timeout) as admin_client:
-        response = admin_client.post(
-            env.admin_url.rstrip("/") + ADMIN_QUERY,
-            data=form,
-            follow_redirects=False,
-            headers={**auth, "X-Requested-With": "XMLHttpRequest"},
-        )
-        rows, total = read_page(response, pack.target_boundary.max_response_bytes)
-    if after_admin:
-        after_admin()
-    if key and total != 1:
-        raise Unavailable("后台返回默认页或目标不唯一")
-    article = choose_article(rows, key, LANGUAGES[first.news_locale], sports, first.node)
-    if params.get("news_record_id") and str(params["news_record_id"]) != article.record_id:
-        raise Unavailable("该 news_id 对应的后台记录已变化，请重新核对目标")
+    variants: dict[str, Article] = {}
+    variant_errors: dict[str, str] = {}
+    refs = params.get("news_variant_refs", [])
+    if not isinstance(refs, list) or not all(isinstance(ref, str) and ":" in ref for ref in refs):
+        raise Unavailable("无效的译稿复测标识")
+    pinned = dict(item.split(":", 1) for item in refs)
+    if len(pinned) != len(refs) or any(
+        loc not in LANGUAGES or not re.fullmatch(r"[0-9a-f]{64}", ref) for loc, ref in pinned.items()
+    ):
+        raise Unavailable("译稿复测标识重复或无效")
+    try:
+        with factory(timeout) as admin_client:
+            def query(values: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+                response = admin_client.post(
+                    env.admin_url.rstrip("/") + ADMIN_QUERY,
+                    data=values,
+                    follow_redirects=False,
+                    headers={**auth, "X-Requested-With": "XMLHttpRequest"},
+                )
+                return read_page(response, pack.target_boundary.max_response_bytes)
+
+            rows, total = query(form)
+            if key and total != 1:
+                raise Unavailable("后台返回默认页或目标不唯一")
+            article = choose_article(rows, key, LANGUAGES[first.news_locale], sports, first.node)
+            if params.get("news_record_id") and str(params["news_record_id"]) != article.record_id:
+                raise Unavailable("该 news_id 对应的后台记录已变化，请重新核对目标")
+            locales = {sites[k].news_locale for k in keys}
+            if params.get("locale"):
+                locales.intersection_update([params["locale"]])
+            # Keep an explicit single-language target exact. Only expand a multilingual comparison
+            # anchored in the source language, never substitute a translation for the only requested ID.
+            if article.language not in {LANGUAGES.get(loc) for loc in locales}:
+                locales.clear()
+            if set(pinned) - locales or any(LANGUAGES.get(loc) == article.language for loc in pinned):
+                raise Unavailable("复测语言与原稿或已选择的站点不符")
+            for locale in sorted(locales):
+                language = LANGUAGES.get(locale)
+                if not language or language == article.language:
+                    continue
+                try:
+                    variant = _translated_article(article, language, query)
+                    ref = stable_digest([variant.group_id, variant.key, variant.record_id])
+                    if locale in pinned and pinned[locale] != ref:
+                        raise Unavailable("该语种的译稿标识已变化，请重新核对目标")
+                    variants[locale] = variant
+                    pinned[locale] = ref
+                except Unavailable as exc:
+                    variant_errors[locale] = str(exc)
+                except httpx.HTTPError:
+                    variant_errors[locale] = "译稿后台查询暂不可用"
+    finally:
+        if after_admin:
+            after_admin()
     checks.target.update(
         {
             "news_id": article.key,
@@ -491,19 +576,30 @@ def check_news(
         )[:16],
     )
     web_clients = [c for c in clients if c in {"pc", "h5"}]
+    if pinned:
+        checks.target["news_variant_refs"] = sorted(f"{locale}:{ref}" for locale, ref in pinned.items())
     device_ids: dict[str, set[str]] = {}
     for site_id in keys:
         site = sites[site_id]
         if params.get("locale") and params["locale"] != site.news_locale:
             checks.add("站点语言", "目标语种资讯页", "该站点未配置所请求的语种入口", None, site=site_id)
             continue
+        if site.news_locale in variant_errors:
+            checks.add("内容管理 / 译稿", "同组同语种的上线译稿", variant_errors[site.news_locale], None,
+                       role="admin", site=site_id, node=site.node, locale=site.news_locale)
+            continue
+        local = variants.get(site.news_locale, article)
+        if local is not article:
+            checks.add("内容管理 / 译稿", "同组同语种的上线译稿", f"已核对 {local.key}", True,
+                       role="admin", site=site_id, node=site.node, locale=site.news_locale, news_id=local.key,
+                       source_ref=pinned[site.news_locale][:16])
         requested_sports: list[str] = sports if selected is not None else list(site.news_sports)
         _observe_site(
-            checks, pack, env, factory, visit, evidence, site_id, site, requested_sports, article, web_clients,
+            checks, pack, env, factory, visit, evidence, site_id, site, requested_sports, local, web_clients,
             timeout, device_ids,
         )
         for sport in requested_sports:
-            if sport not in site.news_sports or LANGUAGES.get(site.news_locale) != article.language:
+            if sport not in site.news_sports or LANGUAGES.get(site.news_locale) != local.language:
                 continue
             reconcile(
                 checks,
@@ -511,12 +607,12 @@ def check_news(
                 params,
                 {
                     "object_type": "sports_news",
-                    "object_key": article.record_id,
-                    "news_id": article.key,
+                    "object_key": local.record_id,
+                    "news_id": local.key,
                     "site": site_id,
                     "node": site.node,
                     "sport": sport,
-                    "language": article.language,
+                    "language": local.language,
                 },
             )
     # A single app observation cannot stand in for multiple websites, or vice versa.

@@ -79,6 +79,7 @@ interface Props {
 function TargetForm({ pack, suite, onRun, busy }: Omit<Props, 'onSelect' | 'active'> & { suite: QaSuiteSummary }) {
   const id = suite.suite_id
   const news = id === NEWS
+  const chat = id === CHAT
   const ad = id === AD
   const options = pack.news_sites ?? []
   const nativeNodes = pack.native_news_nodes
@@ -93,9 +94,16 @@ function TargetForm({ pack, suite, onRun, busy }: Omit<Props, 'onSelect' | 'acti
   const siteDescriptions = Object.fromEntries(options.map(s => [
     s.site, [s.sports.map(v => SPORTS[v] ?? v).join(' / '), s.locale].join(' · '),
   ]))
-  const fields = [id, ...sources].flatMap(key => Object.entries(FIELDS[key] ?? {}))
+  const webCount = clients.filter(c => c === 'pc' || c === 'h5').length
+  const nativeCount = clients.length - webCount
+  const selectors = [id, ...sources].flatMap(key => Object.entries(FIELDS[key] ?? {}))
+  const fields = chat ? [
+    ...(webCount ? selectors : []),
+    ...(nativeCount ? selectors.map(([k, title]) => ['app_' + k, 'App ' + title]) : []),
+  ] : selectors
   const reason = clients.length < (news ? 1 : 2)
     ? (news ? '请至少选择一个前端' : '该场景需要至少两端独立观察')
+    : chat && (webCount === 1 || nativeCount === 1) ? 'Web 和 App 需各自在同一账号体系内选择两端。'
     : news && !sites.length ? '请选择目标站点' : ''
   const incompatible = news && sport && options.some(o => sites.includes(o.site) && !o.sports.includes(sport))
   return (
@@ -147,6 +155,7 @@ function TargetForm({ pack, suite, onRun, busy }: Omit<Props, 'onSelect' | 'acti
       )}
       <Choices title="观察端" selected={clients} options={CLIENTS} onChange={setClients} />
       <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+        {chat && <p>PC 和 H5 使用 Web 聊天室。Android 和 iOS 原生 App 的用户、禁言、弹幕和撤回事件独立，手机浏览器计入 H5。</p>}
         {news && nativeNodes?.android && <p>Android 原生应用单独核验 {nativeNodes.android} 节点。网站按各自映射的 node 检查。</p>}
         <p>
           {!nativeNodes?.ios && 'iPhone 待接入 Windows 真机自动化。'}
@@ -160,7 +169,7 @@ function TargetForm({ pack, suite, onRun, busy }: Omit<Props, 'onSelect' | 'acti
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {fields.map(([key, title]) => (
             <label key={key} className="space-y-1.5 font-medium">
-              <span>{title}</span>
+              <span>{chat && !key.startsWith('app_') ? 'Web ' + title : title}</span>
               <Input name={key} required maxLength={128} placeholder={key} pattern="[A-Za-z0-9_.:\-]+" />
             </label>
           ))}

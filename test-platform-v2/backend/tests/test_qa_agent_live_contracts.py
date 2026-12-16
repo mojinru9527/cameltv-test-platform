@@ -20,6 +20,17 @@ def pack():
     return discover_packs()["cameltv-sports"].model_copy(deep=True)
 
 
+@pytest.mark.parametrize("targets", [
+    {"clients": ["pc", "android"]}, {"device": "iOS"}, {"account_scope": "app"}, {"Node": "app"},
+])
+def test_native_targets_cannot_borrow_web_login_even_with_l1_approval(pack, targets):
+    suite = pack.suites["l1-test5-live-write-rollback"]
+    decision = evaluate_autonomy(pack, suite, human_confirmed=True, extra_vars=targets)
+    assert not decision.allowed and "ACCOUNT_SCOPE_MISMATCH" in decision.reason
+    web = evaluate_autonomy(pack, suite, human_confirmed=True, extra_vars={"clients": ["pc", "h5"]})
+    assert web.allowed
+
+
 def runner_for(handler, tmp_path, **obs):
     def visit(url, **options):
         assert options["read_boundary"] and options["read_api"]
@@ -231,6 +242,52 @@ def test_logout_requires_a_clean_receipt_for_an_api_probe():
     for body in ({}, {"status": 400}, {"status": 200, "code": False}, {"success": False}):
         assert not _logout_verified(httpx.Response(200, json=body), probe, api_probe=True)
     assert _logout_verified(httpx.Response(200, json={"status": 200}), probe, api_probe=True)
+
+
+def test_test5_explicit_access_token_denial_requires_protected_read_and_profile(pack, tmp_path):
+    profile = pack.auth_profiles["user_test5_live"]
+    denial = {"code": 10000, "msg": "Invalid AccessToken", "success": False}
+    for readable, configured in ((True, True), (False, True), (True, False)):
+        calls = []
+
+        def handler(req, calls=calls, readable=readable):
+            calls.append(req.url.path.rsplit("/", 1)[-1])
+            assert req.headers["accessToken"] == "transient-original"
+            if calls[-1] == "logout":
+                return httpx.Response(200, json={"status": 200, "data": True})
+            if len(calls) == 1 and readable:
+                return httpx.Response(200, json={"status": 200, "data": {"records": []}})
+            return httpx.Response(200, json=denial)
+
+        chosen = profile if configured else profile.model_copy(update={"verify_invalid_token_status": None})
+        states = {profile.name: {"profile": chosen, "logged_in": True, "headers": {"accessToken": "transient-original"}}}
+        records = runner_for(handler, tmp_path)._cleanup_auth_sessions(
+            pack, states, pack.environments["test"].model_dump(), {}, [], ArtifactRecorder("auth", tmp_path),
+        )
+        assert calls == ["list_favorite_team", "logout", "list_favorite_team"]
+        assert records[0]["logout_verified"] is (readable and configured)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"success": None}, {"success": True}, {"msg": ""}, {"msg": "Request failed"},
+    {"msg": "Invalid AccessToken or wrong parameter"}, {"message": "ok"},
+    {"status": 200}, {"code": 10000.0}, {"code": "10000"}, {"code": 10001},
+    {"records": []}, {"data": {}}, {"data": []}, {"data": False}, {"data": {"records": []}},
+])
+def test_test5_rejects_ambiguous_access_token_denials(overrides):
+    denial = {"code": 10000, "msg": "Invalid AccessToken", "success": False, **overrides}
+    assert not _logout_verified(httpx.Response(200, json={"status": 200}), httpx.Response(200, json=denial),
+                                api_probe=True, invalid_token_status=10000)
+
+
+def test_test5_invalid_access_token_does_not_override_failed_logout_or_http_error():
+    denial = {"code": 10000, "msg": "Invalid AccessToken", "success": False}
+    receipt = httpx.Response(200, json={"status": 200})
+    probe = httpx.Response(200, json=denial)
+    assert not _logout_verified(receipt, probe, invalid_token_status=10000)
+    assert not _logout_verified(receipt, httpx.Response(500, json=denial), api_probe=True, invalid_token_status=10000)
+    assert not _logout_verified(httpx.Response(200, json={"status": 200, "data": False}), probe,
+                                api_probe=True, invalid_token_status=10000)
 
 
 @pytest.mark.parametrize(

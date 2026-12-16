@@ -43,7 +43,7 @@ function Observations({ rows }: { rows: QaRunAssertion[] }) {
   const groups = new Map<string, QaRunAssertion[]>()
   for (const row of rows) {
     const scope = row.scope
-    const key = [scope?.site, scope?.node, scope?.sport].map(text).join('/')
+    const key = [scope?.account_scope, scope?.site, scope?.node, scope?.sport].map(text).join('/')
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)?.push(row)
   }
@@ -53,6 +53,11 @@ function Observations({ rows }: { rows: QaRunAssertion[] }) {
         const scope = group[0].scope ?? {}
         return (
           <div key={key}>
+            {(scope.account_scope === 'web' || scope.account_scope === 'app') && (
+              <div className="bg-muted/50 px-3 py-2 font-medium">
+                {scope.account_scope === 'app' ? '原生 App 聊天室' : 'Web 聊天室'}
+              </div>
+            )}
             {Boolean(scope.site) && (
               <div className="flex flex-wrap gap-x-3 gap-y-1 bg-muted/50 px-3 py-2">
                 <strong>{[label(scope.site), label(scope.sport), scope.node ? 'node ' + text(scope.node) : ''].filter(Boolean).join(' · ')}</strong>

@@ -58,8 +58,10 @@ def _samples(cases: list[dict[str, Any]]) -> Iterable[Sample]:
             path = str(assertion.get("path", ""))
             identity = tuple(str(meta.get(k, "")) for k in ("site", "node", "sport", "phase", "version_ref"))
             expected = str(assertion.get("expected", ""))
-            name = " / ".join(filter(None, [*identity[:4], path, expected]))
-            yield (cid, *identity, path, str(assertion.get("role", "")), expected), name, assertion["status"]
+            system = {"web": "Web", "app": "App"}.get(str(meta.get("account_scope")))
+            prefix = (system,) if system else ()
+            name = " / ".join(filter(None, [*prefix, *identity[:4], path, expected]))
+            yield (cid, *prefix, *identity, path, str(assertion.get("role", "")), expected), name, assertion["status"]
 
 
 def summarize(
@@ -100,12 +102,14 @@ def record_history(db: Session, row: QaAgentRun) -> None:
     ):
         return
     # Include the actual sampled article and node mapping, even when the user did not supply an id.
+    matrix_scope = (summary.get("planned_scope") or {}).get("matrix_scope")
     scope = stable_digest(
         [
             summary.get("evidence_mode"),
             summary.get("targets"),
             summary.get("verification_version"),
             row.environment,
+            *([matrix_scope] if matrix_scope else []),
         ]
     )
     previous = (

@@ -51,6 +51,7 @@ from app.qa_agent.runner import DeclarativeScenarioRunner, RunExecutionResult, c
 from app.qa_agent.schema import ProjectPackConfig, RiskPolicyConfig, StepSpec, SuiteSpec, TargetBoundaryConfig
 from app.qa_agent.verification.news import site_map
 from app.qa_agent.verification.history import record_history, report_lines
+from app.qa_agent.verification.locale_matrix import MATRIX_SUITE, matrix_name, scoped_matrix_step
 from app.qa_agent.verification.planning import dependency_steps, goal_suite, outside_product, stored_targets
 from app.qa_agent.self_heal import patch_suite_locator, propose_self_heal_selector
 from app.services import audit_service
@@ -512,7 +513,7 @@ def launch_suite_run(
     if selected_plan and inline_suite:
         plan_meta["planned_scope"] = {
             k: selected_plan[k] for k in (
-                "intent", "selected_suite_ids", "risk_level", "suite_steps", "review", "knowledge_refs",
+                "intent", "selected_suite_ids", "risk_level", "suite_steps", "review", "knowledge_refs", "matrix_scope",
             ) if k in selected_plan
         }
     decision = evaluate_autonomy(
@@ -1364,7 +1365,7 @@ def _planned_suite(pack: ProjectPackConfig, plan: dict[str, Any]) -> SuiteSpec |
         return goal_suite(pack, ids, review)
     if not ids or plan["risk_level"] != "L0" or plan.get("explore_url"):
         return None
-    if len(ids) == 1 and not plan.get("suite_steps") and not review:
+    if len(ids) == 1 and not plan.get("suite_steps") and not review and "matrix_scope" not in plan:
         return pack.suites[ids[0]]
     suites = [pack.suites[sid] for sid in ids]
     if len({suite.environment for suite in suites}) > 1 or any(suite.teardown_steps for suite in suites):
@@ -1375,14 +1376,20 @@ def _planned_suite(pack: ProjectPackConfig, plan: dict[str, Any]) -> SuiteSpec |
         if any(k in variables and variables[k] != v for k, v in suite.variables.items()):
             return None
         targets = (plan.get("suite_steps") or {}).get(suite.suite_id)
-        steps.extend(dependency_steps(suite, set(targets)) if targets else suite.steps)
+        selected = dependency_steps(suite, set(targets)) if targets else suite.steps
+        if suite.suite_id == MATRIX_SUITE and "matrix_scope" in plan:
+            selected = [scoped_matrix_step(pack, step, plan["matrix_scope"]) for step in selected]
+        steps.extend(selected)
         variables.update(suite.variables)
     if len({s.id for s in steps}) != len(steps):
         return None
     steps.extend(StepSpec(id=f"REVIEW-{idx}", title=reason, kind="review") for idx, reason in enumerate(review, 1))
     return SuiteSpec(
         suite_id=ids[0] if len(ids) == 1 else "business-plan",
-        name=" + ".join(s.name for s in suites)[:200], environment=suites[0].environment,
+        name=" + ".join(
+            matrix_name(plan["matrix_scope"]) if s.suite_id == MATRIX_SUITE and plan.get("matrix_scope") else s.name
+            for s in suites
+        )[:200], environment=suites[0].environment,
         category="generated", steps=steps, variables=variables,
     )
 
@@ -1411,6 +1418,7 @@ def nl_dispatch(
     plan["plan_digest"] = stable_digest({
         "project_id": project_id, "user_id": user_id, "pack": pack.slug, "instruction": instruction.strip(),
         "targets": plan.get("targets"), "review": plan.get("review"), "steps": plan.get("suite_steps"),
+        "matrix_scope": plan.get("matrix_scope"),
         "explore_url": plan.get("explore_url"), "explore_max_pages": plan.get("explore_max_pages"),
         "templates": [
             evaluate_autonomy(pack, pack.suites[sid], extra_vars=plan.get("targets")).template_hash
@@ -1427,6 +1435,8 @@ def nl_dispatch(
         if plan["requires_confirm"] and not human_confirmed:
             return {"plan": plan, "executed": False, "requires_confirm": True, "runs": []}
         inline = _planned_suite(pack, plan)
+        if inline is None and plan.get("review") and (plan["selected_suite_ids"] or plan.get("explore_url")):
+            _err("PLAN_REVIEW_REQUIRED", "执行方式无法保留待核验条件，请将探索或写入任务独立执行", 422)
         for sid in ([inline.suite_id] if inline else plan["selected_suite_ids"]):
             runs.append(
                 launch_suite_run(
@@ -1823,8 +1833,10 @@ def launch_agent_task(
         _err("UNRELATED_GOAL", "该请求未指向体育平台的核验目标，请明确业务对象", 422)
     try:
         scoped = _deterministic_nl_plan(pack, clean_instr)
-        if scoped["intent"] == "verify" or scoped.get("suite_steps"):
+        if scoped["intent"] == "verify" or scoped.get("suite_steps") or scoped.get("review"):
             inline = _planned_suite(pack, scoped)
+            if inline is None and scoped.get("review"):
+                _err("PLAN_REVIEW_REQUIRED", "。".join(scoped["review"]), 422)
             if inline:
                 return launch_suite_run(
                     db, project_id=project_id, user_id=user_id, pack_slug=pack_slug,

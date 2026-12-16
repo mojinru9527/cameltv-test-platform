@@ -51,8 +51,9 @@ def _load_dom_snapshot_from_artifacts(artifacts: list[dict[str, Any]], case_id: 
                     snap = data.get("interactive_dom_snapshot")
                     if isinstance(snap, list):
                         return snap[:40]
-                except Exception:
-                    pass
+                except (OSError, ValueError, AttributeError):
+                    # A damaged observation does not invalidate the next candidate.
+                    continue
     return []
 
 
@@ -141,12 +142,16 @@ def propose_self_heal_selector(
             parsed = ai_client.parse_json_object(resp["content"])
             cand = str(parsed.get("new_selector") or "").strip()
             if cand:
-                new_sel = cand
-                confidence = float(parsed.get("confidence") or 0.85)
+                score = float(parsed.get("confidence", 0.85))
+                if not 0 <= score <= 1:
+                    raise ValueError("Invalid selector confidence")
                 rationale = str(parsed.get("rationale") or "AI 基于最新 DOM/A11y 树推荐")
+                new_sel = cand
+                confidence = score
                 ai_used = True
         except Exception:
-            pass
+            # Discard the entire suggestion if only part of the reply parsed.
+            new_sel = ""
 
     if not new_sel:
         new_sel, confidence, rationale = _heuristic_match_selector(resolved_old, step.title, dom_snapshot)

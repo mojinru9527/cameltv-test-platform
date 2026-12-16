@@ -602,7 +602,13 @@ def _verified_read(response: httpx.Response, records_path: str) -> bool:
             and body.get("code", 0) in (0, 200) and isinstance(json_path_get(body, records_path), list))
 
 
-def _logout_verified(response: httpx.Response, probe: httpx.Response, *, api_probe: bool = False) -> bool:
+def _logout_verified(
+    response: httpx.Response,
+    probe: httpx.Response,
+    *,
+    api_probe: bool = False,
+    invalid_token_status: int | None = None,
+) -> bool:
     """A logout receipt alone cannot prove that the original credentials stopped working."""
     if not 200 <= response.status_code < 400 or (api_probe and not response.is_success):
         return False
@@ -615,6 +621,8 @@ def _logout_verified(response: httpx.Response, probe: httpx.Response, *, api_pro
         or body.get("status", 200) != 200 or type(body.get("code", 0)) is not int
         or body.get("code", 0) not in (0, 200)
     ):
+        return False
+    if api_probe and body.get("data") is False:
         return False
     if api_probe and response.status_code != 204 and not {"success", "status", "code"}.intersection(body):
         return False
@@ -635,6 +643,15 @@ def _logout_verified(response: httpx.Response, probe: httpx.Response, *, api_pro
     if api_probe and isinstance(result.get("data"), dict) and "records" in result["data"]:
         return False
     codes = [result[field] for field in ("status", "code") if field in result]
+    if (api_probe and probe.status_code == 200 and invalid_token_status is not None
+            and result.get("code") == invalid_token_status):
+        # A project-specific status alone may also represent unrelated business failures.
+        messages = [result[key] for key in ("msg", "message") if key in result]
+        return (
+            result.get("success") is False and result.get("data") is None and "records" not in result
+            and all(type(code) is int and code == invalid_token_status for code in codes)
+            and bool(messages) and all(msg == "Invalid AccessToken" for msg in messages)
+        )
     return (denied or (probe.status_code == 200 and bool(codes))) and all(
         type(code) is int and code in (401, 403) for code in codes
     )
@@ -871,6 +888,8 @@ class DeclarativeScenarioRunner:
                 if target.get("news_id"):
                     targets["news_id"] = target["news_id"]
                     targets["news_record_id"] = target["record_id"]
+                    if "news_variant_refs" in target:
+                        targets["news_variant_refs"] = target["news_variant_refs"]
                     targets["sites"] = target["sites"]
                     targets["clients"] = target["clients"]
                     targets.pop("site", None)
@@ -1098,6 +1117,7 @@ class DeclarativeScenarioRunner:
                 record.update(probe_status=probe.status_code, probe_business=_business_code(probe))
                 record["logout_verified"] = record.get("baseline_verified", True) and _logout_verified(
                     resp, probe, api_probe=bool(profile.verify_records_path),
+                    invalid_token_status=profile.verify_invalid_token_status,
                 )
                 if not record["logout_verified"]:
                     record["reason"] = ("退出前未确认受保护数据可读" if not record.get("baseline_verified", True)

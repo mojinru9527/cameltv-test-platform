@@ -92,6 +92,7 @@ class AuthProfile(BaseModel):
     verify_method: Literal["GET", "POST"] = "GET"
     verify_params: dict[str, str] = Field(default_factory=dict)
     verify_records_path: str = ""
+    verify_invalid_token_status: int | None = Field(default=None, strict=True, ge=1000)
     referer: str = ""
     method: str = "POST"
     secret_ref: str = ""

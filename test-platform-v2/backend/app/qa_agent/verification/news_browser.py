@@ -22,6 +22,14 @@ _READ_LINKS = r"""anchors => anchors.filter(a => a.origin === location.origin &&
     })"""
 
 
+def _observed_node(nodes: set[str]) -> str | None:
+    """A server-rendered landing page may only send the general request, without a list POST."""
+    if not nodes:
+        return None
+    # An empty or inconsistent node is never equivalent to an unobserved header.
+    return next(iter(nodes)) if len(nodes) == 1 else ""
+
+
 def visit_news(
     url: str,
     *,
@@ -39,6 +47,7 @@ def visit_news(
     mobile = client == "h5"
     deadline = time.monotonic() + timeout_seconds
     requests: list[tuple[str, str]] = []
+    nodes: set[str] = set()
 
     def remaining() -> int:
         ms = int(1000 * (deadline - time.monotonic()))
@@ -53,10 +62,13 @@ def visit_news(
             route.continue_()
             return
         if host == api_origin:
+            if req.method == "GET" and path == "/account-service/ee/client/general" and "node" in req.headers:
+                nodes.add(req.headers["node"])
             if req.method == "POST" and path == VISIBLE_LIST:
                 body = req.post_data_json or {}
                 filters = {q.get("key"): q.get("value1") for q in body.get("queryList", [])}
                 requests.append((req.headers.get("node", ""), filters.get("sportType", "")))
+                nodes.add(requests[-1][0])
                 route.continue_()
                 return
             if req.method == "OPTIONS" or (
@@ -108,7 +120,7 @@ def visit_news(
                 while True:
                     links = page.locator(_LINKS).evaluate_all(_READ_LINKS)
                     empty = not links and page.locator(_EMPTY).count() > 0
-                    current = (links, empty, len(requests))
+                    current = (links, empty, len(requests), frozenset(nodes))
                     if current != previous:
                         stable_since = time.monotonic()
                         previous = current
@@ -124,7 +136,8 @@ def visit_news(
                     "phase": phase,
                     "observed_ms": now_ms(),
                     "sport": sport,
-                    "node": requests[-1][0] if requests else None,
+                    "node": _observed_node(nodes),
+                    "node_source": "list" if requests else "general" if nodes else "unobserved",
                     "request_sport": requests[-1][1] if requests else None,
                     "links": links,
                     "empty": empty,

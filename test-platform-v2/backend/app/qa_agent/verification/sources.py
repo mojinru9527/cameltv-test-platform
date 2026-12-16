@@ -19,6 +19,12 @@ from app.qa_agent.verification.checks import Unavailable, now_ms
 Reader = Callable[[str, dict[str, str]], dict[str, Any]]
 SOURCES = frozenset({"event", "device", "konfi", "db", "log"})
 _CLIENTS = {"pc", "h5", "android", "ios"}
+WEB_CLIENTS = frozenset({"pc", "h5"})
+APP_CLIENTS = frozenset({"android", "ios"})
+CHAT_FIELDS = (
+    "event_id", "room_id", "message_id", "control_room_id", "control_message_id",
+    "form_key", "config_version", "channel", "locale", "user_alias", "trace_id", "service",
+)
 
 
 def names(raw: Any, default: list[str], *, maximum: int = 9) -> list[str]:
@@ -63,7 +69,16 @@ def configured_reader(project_id: int, pack: str, environment: str) -> Reader:
     def read(source: str, scope: dict[str, str]) -> dict[str, Any]:
         try:
             registry = json.loads(os.environ.get("QA_AGENT_EVIDENCE_REGISTRY_JSON", "{}"))
-            endpoint = registry[f"{project_id}/{pack}/{environment}"][source]
+            project = registry[f"{project_id}/{pack}/{environment}"]
+            account_scope = scope.get("account_scope")
+            if account_scope == "app":
+                # App identity, moderation, rooms and optional reconciliation use separate credentials.
+                project = project["app"]
+            elif account_scope == "web":
+                project = project.get("web", project)
+            elif account_scope is not None:
+                raise ValueError
+            endpoint = project[source]
             url, token_key = endpoint["url"], endpoint["token_env"]
             parsed = urlsplit(url)
             if (
@@ -121,6 +136,9 @@ class Evidence:
         if type(at) is not int or not self.started_ms <= at <= now_ms():
             raise Unavailable("观察时间缺失或不在本次运行内")
         data = payload.get("summary")
+        if isinstance(data, dict) and "account_scope" in target:
+            if data.get("account_scope", target["account_scope"]) != target["account_scope"]:
+                raise Unavailable("取证账号体系与本次聊天室不符")
         version, ref = payload.get("service_version"), payload.get("ref")
         if (
             not isinstance(data, dict)

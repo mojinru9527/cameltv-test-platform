@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 
 import pytest
@@ -11,6 +12,7 @@ from app.qa_agent.nl_planner import _deterministic_nl_plan
 from app.qa_agent.pack_loader import discover_packs
 from app.qa_agent.runner import DeclarativeScenarioRunner
 from app.qa_agent.verification.checks import now_ms
+from app.qa_agent.verification.history import summarize
 from app.qa_agent.verification.planning import dependency_steps
 from app.qa_agent.verification.sources import Unavailable, configured_reader
 
@@ -268,6 +270,95 @@ def test_objective_pruning_keeps_dependency_and_no_default_dispatch(pack):
     assert len(plan["targets"]["clients"]) == 4
 
 
+@pytest.mark.parametrize("clients", [["pc", "android"], ["h5", "ios"]])
+def test_web_and_app_are_never_each_others_second_chat_viewer(replay, clients):
+    run, _, modifications, _, _ = replay
+    modifications["moderator"] = lambda _: pytest.fail("must not read a shared event")
+    result = run(CHAT, clients=clients)
+    assert result.outcome == "BLOCKED"
+    assertions = result.cases[0]["assertions"]
+    assert [r["scope"]["account_scope"] for r in assertions] == ["web", "app"]
+    assert [r["path"] for r in assertions] == [c.upper() for c in clients]
+
+
+@pytest.mark.parametrize("problem", ["none", "no_native_ids", "web_reused", "wrong_source", "no_alias", "web_native"])
+def test_chat_requires_separate_moderation_devices_controls_and_audit_per_system(replay, problem):
+    run, data, modifications, params, _ = replay
+    seen = []
+
+    def record(row):
+        scope = row["scope"]
+        seen.append(dict(scope))
+        if problem != "web_reused":
+            row["ref"] += "-" + scope["account_scope"]
+        if problem == "wrong_source" and scope["account_scope"] == "app" and scope["role"] == "control":
+            row["summary"]["account_scope"] = "web"
+
+    modifications.update({role: record for role in data})
+    if problem == "web_native":
+        data["viewer:h5"]["native"] = True
+    app = {"app_" + key: "native-" + value for key, value in params.items() if key in {
+        "event_id", "room_id", "message_id", "control_room_id", "control_message_id", "user_alias",
+    }}
+    if problem == "no_native_ids":
+        app = {}
+    elif problem == "no_alias":
+        app.pop("app_user_alias")
+    result = run(CHAT, clients=["pc", "h5", "android", "ios"], sources=["db"], **app)
+    assert result.outcome == ("PASS" if problem == "none" else "BLOCKED"), result.cases
+    for scope in seen:
+        prefix = "native-" if scope["account_scope"] == "app" else ""
+        for field in ("event_id", "room_id", "message_id", "control_room_id", "control_message_id", "user_alias"):
+            if field in scope:
+                assert scope[field] == prefix + params[field]
+    if problem == "none":
+        assert len(seen) == 10
+        assert {r["scope"]["account_scope"] for r in result.cases[0]["assertions"]} == {"web", "app"}
+    elif problem == "no_native_ids":
+        assert all(s["account_scope"] == "web" for s in seen)
+
+
+def test_chat_history_tracks_each_moderator_separately():
+    def row(scope, outcome):
+        return {"kind": "business_observation", "path": "管理端", "expected": "全局撤回",
+                "role": "moderator", "scope": {"account_scope": scope}, "status": outcome}
+
+    cases = [{"case_id": "CHAT", "assertions": [row("web", "FAIL"), row("app", "FAIL")]}]
+    changes, ledger = summarize("initial", cases, {})
+    assert len(changes) == 2
+    cases[0]["assertions"] = [row("web", "PASS"), row("app", "BLOCKED")]
+    changes, _ = summarize("repeat", cases, ledger)
+    assert {item["label"].split(" / ")[0]: item["state"] for item in changes} == {
+        "Web": "recovered", "App": "unverified",
+    }
+
+
+def test_app_reader_cannot_fall_back_to_web_authorization(monkeypatch):
+    endpoint = {"url": "https://web.invalid/summary", "token_env": "QA_AGENT_EVIDENCE_WEB"}
+    monkeypatch.setenv("QA_AGENT_EVIDENCE_WEB", "web-only")
+    monkeypatch.setenv("QA_AGENT_EVIDENCE_REGISTRY_JSON", json.dumps({
+        "1/cameltv-sports/test": {"device": endpoint, "web": {"device": endpoint}},
+    }))
+    monkeypatch.setattr("httpx.Client", lambda **kw: pytest.fail("web access attempted"))
+    for system in ("app", "unknown"):
+        with pytest.raises(Unavailable):
+            configured_reader(1, "cameltv-sports", "test")("device", {"account_scope": system})
+
+
+def test_native_account_request_cannot_launch_a_web_user_suite(pack):
+    for instruction in ("APP登录收藏", "安卓弹幕发言", "iOS 注册用户", "Android 用户 l1-test5-live-write-rollback"):
+        plan = _deterministic_nl_plan(pack, instruction)
+        assert not plan["selected_suite_ids"]
+        assert any("独立账号" in reason for reason in plan["review"])
+    mobile = _deterministic_nl_plan(pack, "PC 和 Android 真机上的 Chrome 聊天室撤回")
+    assert mobile["targets"]["clients"] == ["pc", "h5"]
+    assert mobile["coverage"] == "planned"
+    mixed = _deterministic_nl_plan(pack, "Web 和 App 聊天室撤回，event_id=e app_event_id=other")
+    assert set(mixed["targets"]["clients"]) == {"pc", "h5", "android"}
+    assert mixed["targets"]["event_id"] == "e" and mixed["targets"]["app_event_id"] == "other"
+    assert mixed["coverage"] == "partial"
+
+
 def test_earlier_than_send_cannot_count_as_displayed(replay):
     run, data, _, _, _ = replay
     data["viewer:pc"]["displayed_ms"] = data["moderator"]["sent_ms"] - 1
@@ -285,6 +376,52 @@ def test_a_missing_control_event_names_each_unobserved_client(replay):
     result = run(HALF, clients=["pc", "h5", "android", "ios"])
     assert result.outcome == "BLOCKED"
     assert {a["path"] for a in result.cases[0]["assertions"]} == {"管理端", "PC", "H5", "ANDROID", "IOS"}
+
+
+@pytest.mark.parametrize("suite", [CHAT, HALF])
+def test_native_receipt_cannot_stand_in_for_a_web_viewer(replay, suite):
+    run, data, _, _, _ = replay
+    data["viewer:h5"]["native"] = True
+    result = run(suite, clients=["pc", "h5"])
+    assert result.outcome == "BLOCKED"
+    statuses = {a["path"]: a["status"] for a in result.cases[0]["assertions"]}
+    assert statuses["PC"] == "PASS" and statuses["H5"] == "BLOCKED"
+
+
+@pytest.mark.parametrize(
+    ("suite", "role", "field"),
+    [(s, r, field) for s, r in [(CHAT, "moderator"), (HALF, "operator")] for field in ("action", "confirmed")]
+    + [(CHAT, "moderator", "sent_ms"), (HALF, "operator", "material_present")],
+)
+def test_incomplete_management_receipt_lists_each_unobserved_web_client(replay, suite, role, field):
+    run, data, _, _, _ = replay
+    del data[role][field]
+    result = run(suite, clients=["pc", "h5"])
+    assert result.outcome == "BLOCKED"
+    assert [(a["path"], a["status"]) for a in result.cases[0]["assertions"]] == [
+        ("管理端", "BLOCKED"), ("PC", "BLOCKED"), ("H5", "BLOCKED")
+    ]
+
+
+@pytest.mark.parametrize(("suite", "role"), [(CHAT, "moderator"), (HALF, "operator")])
+def test_rejected_action_fails_while_dependent_views_remain_unobserved(replay, suite, role):
+    run, data, _, _, _ = replay
+    data[role]["confirmed"] = False
+    result = run(suite, clients=["pc", "h5"])
+    assert result.outcome == "FAIL"
+    assert [(a["path"], a["status"]) for a in result.cases[0]["assertions"]] == [
+        ("管理端", "FAIL"), ("PC", "BLOCKED"), ("H5", "BLOCKED")
+    ]
+
+
+@pytest.mark.parametrize("field", ["position_ms", "next_position_ms", "live_stream_id"])
+def test_absent_playback_measurement_is_incomplete_not_a_playback_failure(replay, field):
+    run, data, _, _, _ = replay
+    del data["viewer:pc"][field]
+    result = run(HALF, clients=["pc", "h5"])
+    assert result.outcome == "BLOCKED"
+    statuses = {a["path"]: a["status"] for a in result.cases[0]["assertions"]}
+    assert statuses["PC"] == "BLOCKED" and statuses["H5"] == "PASS"
 
 
 @pytest.mark.parametrize("suite", [CHAT, HALF])
