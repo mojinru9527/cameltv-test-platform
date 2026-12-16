@@ -887,6 +887,8 @@ def run_react_qa_session(
                     )
                     if not observation["left_count"] or not observation["right_count"]:
                         step_status = "BLOCKED"
+                    else:
+                        observed.add("按业务模板关联完整目标")
                     art = recorder.save_json(f"REACT-{turn:02d}", "crosscheck.json", "crosscheck", observation)
                     step_art_ids.append(art["id"])
 
@@ -969,8 +971,13 @@ def run_react_qa_session(
                             step_status = "BLOCKED"
                         if step_status == "PASS" and (png or visit.get("text")):
                             ce = visit.get("client_evidence") or {}
-                            is_mobile_real = ce.get("client_kind") in {"android_real_chrome", "ios_real_safari"}
+                            client_kind = str(ce.get("client_kind") or "")
+                            is_mobile_real = client_kind in {"android_real_chrome", "ios_real_safari"}
                             observed.add("H5" if (vp["width"] == 390 or is_mobile_real) else "PC")
+                            if client_kind == "android_real_chrome" or effective_client == "android_real_chrome" or effective_client.startswith("android:"):
+                                observed.add("Android")
+                            elif client_kind == "ios_real_safari" or effective_client == "ios_real_safari" or effective_client.startswith("ios:"):
+                                observed.add("iOS")
                             if safe_actions:
                                 observed.add("页面")
                         else:
@@ -1013,6 +1020,8 @@ def run_react_qa_session(
                             environment=environment, mode="react_child", runner=auth_runner, packs_root=packs_root,
                         )
                         step_status = child["outcome"] if child["outcome"] in {"PASS", "FAIL"} else "BLOCKED"
+                        if step_status == "PASS":
+                            observed.add("按业务模板关联完整目标")
                         observation = {"suite_id": sid, "run_id": child["id"], "outcome": child["outcome"],
                                        "passed": child["passed_cases"], "total": child["total_cases"]}
                     except APIException:
@@ -1119,9 +1128,21 @@ def run_react_qa_session(
             sync_learned_facts_to_kb(db, project_id, pack_slug=pack.slug, instruction=instruction, facts=learned_saved)
         except Exception:
             pass
-    if verdict != "PASS":
-        final_payload["summary"] = ("核验未通过，存在失败步骤" if verdict == "FAIL"
-                                    else "证据不足、执行中断或会话回收未核销，请核对执行记录")
+    if verdict == "FAIL":
+        if not str(final_payload.get("summary") or "").strip():
+            final_payload["summary"] = "核验未通过，存在失败步骤"
+        existing_md = str(final_payload.get("answer_markdown") or "").strip()
+        trace_md = "\n".join(
+            f"- {t['turn']} · {t['action']} · {t['status']}" for t in react_trace
+        )
+        if existing_md:
+            final_payload["answer_markdown"] = (
+                f"{existing_md}\n\n### 执行轨迹\n{trace_md}" if trace_md else existing_md
+            )
+        else:
+            final_payload["answer_markdown"] = trace_md
+    elif verdict != "PASS":
+        final_payload["summary"] = "证据不足、执行中断或会话回收未核销，请核对执行记录"
         final_payload["answer_markdown"] = "\n".join(
             f"- {t['turn']} · {t['action']} · {t['status']}" for t in react_trace
         )

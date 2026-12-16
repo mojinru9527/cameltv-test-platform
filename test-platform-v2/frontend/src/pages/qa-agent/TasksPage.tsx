@@ -304,20 +304,27 @@ export default function TasksPage() {
     setAgentBusy(true)
     try {
       const targetsToRun = clientTargets.length > 0 ? clientTargets : ['desktop_chromium']
-      let lastRecord: QaRunRecord | null = null
+      const createdRuns: QaRunRecord[] = []
       for (const ct of targetsToRun) {
-        lastRecord = await launchQaAgentTask({
+        const rec = await launchQaAgentTask({
           pack_slug: activePack.slug,
           instruction: prompt,
           environment: 'test',
           async_mode: asyncMode,
           client_target: ct !== 'desktop_chromium' ? ct : undefined,
         })
+        createdRuns.push(rec)
       }
-      if (!lastRecord) return
-      const record = lastRecord
-      focusRun(record)
-      if (record.status === 'RUNNING') {
+      if (!createdRuns.length) return
+      setRuns((prev) => {
+        const ids = new Set(createdRuns.map((r) => r.id))
+        return [...createdRuns, ...prev.filter((r) => !ids.has(r.id))]
+      })
+      const record = createdRuns[0]
+      setSelectedRunId(record.id)
+      if (createdRuns.length > 1) {
+        toast.success(`已向 ${createdRuns.length} 个客户端发起 AI 自主核验，均已加入下方任务队列`)
+      } else if (record.status === 'RUNNING') {
         toast.success('AI 资深测试 Agent 已启动自主核验，下方实时展示每步接口调用与结论')
       } else {
         toast.success(`AI 业务核验完成（${record.outcome}），结论已展示在下方`)
@@ -394,9 +401,9 @@ export default function TasksPage() {
     setPendingConfirm(null)
     try {
       const targetsToRun = clientTargets.length > 0 ? clientTargets : ['desktop_chromium']
-      let lastRecord: QaRunRecord | null = null
+      const createdRuns: QaRunRecord[] = []
       for (const ct of targetsToRun) {
-        lastRecord = await launchQaRun({
+        const rec = await launchQaRun({
           pack_slug: activePack.slug,
           suite_id: suite.suite_id,
           environment: suite.environment,
@@ -407,11 +414,18 @@ export default function TasksPage() {
           async_mode: asyncMode,
           client_target: ct !== 'desktop_chromium' ? ct : undefined,
         })
+        createdRuns.push(rec)
       }
-      if (!lastRecord) return
-      const record = lastRecord
-      focusRun(record)
-      if (record.status === 'RUNNING') toast.success(`${suite.name} 已启动，实时进度见上方实况面板`)
+      if (!createdRuns.length) return
+      setRuns((prev) => {
+        const ids = new Set(createdRuns.map((r) => r.id))
+        return [...createdRuns, ...prev.filter((r) => !ids.has(r.id))]
+      })
+      const record = createdRuns[0]
+      setSelectedRunId(record.id)
+      if (createdRuns.length > 1) {
+        toast.success(`${suite.name} 已在 ${createdRuns.length} 个客户端发起执行，均已加入任务队列`)
+      } else if (record.status === 'RUNNING') toast.success(`${suite.name} 已启动，实时进度见上方实况面板`)
       else if (record.outcome === 'PASS') toast.success(`${suite.name} 通过（${record.passed_cases}/${record.total_cases}）`)
       else toast.warning(`${suite.name} 完成：${record.outcome}（通过 ${record.passed_cases}/${record.total_cases}）`)
     } catch (err) {

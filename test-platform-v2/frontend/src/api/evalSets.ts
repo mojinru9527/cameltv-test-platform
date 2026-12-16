@@ -129,7 +129,7 @@ export function updateEvalItem(
 
 export function approveAndDispatchEvalSet(
   evalSetId: number,
-  payload?: { async_mode?: boolean; client_override?: string; dry_run_dispatch?: boolean },
+  payload?: { async_mode?: boolean; client_override?: string; client_targets?: string[]; dry_run_dispatch?: boolean },
 ): Promise<EvalSetDetail> {
   return client.post(`/eval-sets/${evalSetId}/approve-and-dispatch`, payload ?? {})
 }

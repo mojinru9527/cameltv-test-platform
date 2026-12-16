@@ -25,7 +25,6 @@ from app.models.knowledge import KnowledgeChunk, KnowledgeEntity, KnowledgeRelat
 from app.services.knowledge import chunk_service
 from app.services.knowledge.sanitize import sanitize
 from app.services.knowledge.source_service import record_source
-from app.services.knowledge.vectorize import embed_pending_chunks_in_new_session
 
 logger = logging.getLogger("knowledge.business_kb")
 
@@ -345,7 +344,6 @@ def import_xmind_directory(
 
     if not dry_run and imported_sources > 0:
         db.flush()
-        embed_pending_chunks_in_new_session(project_id)
 
     return {
         "directory": str(root),
@@ -383,12 +381,25 @@ def upsert_business_card(
     meta["card_type"] = ctype
     meta["tags"] = list(tags or [])
 
+    source_ref = f"business-card://{ctype}/{clean_title}"
+    prev_sources = list(
+        db.scalars(
+            select(KnowledgeSource).where(
+                KnowledgeSource.project_id == project_id,
+                KnowledgeSource.source_type == ctype,
+                KnowledgeSource.source_ref == source_ref,
+                KnowledgeSource.is_deleted.is_(False),
+                KnowledgeSource.status.notin_(("superseded", "deprecated")),
+            )
+        ).all()
+    )
+
     src = _record_business_source(
         db,
         project_id=project_id,
         source_type=ctype,
         title=clean_title,
-        source_ref=f"business-card://{ctype}/{clean_title}",
+        source_ref=source_ref,
         raw_content=clean_content[:20000],
         para_category="area" if ctype in {"page_spec", "user_journey"} else "resource",
         metadata=meta,
@@ -396,6 +407,9 @@ def upsert_business_card(
     )
     chunks_created = 0
     if src is not None:
+        for old_src in prev_sources:
+            if old_src.id != src.id:
+                old_src.status = "superseded"
         parts = chunk_service.slice_text(clean_content)
         chunks = [
             {"chunk_type": ctype, "title": f"{clean_title} #{i + 1}", "content": part, "tags": list(tags or [ctype])}
@@ -431,7 +445,6 @@ def upsert_business_card(
             entity.metadata_json = json.dumps(meta, ensure_ascii=False)
             entity.updated_at = datetime.now()
         db.flush()
-        embed_pending_chunks_in_new_session(project_id, source_id=src.id)
 
     return {
         "source_id": src.id if src else None,
@@ -457,6 +470,7 @@ def list_business_cards(
         .where(
             KnowledgeSource.project_id == project_id,
             KnowledgeSource.is_deleted.is_(False),
+            KnowledgeSource.status.notin_(("superseded", "deprecated")),
             KnowledgeSource.source_type.in_(tracked_types),
         )
         .order_by(KnowledgeSource.updated_at.desc(), KnowledgeSource.id.desc())
@@ -470,6 +484,7 @@ def list_business_cards(
         .where(
             KnowledgeSource.project_id == project_id,
             KnowledgeSource.is_deleted.is_(False),
+            KnowledgeSource.status.notin_(("superseded", "deprecated")),
             KnowledgeSource.source_type.in_(tracked_types),
         )
         .group_by(KnowledgeSource.source_type)
@@ -686,7 +701,6 @@ def sync_pack_to_knowledge_base(
 
     if synced_sources > 0 or relations_created > 0:
         db.flush()
-        embed_pending_chunks_in_new_session(project_id)
 
     return {
         "pack_slug": pack.slug,
@@ -735,7 +749,6 @@ def sync_learned_facts_to_kb(
     ]
     chunk_service.make_chunks(db, src, chunks)
     db.flush()
-    embed_pending_chunks_in_new_session(project_id, source_id=src.id)
     return len(clean)
 
 
@@ -923,6 +936,5 @@ def sync_lanhu_pages_to_kb(
 
     if synced > 0:
         db.flush()
-        embed_pending_chunks_in_new_session(project_id)
 
     return {"scanned_pages": len(pages), "synced_sources": synced, "total_chunks": total_chunks}

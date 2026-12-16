@@ -63,6 +63,7 @@ class EvalItemAddIn(BaseModel):
 class EvalApproveDispatchIn(BaseModel):
     async_mode: bool = True
     client_override: str | None = Field(default=None, max_length=80)
+    client_targets: list[str] | None = None
     dry_run_dispatch: bool = False
 
 
@@ -183,6 +184,7 @@ def approve_and_dispatch(
             user_id=current.user.id,
             async_mode=req.async_mode,
             client_override=req.client_override,
+            client_targets=req.client_targets,
             dry_run_dispatch=req.dry_run_dispatch,
         )
     except LookupError as exc:
@@ -290,4 +292,8 @@ def apply_kb_patch(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
+    if dec == "apply" and res.get("applied_source_id"):
+        from app.services.knowledge.vectorize import embed_pending_chunks_in_new_session
+
+        embed_pending_chunks_in_new_session(current.project_id or 0, source_id=res["applied_source_id"])
     return R.ok(res)

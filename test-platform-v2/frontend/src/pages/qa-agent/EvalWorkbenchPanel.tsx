@@ -64,21 +64,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   const [newOracle, setNewOracle] = useState('')
   const [newProposeKb, setNewProposeKb] = useState(true)
 
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (selectFirst = false) => {
     try {
       const list = await listEvalSets(15)
       setHistory(list)
-      if (!active && list.length > 0) {
+      if (selectFirst && list.length > 0) {
         const detail = await getEvalSetDetail(list[0].id)
         setActive(detail)
       }
     } catch {
       // ignore if user lacks permission
     }
-  }, [active])
+  }, [])
 
   useEffect(() => {
-    void loadHistory()
+    void loadHistory(true)
   }, [loadHistory])
 
   const handleGenerate = async () => {
@@ -125,9 +125,11 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     if (!active) return
     setDispatching(true)
     try {
+      const targets = selectedClients.length > 0 ? selectedClients : ['desktop_chromium']
       const updated = await approveAndDispatchEvalSet(active.id, {
         async_mode: true,
-        client_override: selectedClients[0] !== 'desktop_chromium' ? selectedClients[0] : undefined,
+        client_override: targets.length === 1 && targets[0] !== 'desktop_chromium' ? targets[0] : undefined,
+        client_targets: targets,
       })
       setActive(updated)
       toast.success(`评测集 #${updated.id} 已批准冻结并自动派发多端执行`)

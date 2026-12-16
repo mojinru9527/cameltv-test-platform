@@ -14,6 +14,7 @@ from app.core.db import get_db
 from app.core.deps import CurrentUser, require_permission
 from app.schemas.common import R
 from app.services.knowledge import business_kb_service
+from app.services.knowledge.vectorize import embed_pending_chunks_in_new_session
 
 router = APIRouter(prefix="/knowledge", tags=["知识中心-业务知识地图"])
 
@@ -84,6 +85,8 @@ def upsert_business_card(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
+    if res.get("source_id") and not res.get("deduplicated"):
+        embed_pending_chunks_in_new_session(current.project_id or 0, source_id=res["source_id"])
     return R.ok(res)
 
 
@@ -102,6 +105,8 @@ def sync_pack_knowledge(
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
+    if res.get("synced_sources", 0) > 0:
+        embed_pending_chunks_in_new_session(current.project_id or 0)
     return R.ok(res)
 
 
@@ -125,6 +130,8 @@ def import_xmind_directory(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not body.dry_run:
         db.commit()
+        if res.get("imported_sources", 0) > 0:
+            embed_pending_chunks_in_new_session(current.project_id or 0)
     return R.ok(res)
 
 
@@ -146,6 +153,8 @@ def discover_page_knowledge(
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
+    if res.get("source_id") and not res.get("deduplicated"):
+        embed_pending_chunks_in_new_session(current.project_id or 0, source_id=res["source_id"])
     return R.ok(res)
 
 
@@ -162,4 +171,6 @@ def sync_lanhu_knowledge(
         limit=body.limit if body else 40,
     )
     db.commit()
+    if res.get("synced_sources", 0) > 0:
+        embed_pending_chunks_in_new_session(current.project_id or 0)
     return R.ok(res)

@@ -375,6 +375,7 @@ def approve_and_dispatch_eval_set(
     user_id: int,
     async_mode: bool = True,
     client_override: str | None = None,
+    client_targets: list[str] | None = None,
     dry_run_dispatch: bool = False,
 ) -> dict[str, Any]:
     """Approve, freeze eval_set_hash, and automatically dispatch active items to QA Agent / mobile devices."""
@@ -402,48 +403,110 @@ def approve_and_dispatch_eval_set(
             if it.execution_mode == "manual_only":
                 continue
             spec = _loads(it.executable_spec_json, {})
-            clients = _loads(it.target_clients_json, ["desktop_chromium"])
-            chosen_client = client_override or next((c for c in clients if c != "api"), "desktop_chromium")
-            try:
-                if it.execution_mode == "suite_step" and spec.get("suite_id"):
-                    run = qa_service.launch_suite_run(
-                        db,
-                        project_id=project_id,
-                        user_id=user_id,
-                        pack_slug=eval_set.pack_slug,
-                        suite_id=str(spec["suite_id"]),
-                        mode="eval_set",
-                        async_mode=async_mode,
-                        extra_vars={"client_target": chosen_client, "eval_set_id": str(eval_set.id)},
-                    )
-                    it.latest_run_id = str(run.get("id") or "")
-                    if not async_mode:
-                        it.execution_outcome = str(run.get("outcome") or "BLOCKED")
-                    dispatched_runs.append({"item_code": it.item_code, "run_id": it.latest_run_id, "client": chosen_client})
-                elif it.execution_mode == "mobile_probe" and spec.get("url"):
-                    probe = mobile_devices.probe_device(chosen_client, test_url=str(spec["url"])) if chosen_client != "desktop_chromium" else {"ok": True, "message": "desktop_ready"}
-                    it.execution_outcome = "PASS" if probe.get("ok") else "BLOCKED"
-                    it.execution_summary_json = json.dumps(probe, ensure_ascii=False)
-                    dispatched_runs.append({"item_code": it.item_code, "probe_ok": bool(probe.get("ok")), "client": chosen_client})
+            item_clients = [c for c in _loads(it.target_clients_json, ["desktop_chromium"]) if c and c != "api"]
+            if client_targets:
+                resolved_clients = [c.strip() for c in client_targets if str(c or "").strip()]
+            elif client_override:
+                resolved_clients = [client_override.strip()]
+            else:
+                resolved_clients = item_clients or ["desktop_chromium"]
+            dedup_clients = list(dict.fromkeys(resolved_clients)) or ["desktop_chromium"]
+
+            item_run_ids: list[str] = []
+            item_outcomes: list[str] = []
+            item_client_records: list[dict[str, Any]] = []
+
+            for chosen_client in dedup_clients:
+                try:
+                    if it.execution_mode == "suite_step" and spec.get("suite_id"):
+                        run = qa_service.launch_suite_run(
+                            db,
+                            project_id=project_id,
+                            user_id=user_id,
+                            pack_slug=eval_set.pack_slug,
+                            suite_id=str(spec["suite_id"]),
+                            mode="eval_set",
+                            async_mode=async_mode,
+                            extra_vars={"client_target": chosen_client, "eval_set_id": str(eval_set.id)},
+                        )
+                        rid = str(run.get("id") or "")
+                        if rid:
+                            item_run_ids.append(rid)
+                        if not async_mode:
+                            item_outcomes.append(str(run.get("outcome") or "BLOCKED"))
+                        rec = {"item_code": it.item_code, "run_id": rid, "client": chosen_client}
+                        item_client_records.append(rec)
+                        dispatched_runs.append(rec)
+                    elif it.execution_mode == "mobile_probe" and spec.get("url"):
+                        if chosen_client != "desktop_chromium":
+                            probe = mobile_devices.probe_device(chosen_client, test_url=str(spec["url"]))
+                            probe_ok = bool(probe.get("ok"))
+                            outcome = "PASS" if probe_ok else "BLOCKED"
+                        else:
+                            visit = mobile_devices.visit_browser_on_client(
+                                str(spec["url"]),
+                                client_target="desktop_chromium",
+                                owner=f"eval:{eval_set.id}:{it.id}",
+                                timeout_seconds=25,
+                            )
+                            http_status = int(visit.get("http_status") or 0)
+                            failed_reqs = list(visit.get("failed_requests") or [])
+                            console_errs = list(visit.get("console_errors") or [])
+                            probe_ok = 200 <= http_status < 400 and not failed_reqs
+                            outcome = "PASS" if probe_ok else ("FAIL" if http_status >= 400 or failed_reqs else "BLOCKED")
+                            probe = {
+                                "ok": probe_ok,
+                                "client": "desktop_chromium",
+                                "http_status": http_status,
+                                "final_url": visit.get("final_url") or str(spec["url"]),
+                                "failed_request_count": len(failed_reqs),
+                                "console_error_count": len(console_errs),
+                            }
+                        item_outcomes.append(outcome)
+                        rec = {"item_code": it.item_code, "probe_ok": probe_ok, "outcome": outcome, "client": chosen_client, "probe": probe}
+                        item_client_records.append(rec)
+                        dispatched_runs.append({"item_code": it.item_code, "probe_ok": probe_ok, "client": chosen_client})
+                    else:
+                        instr = str(spec.get("instruction") or it.title)
+                        run = qa_service.launch_agent_task(
+                            db,
+                            project_id=project_id,
+                            user_id=user_id,
+                            pack_slug=eval_set.pack_slug,
+                            instruction=instr,
+                            environment="test",
+                            async_mode=async_mode,
+                            client_target=chosen_client,
+                        )
+                        rid = str(run.get("id") or "")
+                        if rid:
+                            item_run_ids.append(rid)
+                        if not async_mode:
+                            item_outcomes.append(str(run.get("outcome") or "BLOCKED"))
+                        rec = {"item_code": it.item_code, "run_id": rid, "client": chosen_client}
+                        item_client_records.append(rec)
+                        dispatched_runs.append(rec)
+                except Exception as exc:
+                    item_outcomes.append("BLOCKED")
+                    item_client_records.append({"item_code": it.item_code, "client": chosen_client, "error": str(exc)[:300]})
+
+            if item_run_ids:
+                it.latest_run_id = item_run_ids[-1]
+            if item_outcomes:
+                if "FAIL" in item_outcomes:
+                    it.execution_outcome = "FAIL"
+                elif "BLOCKED" in item_outcomes:
+                    it.execution_outcome = "BLOCKED"
                 else:
-                    instr = str(spec.get("instruction") or it.title)
-                    run = qa_service.launch_agent_task(
-                        db,
-                        project_id=project_id,
-                        user_id=user_id,
-                        pack_slug=eval_set.pack_slug,
-                        instruction=instr,
-                        environment="test",
-                        async_mode=async_mode,
-                        client_target=chosen_client,
-                    )
-                    it.latest_run_id = str(run.get("id") or "")
-                    if not async_mode:
-                        it.execution_outcome = str(run.get("outcome") or "BLOCKED")
-                    dispatched_runs.append({"item_code": it.item_code, "run_id": it.latest_run_id, "client": chosen_client})
-            except Exception as exc:
-                it.execution_outcome = "BLOCKED"
-                it.execution_summary_json = json.dumps({"error": str(exc)[:300]}, ensure_ascii=False)
+                    it.execution_outcome = "PASS"
+            it.execution_summary_json = json.dumps(
+                {
+                    "run_ids": item_run_ids,
+                    "clients": dedup_clients,
+                    "records": item_client_records,
+                },
+                ensure_ascii=False,
+            )
 
         if not async_mode:
             eval_set.status = "completed"
@@ -500,7 +563,17 @@ def sync_eval_set_runs(
     items = list(
         db.scalars(select(EvalItem).where(EvalItem.eval_set_id == eval_set.id).order_by(EvalItem.id.asc())).all()
     )
-    run_ids = [it.latest_run_id for it in items if it.latest_run_id]
+    item_run_map: dict[int, list[str]] = {}
+    all_run_ids: list[str] = []
+    for it in items:
+        summary_data = _loads(it.execution_summary_json, {})
+        rids = [str(r) for r in (summary_data.get("run_ids") or []) if r]
+        if it.latest_run_id and str(it.latest_run_id) not in rids:
+            rids.append(str(it.latest_run_id))
+        if rids:
+            item_run_map[it.id] = rids
+            all_run_ids.extend(rids)
+    run_ids = list(dict.fromkeys(all_run_ids))
     runs_by_id: dict[str, QaAgentRun] = {}
     if run_ids:
         for r in db.scalars(select(QaAgentRun).where(QaAgentRun.id.in_(run_ids))).all():
@@ -520,31 +593,44 @@ def sync_eval_set_runs(
     }
 
     for it in items:
-        if it.review_action == "deleted" or not it.latest_run_id:
+        rids = item_run_map.get(it.id) or []
+        if it.review_action == "deleted" or not rids:
             continue
-        run = runs_by_id.get(it.latest_run_id)
-        if run is None:
+        matched_runs = [runs_by_id[rid] for rid in rids if rid in runs_by_id]
+        if not matched_runs:
             continue
-        if run.status in {"RUNNING", "PENDING"}:
+        if any(r.status in {"RUNNING", "PENDING"} for r in matched_runs):
             still_running = True
             continue
         if it.execution_outcome != "WAIVED_FAIL":
-            mapped = run.outcome if run.outcome in {"PASS", "FAIL", "BLOCKED"} else "BLOCKED"
+            per_run_outcomes = [
+                r.outcome if r.outcome in {"PASS", "FAIL", "BLOCKED"} else "BLOCKED"
+                for r in matched_runs
+            ]
+            if "FAIL" in per_run_outcomes:
+                mapped = "FAIL"
+            elif "BLOCKED" in per_run_outcomes:
+                mapped = "BLOCKED"
+            else:
+                mapped = "PASS"
             if it.execution_outcome != mapped:
                 it.execution_outcome = mapped
                 synced_count += 1
+            primary_run = matched_runs[-1]
             it.execution_summary_json = json.dumps(
                 {
-                    "run_id": run.id,
-                    "status": run.status,
-                    "outcome": run.outcome,
-                    "passed_cases": run.passed_cases,
-                    "failed_cases": run.failed_cases,
-                    "blocked_cases": run.blocked_cases,
+                    "run_id": primary_run.id,
+                    "run_ids": [r.id for r in matched_runs],
+                    "status": primary_run.status,
+                    "outcome": mapped,
+                    "passed_cases": sum(int(r.passed_cases or 0) for r in matched_runs),
+                    "failed_cases": sum(int(r.failed_cases or 0) for r in matched_runs),
+                    "blocked_cases": sum(int(r.blocked_cases or 0) for r in matched_runs),
                 },
                 ensure_ascii=False,
             )
             if mapped == "FAIL":
+                failed_run = next((r for r in matched_runs if r.outcome == "FAIL"), primary_run)
                 ptitle = f"缺陷防复发：{it.title[:120]}"
                 if ptitle not in existing_patch_titles:
                     db.add(
@@ -557,10 +643,10 @@ def sync_eval_set_runs(
                             card_type="defect_pattern",
                             proposed_title=ptitle,
                             proposed_content=(
-                                f"评测项 {it.item_code}（{it.priority}/{it.dimension}）实测失败（Run {run.id}）。\n"
+                                f"评测项 {it.item_code}（{it.priority}/{it.dimension}）实测失败（Run {failed_run.id}）。\n"
                                 f"预期 Oracle：{it.oracle_json}"
                             ),
-                            reason=f"实测运行 {run.id} 失败，沉淀为下版本回归防复发知识",
+                            reason=f"实测运行 {failed_run.id} 失败，沉淀为下版本回归防复发知识",
                             status="pending",
                         )
                     )
@@ -682,101 +768,6 @@ def waive_eval_item(
     db.flush()
     recompute_release_readiness(db, eval_set)
     return serialize_eval_set_detail(db, eval_set)
-
-
-def sync_eval_set_runs(
-    db: Session,
-    project_id: int,
-    eval_set_id: int,
-) -> dict[str, Any]:
-    """Pull latest QaAgentRun outcomes for dispatched items, recompute release score, and emit defect KB patches."""
-    from app.models.qa_agent import QaAgentRun
-
-    eval_set = db.get(EvalSet, eval_set_id)
-    if eval_set is None or int(eval_set.project_id) != int(project_id):
-        raise LookupError(f"评测集 #{eval_set_id} 不存在")
-
-    items = list(
-        db.scalars(select(EvalItem).where(EvalItem.eval_set_id == eval_set.id).order_by(EvalItem.id.asc())).all()
-    )
-    run_ids = [it.latest_run_id for it in items if it.latest_run_id]
-    runs_by_id: dict[str, QaAgentRun] = {}
-    if run_ids:
-        for r in db.scalars(select(QaAgentRun).where(QaAgentRun.id.in_(run_ids))).all():
-            runs_by_id[str(r.id)] = r
-
-    synced_count = 0
-    still_running = False
-    new_defect_patches = 0
-    existing_patch_titles = {
-        p.proposed_title
-        for p in db.scalars(
-            select(KnowledgePatch).where(
-                KnowledgePatch.project_id == project_id,
-                KnowledgePatch.eval_set_id == eval_set.id,
-            )
-        ).all()
-    }
-
-    for it in items:
-        if it.review_action == "deleted" or not it.latest_run_id:
-            continue
-        run = runs_by_id.get(it.latest_run_id)
-        if run is None:
-            continue
-        if run.status in {"RUNNING", "PENDING"}:
-            still_running = True
-            continue
-        if it.execution_outcome != "WAIVED_FAIL":
-            mapped = run.outcome if run.outcome in {"PASS", "FAIL", "BLOCKED"} else "BLOCKED"
-            if it.execution_outcome != mapped:
-                it.execution_outcome = mapped
-                synced_count += 1
-            it.execution_summary_json = json.dumps(
-                {
-                    "run_id": run.id,
-                    "status": run.status,
-                    "outcome": run.outcome,
-                    "passed_cases": run.passed_cases,
-                    "failed_cases": run.failed_cases,
-                    "blocked_cases": run.blocked_cases,
-                },
-                ensure_ascii=False,
-            )
-            if mapped == "FAIL":
-                ptitle = f"缺陷防复发：{it.title[:120]}"
-                if ptitle not in existing_patch_titles:
-                    db.add(
-                        KnowledgePatch(
-                            project_id=project_id,
-                            eval_set_id=eval_set.id,
-                            target_version=eval_set.target_version,
-                            trigger_source="execution_evidence",
-                            operation="add",
-                            card_type="defect_pattern",
-                            proposed_title=ptitle,
-                            proposed_content=(
-                                f"评测项 {it.item_code}（{it.priority}/{it.dimension}）实测失败（Run {run.id}）。\n"
-                                f"预期 Oracle：{it.oracle_json}"
-                            ),
-                            reason=f"实测运行 {run.id} 失败，沉淀为下版本回归防复发知识",
-                            status="pending",
-                        )
-                    )
-                    existing_patch_titles.add(ptitle)
-                    new_defect_patches += 1
-
-    if run_ids and not still_running:
-        eval_set.status = "completed"
-    db.flush()
-    recompute_release_readiness(db, eval_set)
-    detail = serialize_eval_set_detail(db, eval_set)
-    detail["sync_meta"] = {
-        "synced_count": synced_count,
-        "still_running": still_running,
-        "new_defect_patches": new_defect_patches,
-    }
-    return detail
 
 
 def list_knowledge_patches(
