@@ -32,6 +32,7 @@ class NlDispatchIn(BaseModel):
     execute: bool = False
     human_confirmed: bool = False
     async_mode: bool = False
+    client_target: str | None = None
 
 
 class SelfHealProposeIn(BaseModel):
@@ -61,6 +62,7 @@ class AgentTaskIn(BaseModel):
     instruction: str = Field(min_length=2, max_length=1600)
     environment: str = Field(default="test", max_length=32)
     async_mode: bool = True
+    client_target: str = Field(default="desktop_chromium", max_length=80)
 
 
 class RequirementPlanIn(BaseModel):
@@ -89,6 +91,7 @@ def nl_dispatch(body: NlDispatchIn, current: CurrentUser = Depends(_execute), db
         plan_digest=body.plan_digest,
         human_confirmed=body.human_confirmed,
         async_mode=body.async_mode,
+        client_target=body.client_target,
     )
     db.commit()
     return R.ok(res)
@@ -209,6 +212,7 @@ def launch_agent_task(body: AgentTaskIn, current: CurrentUser = Depends(_execute
         instruction=body.instruction,
         environment=body.environment,
         async_mode=body.async_mode,
+        client_target=body.client_target,
     )
     db.commit()
     return R.ok(res)

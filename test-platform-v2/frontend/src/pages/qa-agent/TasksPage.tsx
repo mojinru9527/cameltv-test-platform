@@ -45,6 +45,7 @@ import {
   Zap,
 } from '@/lib/icons'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import MobileDeviceSelector from './MobileDeviceSelector'
 import { fetchAiResolve, type AiResolveResult } from '@/api/aiConfig'
 import {
   cancelQaRun,
@@ -143,6 +144,7 @@ export default function TasksPage() {
   const [runningSuite, setRunningSuite] = useState<string | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<QaSuiteSummary | null>(null)
   const [asyncMode, setAsyncMode] = useState(true)
+  const [clientTarget, setClientTarget] = useState('desktop_chromium')
 
   // Conversational Agent & NL Planner state
   const [heroMode, setHeroMode] = useState<'instant' | 'requirement'>('instant')
@@ -305,6 +307,7 @@ export default function TasksPage() {
         instruction: prompt,
         environment: 'test',
         async_mode: asyncMode,
+        client_target: clientTarget !== 'desktop_chromium' ? clientTarget : undefined,
       })
       focusRun(record)
       if (record.status === 'RUNNING') {
@@ -383,6 +386,7 @@ export default function TasksPage() {
         template_hash: humanConfirmed ? suite.template_hash : undefined,
         mode: suite.category === 'patrol' || suite.category === 'i18n' || suite.category === 'ads' ? 'patrol' : 'suite',
         async_mode: asyncMode,
+        client_target: clientTarget !== 'desktop_chromium' ? clientTarget : undefined,
       })
       focusRun(record)
       if (record.status === 'RUNNING') toast.success(`${suite.name} 已启动，实时进度见上方实况面板`)
@@ -558,6 +562,12 @@ export default function TasksPage() {
           刷新
         </Button>
       </PageHeader>
+
+      <MobileDeviceSelector
+        value={clientTarget}
+        onChange={setClientTarget}
+        testUrl={activePack?.environments?.test?.web_url}
+      />
 
       {/* Compact Top Context Strip */}
       <Card>

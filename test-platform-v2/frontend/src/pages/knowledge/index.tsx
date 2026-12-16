@@ -23,6 +23,7 @@ import VersionKnowledgeTab from './components/VersionKnowledgeTab'
 import ImpactTab from './components/ImpactTab'
 import CaptureDialog from './components/CaptureDialog'
 import AgentOraclePanel from './components/AgentOraclePanel'
+import BusinessKbPanel from './components/BusinessKbPanel'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useAuthStore } from '@/stores/auth'
 
@@ -153,7 +154,8 @@ export default function KnowledgePage() {
         <TabsContent value="impact" className={cn('mt-4', tab !== 'impact' && 'hidden')} forceMount={visitedTabs.has('impact') ? true : undefined}>
           <ImpactTab />
         </TabsContent>
-        <TabsContent value="project" className={cn('mt-4', tab !== 'project' && 'hidden')} forceMount={visitedTabs.has('project') ? true : undefined}>
+        <TabsContent value="project" className={cn('mt-4 space-y-4', tab !== 'project' && 'hidden')} forceMount={visitedTabs.has('project') ? true : undefined}>
+          <BusinessKbPanel canMaintain={canMaintainKnowledge} />
           <ProjectTab />
         </TabsContent>
         <TabsContent value="versionrecords" className={cn('mt-4', tab !== 'versionrecords' && 'hidden')} forceMount={visitedTabs.has('versionrecords') ? true : undefined}>

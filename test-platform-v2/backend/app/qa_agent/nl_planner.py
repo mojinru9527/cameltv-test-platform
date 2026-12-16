@@ -187,6 +187,36 @@ def _deterministic_nl_plan(pack: ProjectPackConfig, instruction: str) -> dict[st
     }
 
 
+def _detect_recommended_client(instruction: str) -> str:
+    low = (instruction or "").lower()
+    if any(k in low for k in ("iphone", "safari", "ios", "苹果手机", "苹果浏览器")):
+        return "ios_real_safari"
+    if any(k in low for k in ("android", "安卓", "手机chrome", "google浏览器", "谷歌浏览器")):
+        return "android_real_chrome"
+    return "desktop_chromium"
+
+
+def _collect_knowledge_hints(db: Session | None, project_id: int, query: str, limit: int = 4) -> list[dict[str, Any]]:
+    if db is None or not query.strip():
+        return []
+    try:
+        from app.services.knowledge import search_service
+
+        hits = search_service.hybrid_search(db, project_id=project_id, query=query, top_k=limit)
+        return [
+            {
+                "title": h.title,
+                "source": h.source_name,
+                "chunk_type": h.chunk_type,
+                "score": round(h.score, 4),
+                "snippet": h.snippet[:260],
+            }
+            for h in hits[:limit]
+        ]
+    except Exception:
+        return []
+
+
 def plan_natural_language_task(
     db: Session | None,
     project_id: int,
@@ -200,6 +230,11 @@ def plan_natural_language_task(
         raise ValueError("请输入测试任务描述")
 
     fallback = _deterministic_nl_plan(pack, clean)
+    recommended_client = _detect_recommended_client(clean)
+    kb_hints = _collect_knowledge_hints(db, project_id, clean, limit=4)
+    fallback["recommended_client_target"] = recommended_client
+    if kb_hints:
+        fallback["knowledge_hints"] = kb_hints
     if db is None or pack.slug == "cameltv-sports" or fallback.get("suite_steps"):
         return fallback
 
@@ -221,6 +256,8 @@ def plan_natural_language_task(
         "pack_name": pack.display_name,
         "test_web_url": env_test.web_url if env_test else "",
         "available_suites": catalog,
+        "knowledge_hints": kb_hints,
+        "recommended_client_target": recommended_client,
         "user_instruction": clean,
     }
     try:
@@ -252,6 +289,8 @@ def plan_natural_language_task(
             "requires_confirm": risk != "L0",
             "ai_used": True,
             "model": resp.get("model_name", ""),
+            "recommended_client_target": recommended_client,
+            **({"knowledge_hints": kb_hints} if kb_hints else {}),
         }
     except Exception:
         return fallback

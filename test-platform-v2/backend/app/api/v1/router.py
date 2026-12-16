@@ -45,6 +45,7 @@ from app.api.v1 import test_plan_crud, test_plan_execution
 from app.api.v1 import requirement_docs, requirement_ai, requirement_ai_generate, requirement_import
 from app.api.v1 import apitest_assets, apitest_cases, apitest_tasks, api_runner
 from app.api.v1 import knowledge_core
+from app.api.v1 import knowledge_business
 from app.api.v1 import wiki_core, wiki_sync
 from app.api.v1 import release_bundles_core, release_bundles_diff
 from app.api.v1 import (
@@ -58,6 +59,7 @@ from app.api.v1 import version_task
 from app.api.v1 import qa_agent
 from app.api.v1 import qa_agent_ops
 from app.api.v1 import qa_agent_ai
+from app.api.v1 import qa_agent_devices
 from app.modules.campaign_execution import router as campaign_execution_router
 
 api_router = APIRouter(prefix="/api/v1")
@@ -86,6 +88,7 @@ api_router.include_router(apitest_cases.router)
 api_router.include_router(apitest_tasks.router)
 api_router.include_router(api_runner.router)
 api_router.include_router(knowledge_core.router)
+api_router.include_router(knowledge_business.router)
 api_router.include_router(ai_config.router)
 api_router.include_router(ai_agent.router)
 api_router.include_router(execution_jobs.router)
@@ -106,6 +109,7 @@ api_router.include_router(version_task.router)
 api_router.include_router(qa_agent.router)
 api_router.include_router(qa_agent_ops.router)
 api_router.include_router(qa_agent_ai.router)
+api_router.include_router(qa_agent_devices.router)
 api_router.include_router(campaign_execution_router.router)
 api_router.include_router(aiqe_runs.router)
 api_router.include_router(aiqe_artifacts.router)

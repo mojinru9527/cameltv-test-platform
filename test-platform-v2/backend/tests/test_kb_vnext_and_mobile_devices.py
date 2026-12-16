@@ -1,0 +1,171 @@
+"""Unit & integration tests for KB vNext (business cards, pack sync, XMind filter) and Local Mobile Devices."""
+from __future__ import annotations
+
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from app.qa_agent.mobile_devices import (
+    DeviceLeaseError,
+    DeviceLeaseManager,
+    register_remote_device,
+    visit_browser_on_client,
+)
+from app.qa_agent.nl_planner import _detect_recommended_client
+from app.services.knowledge.business_kb_service import (
+    import_xmind_directory,
+    is_xmind_relevant,
+    list_business_cards,
+    parse_xmind_file,
+    sync_pack_to_knowledge_base,
+    upsert_business_card,
+)
+
+
+def test_device_lease_manager_prevents_concurrent_collision():
+    mgr = DeviceLeaseManager()
+    mgr.acquire("android:dev1", owner="run-a", ttl_seconds=60)
+    assert mgr.holder("android:dev1") == "run-a"
+    # Same owner can re-acquire/extend
+    mgr.acquire("android:dev1", owner="run-a", ttl_seconds=60)
+    # Different owner must be rejected
+    with pytest.raises(DeviceLeaseError):
+        mgr.acquire("android:dev1", owner="run-b", ttl_seconds=60)
+    mgr.release("android:dev1", owner="run-a")
+    assert mgr.holder("android:dev1") == ""
+    mgr.acquire("android:dev1", owner="run-b", ttl_seconds=60)
+    assert mgr.holder("android:dev1") == "run-b"
+
+
+def test_visit_browser_on_client_honest_desktop_and_missing_real_device(monkeypatch):
+    captured = {}
+
+    def fake_desktop(url, **kwargs):
+        captured["url"] = url
+        return {"final_url": url, "http_status": 200, "title": "Desktop OK", "text": "ok", "screenshot_png": b""}
+
+    obs = visit_browser_on_client("https://example.test/", client_target="desktop_chromium", desktop_visitor=fake_desktop)
+    assert captured["url"] == "https://example.test/"
+    assert obs["client_evidence"]["client_kind"] == "desktop_chromium"
+    assert obs["client_evidence"]["real_device"] is False
+
+    # Missing real device must raise RuntimeError rather than silently faking desktop
+    monkeypatch.setattr("app.qa_agent.mobile_devices.discover_local_devices", lambda: [])
+    with pytest.raises(RuntimeError, match="严禁静默降级"):
+        visit_browser_on_client("https://example.test/", client_target="ios_real_safari", desktop_visitor=fake_desktop)
+
+
+def test_register_remote_device_validation():
+    dev = register_remote_device(
+        device_id="ios:remote-mac-1",
+        platform="ios",
+        remote_url="http://192.168.1.50:4723/",
+        model="iPhone 15 Pro",
+        os_version="iOS 18.2",
+    )
+    assert dev.client_kind == "ios_real_safari"
+    assert dev.remote_url == "http://192.168.1.50:4723"
+    with pytest.raises(ValueError):
+        register_remote_device(device_id="bad", platform="windows", remote_url="http://127.0.0.1:4723")
+
+
+def test_xmind_relevance_filter_handles_mixed_projects():
+    assert is_xmind_relevant("体育平台-比赛预测.xmind", "中心主题")[0] is True
+    assert is_xmind_relevant("新版首页和广告系统.xmind", "新版首页和广告系统")[0] is True
+    assert is_xmind_relevant("足球直播.xmind", "足球直播")[0] is True
+    assert is_xmind_relevant("2022公会赛.xmind", "公会赛")[0] is False
+    assert is_xmind_relevant("小象家族运动会.xmind", "小象家族运动会")[0] is False
+    assert is_xmind_relevant("捕鱼游戏用例.xmind", "捕鱼游戏用例")[0] is False
+    assert is_xmind_relevant("中心主题.xmind", "中心主题")[0] is False
+
+
+def test_parse_and_import_xmind_directory(db_session, tmp_path: Path):
+    # Create one relevant CamelTv XMind (Zen JSON) and one unrelated XMind
+    good = tmp_path / "足球直播.xmind"
+    zen_content = [
+        {
+            "rootTopic": {
+                "title": "足球直播",
+                "children": {
+                    "attached": [
+                        {
+                            "title": "首页赛事列表",
+                            "children": {
+                                "attached": [
+                                    {"title": "移动端 Chrome 打开无水平溢出"},
+                                    {"title": "点击进行中比赛进入直播间"},
+                                ]
+                            },
+                        }
+                    ]
+                },
+            }
+        }
+    ]
+    with zipfile.ZipFile(good, "w") as zf:
+        zf.writestr("content.json", json.dumps(zen_content, ensure_ascii=False))
+
+    unrelated = tmp_path / "2022公会赛.xmind"
+    with zipfile.ZipFile(unrelated, "w") as zf:
+        zf.writestr("content.json", json.dumps([{"rootTopic": {"title": "公会赛"}}], ensure_ascii=False))
+
+    parsed = parse_xmind_file(good)
+    assert parsed["root_title"] == "足球直播"
+    assert parsed["path_count"] == 2
+
+    res = import_xmind_directory(db_session, project_id=1, directory_path=str(tmp_path), dry_run=False)
+    assert res["matched_count"] == 1
+    assert res["skipped_count"] == 1
+    assert res["imported_sources"] == 1
+    assert res["total_chunks"] >= 1
+
+
+def test_business_cards_and_pack_sync(db_session):
+    c1 = upsert_business_card(
+        db_session,
+        project_id=1,
+        card_type="domain_glossary",
+        title="热门赛事口径",
+        content="热门赛事指首页 home_match 中标记热门的足球或篮球比赛。",
+        module_name="sports",
+        tags=["glossary"],
+    )
+    assert c1["source_id"] is not None
+    assert c1["chunks_created"] >= 1
+
+    c2 = upsert_business_card(
+        db_session,
+        project_id=1,
+        card_type="page_spec",
+        title="移动端首页 H5 规范",
+        content="Android Chrome 与 iPhone Safari 视口下无水平溢出，底部导航不被广告遮挡。",
+        module_name="mobile-h5",
+    )
+    assert c2["source_id"] is not None
+
+    c3 = upsert_business_card(
+        db_session,
+        project_id=1,
+        card_type="user_journey",
+        title="首页到直播间主链路",
+        content="打开首页 -> 切换篮球 -> 进入赛事详情 -> 校验无控制台报错。",
+    )
+    assert c3["source_id"] is not None
+
+    sync_res = sync_pack_to_knowledge_base(db_session, project_id=1, pack_slug="cameltv-sports")
+    assert sync_res["pack_slug"] == "cameltv-sports"
+    assert sync_res["synced_sources"] >= 5
+    assert sync_res["total_chunks"] >= 5
+
+    listing = list_business_cards(db_session, project_id=1)
+    assert listing["readiness_score"] == 100
+    assert listing["counts"]["domain_glossary"] >= 1
+    assert listing["counts"]["pack_doc"] >= 1
+
+
+def test_nl_planner_recommended_client_detection():
+    assert _detect_recommended_client("用安卓真机 Google 浏览器测试首页和篮球页") == "android_real_chrome"
+    assert _detect_recommended_client("在 iPhone Safari 上检查直播间交互和布局") == "ios_real_safari"
+    assert _detect_recommended_client("冒烟测试核心接口和首页") == "desktop_chromium"

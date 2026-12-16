@@ -93,3 +93,63 @@ export async function captureInsight(body: {
 }): Promise<{ id: number; title: string; status: string }> {
   return api.post('/knowledge/capture', body)
 }
+
+// ── 业务知识地图（vNext 自然语言测试底座）──
+
+export interface BusinessKnowledgeCard {
+  id: number
+  card_type: string
+  title: string
+  module_name: string
+  source_ref: string
+  excerpt: string
+  tags: string[]
+  updated_at: string | null
+}
+
+export interface BusinessKnowledgeList {
+  items: BusinessKnowledgeCard[]
+  counts: Record<string, number>
+  pillars: Record<string, boolean>
+  readiness_score: number
+}
+
+export async function fetchBusinessKnowledgeCards(cardType?: string): Promise<BusinessKnowledgeList> {
+  return api.get('/knowledge/business-cards', { params: cardType ? { card_type: cardType } : undefined })
+}
+
+export async function upsertBusinessKnowledgeCard(body: {
+  card_type: 'domain_glossary' | 'page_spec' | 'user_journey' | 'business_rule'
+  title: string
+  content: string
+  module_name?: string
+  tags?: string[]
+}): Promise<{ source_id: number | null; card_type: string; title: string; chunks_created: number; deduplicated: boolean }> {
+  return api.post('/knowledge/business-cards', body)
+}
+
+export async function syncPackToKnowledge(packSlug = 'cameltv-sports'): Promise<{
+  pack_slug: string
+  synced_sources: number
+  total_chunks: number
+  api_services: number
+  business_rules: number
+}> {
+  return api.post('/knowledge/sync-pack', { pack_slug: packSlug })
+}
+
+export async function importXmindDirectoryToKnowledge(body: {
+  directory_path: string
+  dry_run?: boolean
+  max_files?: number
+}): Promise<{
+  directory: string
+  dry_run: boolean
+  matched_count: number
+  skipped_count: number
+  imported_sources: number
+  total_chunks: number
+  matched: Array<{ file_name: string; root_title: string; path_count: number; match_reason: string }>
+}> {
+  return api.post('/knowledge/import-xmind-dir', body)
+}

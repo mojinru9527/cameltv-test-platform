@@ -307,6 +307,7 @@ export function launchQaRun(payload: {
   mode?: string
   async_mode?: boolean
   extra_vars?: QaBusinessTargets
+  client_target?: string
 }): Promise<QaRunRecord> {
   return client.post('/qa-agent/runs', payload)
 }
@@ -557,8 +558,57 @@ export function launchQaAgentTask(payload: {
   instruction: string
   environment?: string
   async_mode?: boolean
+  client_target?: string
 }): Promise<QaRunRecord> {
   return client.post('/qa-agent/agent-task', payload)
+}
+
+export interface QaMobileDevice {
+  device_id: string
+  platform: 'desktop' | 'android' | 'ios' | string
+  client_kind: 'desktop_chromium' | 'android_real_chrome' | 'ios_real_safari' | string
+  browser_name: string
+  browser_version?: string
+  model: string
+  brand?: string
+  os_version?: string
+  connection_mode?: string
+  status: 'ready' | 'needs_setup' | 'busy' | 'offline' | string
+  real_device: boolean
+  busy_by?: string
+  setup_hints?: string[]
+  capabilities?: Record<string, unknown>
+}
+
+export interface QaMobileDeviceList {
+  desktop_client: QaMobileDevice
+  devices: QaMobileDevice[]
+  summary: { total: number; ready: number; android: number; ios: number }
+}
+
+export interface QaMobileDeviceProbeResult {
+  device_id: string
+  ok: boolean
+  status: string
+  elapsed_ms?: number
+  final_url?: string
+  title?: string
+  has_screenshot?: boolean
+  mobile_checks?: Record<string, unknown>
+  client_evidence?: Record<string, unknown>
+  message: string
+  setup_hints?: string[]
+}
+
+export function fetchQaMobileDevices(signal?: AbortSignal): Promise<QaMobileDeviceList> {
+  return client.get('/qa-agent/devices', { signal })
+}
+
+export function probeQaMobileDevice(
+  deviceId: string,
+  testUrl = 'about:blank',
+): Promise<QaMobileDeviceProbeResult> {
+  return client.post(`/qa-agent/devices/${encodeURIComponent(deviceId)}/probe`, { test_url: testUrl })
 }
 
 export function fetchQaKnowledgeOverview(slug: string, signal?: AbortSignal): Promise<QaKnowledgeOverview> {

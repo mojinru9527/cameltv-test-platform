@@ -1423,23 +1423,55 @@ class DeclarativeScenarioRunner:
             if a.kind == "no_popup_domains" and isinstance(a.expected, list):
                 forbidden_domains.extend([str(d) for d in a.expected])
 
+        client_target = str(runtime_vars.get("client_target") or env_vars.get("client_target") or "desktop_chromium").strip()
         try:
-            obs = self._browser_visitor(
-                url,
-                read_boundary=pack.target_boundary,
-                read_api=normalize_origin(env_vars.get("api_url", "")),
-                viewport=step.viewport,
-                wait_selector=step.wait_selector,
-                actions=interpolate(step.actions, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets),
-                critical_selectors=critical_selectors,
-                forbidden_domains=forbidden_domains,
-                check_selectors=check_selectors,
-                headers=headers,
-                timeout_seconds=step.timeout_seconds,
-            )
+            if client_target not in {"", "desktop", "desktop_chromium", "web"}:
+                from app.qa_agent.mobile_devices import visit_browser_on_client
+
+                obs = visit_browser_on_client(
+                    url,
+                    client_target=client_target,
+                    desktop_visitor=self._browser_visitor,
+                    owner=f"suite:{recorder.run_id}",
+                    viewport=step.viewport,
+                    wait_selector=step.wait_selector,
+                    actions=interpolate(step.actions, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets),
+                    critical_selectors=critical_selectors,
+                    forbidden_domains=forbidden_domains,
+                    check_selectors=check_selectors,
+                    headers=headers,
+                    read_boundary=pack.target_boundary,
+                    read_api=normalize_origin(env_vars.get("api_url", "")),
+                    timeout_seconds=step.timeout_seconds,
+                )
+            else:
+                obs = self._browser_visitor(
+                    url,
+                    read_boundary=pack.target_boundary,
+                    read_api=normalize_origin(env_vars.get("api_url", "")),
+                    viewport=step.viewport,
+                    wait_selector=step.wait_selector,
+                    actions=interpolate(step.actions, env_vars=env_vars, runtime_vars=runtime_vars, secrets_collector=secrets),
+                    critical_selectors=critical_selectors,
+                    forbidden_domains=forbidden_domains,
+                    check_selectors=check_selectors,
+                    headers=headers,
+                    timeout_seconds=step.timeout_seconds,
+                )
         except Exception as exc:
-            art = recorder.save_json(step.id, "browser_error.json", "browser_error", {"url": url, "error": type(exc).__name__})
-            return {"outcome": "BLOCKED", "error_code": "BROWSER_ERROR", "reasons": [type(exc).__name__], "assertions": [], "artifact_ids": [art["id"]]}
+            art = recorder.save_json(
+                step.id,
+                "browser_error.json",
+                "browser_error",
+                {"url": url, "client_target": client_target, "error": type(exc).__name__, "detail": str(exc)[:300]},
+            )
+            return {
+                "outcome": "BLOCKED",
+                "error_code": "BROWSER_ERROR",
+                "reasons": [str(exc)[:200] or type(exc).__name__],
+                "assertions": [],
+                "artifact_ids": [art["id"]],
+            }
 
         art_ids: list[str] = []
         png = obs.pop("screenshot_png", b"")
@@ -1479,6 +1511,9 @@ class DeclarativeScenarioRunner:
                 "title": obs.get("title"), "blocked_resources": obs.get("blocked_resources", {}),
                 "policy_abort_errors": obs.get("policy_abort_errors", 0),
                 "pending_images_at_capture": obs.get("pending_images_at_capture", 0),
+                "client_target": client_target,
+                "client_evidence": obs.get("client_evidence"),
+                "mobile_checks": obs.get("mobile_checks"),
             },
         }
 
