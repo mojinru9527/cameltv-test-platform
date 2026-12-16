@@ -15,13 +15,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/ui'
-import { CheckCircle2, Play, RefreshCw, ShieldCheck, Sparkles } from '@/lib/icons'
+import { CheckCircle2, Play, Plus, RefreshCw, ShieldCheck, Sparkles } from '@/lib/icons'
 import {
+  addEvalItem,
   applyKnowledgePatch,
   approveAndDispatchEvalSet,
   generateEvalSet,
   getEvalSetDetail,
   listEvalSets,
+  syncEvalSetRuns,
   updateEvalItem,
   waiveEvalItem,
   type EvalItemRecord,
@@ -53,6 +55,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   const [waiveType, setWaiveType] = useState<'risk_waive' | 'update_spec'>('risk_waive')
   const [waiveReason, setWaiveReason] = useState('')
   const [waiveApprover, setWaiveApprover] = useState('')
+  const [waiveAutoDefect, setWaiveAutoDefect] = useState(true)
+  const [syncingRuns, setSyncingRuns] = useState(false)
+  const [showAddForm, setShowAddForm] = useState(false)
+  const [newDim, setNewDim] = useState('boundary_negative')
+  const [newPrio, setNewPrio] = useState<'P0' | 'P1' | 'P2'>('P1')
+  const [newTitle, setNewTitle] = useState('')
+  const [newOracle, setNewOracle] = useState('')
+  const [newProposeKb, setNewProposeKb] = useState(true)
 
   const loadHistory = useCallback(async () => {
     try {
@@ -128,6 +138,44 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     }
   }
 
+  const handleSyncRuns = async () => {
+    if (!active) return
+    setSyncingRuns(true)
+    try {
+      const updated = await syncEvalSetRuns(active.id)
+      setActive(updated)
+      toast.success(`已同步最新执行状态，当前放行结论：${updated.release_verdict}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '同步执行结果失败')
+    } finally {
+      setSyncingRuns(false)
+    }
+  }
+
+  const handleAddHumanItem = async () => {
+    if (!active || !newTitle.trim() || !newOracle.trim()) {
+      toast.error('请填写补充评测项的标题与客观预期 Oracle')
+      return
+    }
+    try {
+      const updated = await addEvalItem(active.id, {
+        dimension: newDim,
+        title: newTitle.trim(),
+        priority: newPrio,
+        target_clients: selectedClients,
+        oracle_expected: newOracle.trim(),
+        propose_kb_patch: newProposeKb,
+      })
+      setActive(updated)
+      setNewTitle('')
+      setNewOracle('')
+      setShowAddForm(false)
+      toast.success('已补充评测项并重新计算评测集质量分')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '手补评测项失败')
+    }
+  }
+
   const handleSubmitWaiver = async () => {
     if (!active || !waiveTarget || !waiveReason.trim()) {
       toast.error('请填写业务可接受理由或口径变更说明')
@@ -139,6 +187,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         business_reason: waiveReason.trim(),
         approver_name: waiveApprover.trim(),
         ttl_days: 14,
+        auto_create_defect: waiveType === 'risk_waive' ? waiveAutoDefect : false,
       })
       setActive(updated)
       setWaiveTarget(null)
@@ -271,18 +320,85 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                   <span>
                     状态：{active.status} · 档位：{active.scope_profile} · 有效条目：{activeItems.length}
                   </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => void handleApproveAndDispatch()}
-                    disabled={dispatching || active.status === 'running'}
-                  >
-                    <Play className="h-3.5 w-3.5 mr-1" />
-                    {dispatching ? '派发中...' : '批准冻结并自动多端执行'}
-                  </Button>
+                  <div className="flex flex-wrap gap-1.5">
+                    {active.status === 'in_review' && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => setShowAddForm((v) => !v)}>
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        手补评测项
+                      </Button>
+                    )}
+                    {(active.status === 'running' || active.status === 'completed' || active.status === 'approved_frozen') && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => void handleSyncRuns()} disabled={syncingRuns}>
+                        <RefreshCw className={`h-3.5 w-3.5 mr-1 ${syncingRuns ? 'animate-spin' : ''}`} />
+                        {syncingRuns ? '同步中...' : '同步执行状态'}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void handleApproveAndDispatch()}
+                      disabled={dispatching || active.status === 'running'}
+                    >
+                      <Play className="h-3.5 w-3.5 mr-1" />
+                      {dispatching ? '派发中...' : '批准冻结并自动多端执行'}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {/* Manual Add Item Form */}
+            {showAddForm && active.status === 'in_review' && (
+              <div className="rounded-md border border-primary p-3 space-y-2 bg-muted/20 text-xs">
+                <div className="font-semibold">人工补充遗漏评测项（可同步沉淀进知识库）</div>
+                <div className="flex flex-wrap gap-2">
+                  <Select value={newDim} onValueChange={setNewDim}>
+                    <SelectTrigger className="w-[170px] h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="contract">需求契约与闭环</SelectItem>
+                      <SelectItem value="state_machine">状态机与生命周期</SelectItem>
+                      <SelectItem value="boundary_negative">边界值与逆向拒绝</SelectItem>
+                      <SelectItem value="compatibility_blast">存量兼容与爆炸半径</SelectItem>
+                      <SelectItem value="security_invariant">安全与权限红线</SelectItem>
+                      <SelectItem value="resilience_concurrency">并发与异常韧性</SelectItem>
+                      <SelectItem value="client_ux">真实客户端体验</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={newPrio} onValueChange={(v) => setNewPrio(v as typeof newPrio)}>
+                    <SelectTrigger className="w-[80px] h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="P0">P0</SelectItem>
+                      <SelectItem value="P1">P1</SelectItem>
+                      <SelectItem value="P2">P2</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    placeholder="评测项标题（如：阿语 RTL 下比分牌不反转）"
+                    className="flex-1 min-w-[200px] h-8 text-xs"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    value={newOracle}
+                    onChange={(e) => setNewOracle(e.target.value)}
+                    placeholder="可机判客观预期 Oracle（如：HTTP 200 且 dir=='rtl' 且 horizontal_overflow==false）"
+                    className="flex-1 min-w-[240px] h-8 text-xs"
+                  />
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <input type="checkbox" checked={newProposeKb} onChange={(e) => setNewProposeKb(e.target.checked)} />
+                    同步生成 KB 规则草案
+                  </label>
+                  <Button type="button" size="sm" onClick={() => void handleAddHumanItem()}>添加</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setShowAddForm(false)}>取消</Button>
+                </div>
+              </div>
+            )}
 
             {/* 7-Dimension Items List */}
             <div className="space-y-2">
@@ -360,6 +476,12 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     placeholder="填写业务可接受理由或新口径说明..."
                     className="flex-1 min-w-[200px] h-8 text-xs"
                   />
+                  {waiveType === 'risk_waive' && (
+                    <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <input type="checkbox" checked={waiveAutoDefect} onChange={(e) => setWaiveAutoDefect(e.target.checked)} />
+                      自动生成缺陷债
+                    </label>
+                  )}
                   <Button type="button" size="sm" onClick={() => void handleSubmitWaiver()}>确认提交</Button>
                   <Button type="button" size="sm" variant="ghost" onClick={() => setWaiveTarget(null)}>取消</Button>
                 </div>

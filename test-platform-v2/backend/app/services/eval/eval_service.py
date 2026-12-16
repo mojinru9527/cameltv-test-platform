@@ -485,6 +485,101 @@ def record_item_outcome(
     return serialize_eval_set_detail(db, eval_set)
 
 
+def sync_eval_set_runs(
+    db: Session,
+    project_id: int,
+    eval_set_id: int,
+) -> dict[str, Any]:
+    """Pull latest QaAgentRun outcomes for dispatched items, recompute release score, and emit defect KB patches."""
+    from app.models.qa_agent import QaAgentRun
+
+    eval_set = db.get(EvalSet, eval_set_id)
+    if eval_set is None or int(eval_set.project_id) != int(project_id):
+        raise LookupError(f"评测集 #{eval_set_id} 不存在")
+
+    items = list(
+        db.scalars(select(EvalItem).where(EvalItem.eval_set_id == eval_set.id).order_by(EvalItem.id.asc())).all()
+    )
+    run_ids = [it.latest_run_id for it in items if it.latest_run_id]
+    runs_by_id: dict[str, QaAgentRun] = {}
+    if run_ids:
+        for r in db.scalars(select(QaAgentRun).where(QaAgentRun.id.in_(run_ids))).all():
+            runs_by_id[str(r.id)] = r
+
+    synced_count = 0
+    still_running = False
+    new_defect_patches = 0
+    existing_patch_titles = {
+        p.proposed_title
+        for p in db.scalars(
+            select(KnowledgePatch).where(
+                KnowledgePatch.project_id == project_id,
+                KnowledgePatch.eval_set_id == eval_set.id,
+            )
+        ).all()
+    }
+
+    for it in items:
+        if it.review_action == "deleted" or not it.latest_run_id:
+            continue
+        run = runs_by_id.get(it.latest_run_id)
+        if run is None:
+            continue
+        if run.status in {"RUNNING", "PENDING"}:
+            still_running = True
+            continue
+        if it.execution_outcome != "WAIVED_FAIL":
+            mapped = run.outcome if run.outcome in {"PASS", "FAIL", "BLOCKED"} else "BLOCKED"
+            if it.execution_outcome != mapped:
+                it.execution_outcome = mapped
+                synced_count += 1
+            it.execution_summary_json = json.dumps(
+                {
+                    "run_id": run.id,
+                    "status": run.status,
+                    "outcome": run.outcome,
+                    "passed_cases": run.passed_cases,
+                    "failed_cases": run.failed_cases,
+                    "blocked_cases": run.blocked_cases,
+                },
+                ensure_ascii=False,
+            )
+            if mapped == "FAIL":
+                ptitle = f"缺陷防复发：{it.title[:120]}"
+                if ptitle not in existing_patch_titles:
+                    db.add(
+                        KnowledgePatch(
+                            project_id=project_id,
+                            eval_set_id=eval_set.id,
+                            target_version=eval_set.target_version,
+                            trigger_source="execution_evidence",
+                            operation="add",
+                            card_type="defect_pattern",
+                            proposed_title=ptitle,
+                            proposed_content=(
+                                f"评测项 {it.item_code}（{it.priority}/{it.dimension}）实测失败（Run {run.id}）。\n"
+                                f"预期 Oracle：{it.oracle_json}"
+                            ),
+                            reason=f"实测运行 {run.id} 失败，沉淀为下版本回归防复发知识",
+                            status="pending",
+                        )
+                    )
+                    existing_patch_titles.add(ptitle)
+                    new_defect_patches += 1
+
+    if run_ids and not still_running:
+        eval_set.status = "completed"
+    db.flush()
+    recompute_release_readiness(db, eval_set)
+    detail = serialize_eval_set_detail(db, eval_set)
+    detail["sync_meta"] = {
+        "synced_count": synced_count,
+        "still_running": still_running,
+        "new_defect_patches": new_defect_patches,
+    }
+    return detail
+
+
 def waive_eval_item(
     db: Session,
     project_id: int,
@@ -497,6 +592,7 @@ def waive_eval_item(
     approver_name: str = "",
     ttl_days: int = 14,
     linked_defect_id: int | None = None,
+    auto_create_defect: bool = False,
     updated_oracle_text: str = "",
 ) -> dict[str, Any]:
     """Sign a TTL-bounded Risk Waiver (WAIVED_FAIL) or Spec Update (UPDATE_SPEC -> KB Patch)."""
@@ -519,6 +615,29 @@ def waive_eval_item(
             raise ValueError("P0 红线评测项禁止风险豁免（NO_GO），必须修复缺陷后再上线")
         if item.priority == "P1" and not (approver_name or "").strip():
             raise ValueError("P1 级失败项豁免必须填写业务/研发确认人姓名（approver_name）")
+
+    # Optionally auto-create a tracked technical-debt Defect when waiving a real failure
+    if wtype == "risk_waive" and auto_create_defect and linked_defect_id is None:
+        from app.models.defect import Defect
+
+        defect = Defect(
+            project_id=project_id,
+            defect_id=f"WAIVE-{eval_set.id}-{item.item_code}",
+            title=f"[豁免转缺陷] {item.title[:240]}",
+            description=(
+                f"来源评测集：#{eval_set.id} {eval_set.title}（版本 {eval_set.target_version or '-'}）\n"
+                f"评测项：{item.item_code}（{item.priority} / {item.dimension}）\n"
+                f"业务豁免理由：{business_reason.strip()}\n"
+                f"业务确认人：{approver_name.strip() or '-'}\n"
+                f"豁免到期时间：{(datetime.now(UTC) + timedelta(days=max(1, min(int(ttl_days), 60)))).isoformat()}"
+            ),
+            severity=item.priority if item.priority in {"P0", "P1", "P2", "P3"} else "P2",
+            status="open",
+            creator_id=user_id,
+        )
+        db.add(defect)
+        db.flush()
+        linked_defect_id = defect.id
 
     expires_at = datetime.now(UTC) + timedelta(days=max(1, min(int(ttl_days), 60)))
     waiver = EvalWaiver(
@@ -563,6 +682,101 @@ def waive_eval_item(
     db.flush()
     recompute_release_readiness(db, eval_set)
     return serialize_eval_set_detail(db, eval_set)
+
+
+def sync_eval_set_runs(
+    db: Session,
+    project_id: int,
+    eval_set_id: int,
+) -> dict[str, Any]:
+    """Pull latest QaAgentRun outcomes for dispatched items, recompute release score, and emit defect KB patches."""
+    from app.models.qa_agent import QaAgentRun
+
+    eval_set = db.get(EvalSet, eval_set_id)
+    if eval_set is None or int(eval_set.project_id) != int(project_id):
+        raise LookupError(f"评测集 #{eval_set_id} 不存在")
+
+    items = list(
+        db.scalars(select(EvalItem).where(EvalItem.eval_set_id == eval_set.id).order_by(EvalItem.id.asc())).all()
+    )
+    run_ids = [it.latest_run_id for it in items if it.latest_run_id]
+    runs_by_id: dict[str, QaAgentRun] = {}
+    if run_ids:
+        for r in db.scalars(select(QaAgentRun).where(QaAgentRun.id.in_(run_ids))).all():
+            runs_by_id[str(r.id)] = r
+
+    synced_count = 0
+    still_running = False
+    new_defect_patches = 0
+    existing_patch_titles = {
+        p.proposed_title
+        for p in db.scalars(
+            select(KnowledgePatch).where(
+                KnowledgePatch.project_id == project_id,
+                KnowledgePatch.eval_set_id == eval_set.id,
+            )
+        ).all()
+    }
+
+    for it in items:
+        if it.review_action == "deleted" or not it.latest_run_id:
+            continue
+        run = runs_by_id.get(it.latest_run_id)
+        if run is None:
+            continue
+        if run.status in {"RUNNING", "PENDING"}:
+            still_running = True
+            continue
+        if it.execution_outcome != "WAIVED_FAIL":
+            mapped = run.outcome if run.outcome in {"PASS", "FAIL", "BLOCKED"} else "BLOCKED"
+            if it.execution_outcome != mapped:
+                it.execution_outcome = mapped
+                synced_count += 1
+            it.execution_summary_json = json.dumps(
+                {
+                    "run_id": run.id,
+                    "status": run.status,
+                    "outcome": run.outcome,
+                    "passed_cases": run.passed_cases,
+                    "failed_cases": run.failed_cases,
+                    "blocked_cases": run.blocked_cases,
+                },
+                ensure_ascii=False,
+            )
+            if mapped == "FAIL":
+                ptitle = f"缺陷防复发：{it.title[:120]}"
+                if ptitle not in existing_patch_titles:
+                    db.add(
+                        KnowledgePatch(
+                            project_id=project_id,
+                            eval_set_id=eval_set.id,
+                            target_version=eval_set.target_version,
+                            trigger_source="execution_evidence",
+                            operation="add",
+                            card_type="defect_pattern",
+                            proposed_title=ptitle,
+                            proposed_content=(
+                                f"评测项 {it.item_code}（{it.priority}/{it.dimension}）实测失败（Run {run.id}）。\n"
+                                f"预期 Oracle：{it.oracle_json}"
+                            ),
+                            reason=f"实测运行 {run.id} 失败，沉淀为下版本回归防复发知识",
+                            status="pending",
+                        )
+                    )
+                    existing_patch_titles.add(ptitle)
+                    new_defect_patches += 1
+
+    if run_ids and not still_running:
+        eval_set.status = "completed"
+    db.flush()
+    recompute_release_readiness(db, eval_set)
+    detail = serialize_eval_set_detail(db, eval_set)
+    detail["sync_meta"] = {
+        "synced_count": synced_count,
+        "still_running": still_running,
+        "new_defect_patches": new_defect_patches,
+    }
+    return detail
 
 
 def list_knowledge_patches(

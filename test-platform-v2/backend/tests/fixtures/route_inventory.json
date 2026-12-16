@@ -1,5 +1,5 @@
 {
-  "count": 469,
+  "count": 470,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -679,6 +679,10 @@
     },
     {
       "path": "/api/v1/eval-sets/{eval_set_id}/items/{item_id}/waive",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/sync-runs",
       "method": "POST"
     },
     {

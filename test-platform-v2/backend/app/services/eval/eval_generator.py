@@ -439,6 +439,63 @@ def generate_eval_set(
         expected_impact_modules=impact_modules,
     )
 
+    # Auto-remediation pass when Layer-1 quality score < 80 (design §4.2)
+    if float(quality.get("total_score") or 0) < 80.0:
+        ac_map = {a["id"]: a["text"] for a in acs}
+        kb_ids = [h["source_id"] for h in kb_hits[:3]]
+        # 1. Fill missing ACs
+        for missing_ac in quality.get("missing_ac_ids") or []:
+            ac_txt = ac_map.get(missing_ac, clean_title)
+            raw_items.append(
+                {
+                    "dimension": "contract",
+                    "priority": "P1",
+                    "is_hard_gate": False,
+                    "title": f"[{missing_ac}] 自动补全验收闭环：{ac_txt[:80]}",
+                    "source_trace": {"ac_ref": missing_ac, "kb_source_ids": kb_ids},
+                    "preconditions": "测试环境就绪，执行后刷新回读验证持久化",
+                    "target_clients": clients,
+                    "execution_mode": "react_agent",
+                    "executable_spec": {"instruction": f"验证 {ac_txt}", "url": pack_web_url},
+                    "oracle": {
+                        "expected": f"HTTP 200 且满足「{ac_txt[:60]}」，刷新回读一致且无报错",
+                        "checks": ["http_status == 200", "no_console_errors", "readback_consistent"],
+                    },
+                }
+            )
+        # 2. Harden any vague oracles
+        vague_set = set(quality.get("vague_item_codes") or [])
+        for it in raw_items:
+            if it.get("item_code") in vague_set:
+                orc = dict(it.get("oracle") or {})
+                orc["checks"] = list(dict.fromkeys([*(orc.get("checks") or []), "http_status == 200", "no_console_errors"]))
+                it["oracle"] = orc
+        # 3. Ensure required dimensions present for profile
+        present_dims = {it.get("dimension") for it in raw_items}
+        fallback_items, _ = _build_deterministic_7dim_items(
+            acs=acs,
+            enabled_dims=enabled_dims,
+            kb_hits=kb_hits,
+            target_clients=clients,
+            pack_web_url=pack_web_url,
+            title=clean_title,
+        )
+        for fb in fallback_items:
+            if fb["dimension"] not in present_dims:
+                raw_items.append(fb)
+                present_dims.add(fb["dimension"])
+
+        for idx, it in enumerate(raw_items, start=1):
+            it["item_code"] = f"EV-{idx:03d}"
+        quality = score_eval_set_quality(
+            raw_items,
+            ac_ids=[a["id"] for a in acs],
+            scope_profile=profile,
+            api_catalog_paths=api_paths,
+            expected_impact_modules=impact_modules,
+        )
+        quality["auto_remediated"] = True
+
     eval_set = EvalSet(
         project_id=project_id,
         version_task_id=version_task_id,

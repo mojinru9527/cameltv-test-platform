@@ -78,6 +78,7 @@ class EvalItemWaiveIn(BaseModel):
     approver_name: str = Field(default="", max_length=120)
     ttl_days: int = Field(default=14, ge=1, le=60)
     linked_defect_id: int | None = None
+    auto_create_defect: bool = False
     updated_oracle_text: str = Field(default="", max_length=2000)
 
 
@@ -214,6 +215,20 @@ def record_outcome(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
+@router.post("/eval-sets/{eval_set_id}/sync-runs", response_model=R[dict], summary="同步已派发 QaAgentRun 最新结果并重算版本分")
+def sync_eval_runs(
+    eval_set_id: int,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    try:
+        res = eval_service.sync_eval_set_runs(db, current.project_id or 0, eval_set_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     db.commit()
     return R.ok(res)
 

@@ -155,3 +155,71 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
             db_session, project_id=1, query="首页默认仅展示足球赛事", top_k=5, exclude_superseded=True
         )
         assert all(h.source_id != old_source_id for h in hits_filtered)
+
+
+def test_auto_create_defect_on_waiver_and_sync_eval_set_runs(db_session):
+    from app.models.defect import Defect
+    from app.models.eval_set import EvalItem
+    from app.models.qa_agent import QaAgentRun
+
+    es = eval_generator.generate_eval_set(
+        db_session,
+        project_id=1,
+        pack_slug="cameltv-sports",
+        title="同步执行与豁免转缺陷测试",
+        requirement_text="1. 首页广告不遮挡导航",
+        target_version="14.2.1",
+        scope_profile="lite",
+        user_id=1,
+        use_ai=False,
+    )
+    items = list(db_session.query(EvalItem).filter(EvalItem.eval_set_id == es.id).all())
+    p1_item = next(it for it in items if it.priority == "P1")
+
+    # Simulate a completed failed QaAgentRun bound to p1_item
+    run = QaAgentRun(
+        id="run-eval-sync-001",
+        project_id=1,
+        pack_slug="cameltv-sports",
+        suite_id="react-agent",
+        suite_name="广告遮挡核验",
+        environment="test",
+        mode="react_agent",
+        risk_level="L0",
+        approval_status="AUTO_APPROVED",
+        status="COMPLETED",
+        outcome="FAIL",
+        total_cases=1,
+        passed_cases=0,
+        failed_cases=1,
+        blocked_cases=0,
+        created_by=1,
+    )
+    db_session.add(run)
+    p1_item.latest_run_id = run.id
+    db_session.flush()
+
+    synced = eval_service.sync_eval_set_runs(db_session, 1, es.id)
+    assert synced["sync_meta"]["synced_count"] == 1
+    assert synced["sync_meta"]["new_defect_patches"] == 1
+    assert any(p["card_type"] == "defect_pattern" for p in synced["knowledge_patches"])
+
+    # Waive with auto_create_defect=True -> creates a real Defect row and links it
+    waived = eval_service.waive_eval_item(
+        db_session,
+        1,
+        es.id,
+        p1_item.id,
+        user_id=1,
+        waiver_type="risk_waive",
+        business_reason="非核心页面样式微遮挡，先上线下周修",
+        approver_name="产品经理-李四",
+        auto_create_defect=True,
+    )
+    linked_id = waived["waivers"][0]["linked_defect_id"]
+    assert linked_id is not None
+    defect_row = db_session.get(Defect, linked_id)
+    assert defect_row is not None
+    assert defect_row.status == "open"
+    assert "WAIVE-" in defect_row.defect_id
+

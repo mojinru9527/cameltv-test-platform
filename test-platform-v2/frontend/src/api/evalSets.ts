@@ -134,6 +134,25 @@ export function approveAndDispatchEvalSet(
   return client.post(`/eval-sets/${evalSetId}/approve-and-dispatch`, payload ?? {})
 }
 
+export function addEvalItem(
+  evalSetId: number,
+  payload: {
+    dimension: string
+    title: string
+    priority?: 'P0' | 'P1' | 'P2'
+    preconditions?: string
+    target_clients?: string[]
+    oracle_expected: string
+    propose_kb_patch?: boolean
+  },
+): Promise<EvalSetDetail> {
+  return client.post(`/eval-sets/${evalSetId}/items`, payload)
+}
+
+export function syncEvalSetRuns(evalSetId: number): Promise<EvalSetDetail> {
+  return client.post(`/eval-sets/${evalSetId}/sync-runs`)
+}
+
 export function waiveEvalItem(
   evalSetId: number,
   itemId: number,
@@ -142,6 +161,7 @@ export function waiveEvalItem(
     business_reason: string
     approver_name?: string
     ttl_days?: number
+    auto_create_defect?: boolean
     updated_oracle_text?: string
   },
 ): Promise<EvalSetDetail> {
