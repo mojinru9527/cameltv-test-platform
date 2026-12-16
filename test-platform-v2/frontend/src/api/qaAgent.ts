@@ -469,6 +469,8 @@ export interface QaNlPlan {
   model?: string
   review?: string[]
   knowledge_refs?: string[]
+  knowledge_hints?: Array<{ title: string; source: string; chunk_type: string; score: number; snippet: string }>
+  recommended_client_target?: string
   targets?: QaBusinessTargets
   coverage?: string
 }
@@ -480,6 +482,7 @@ export function nlDispatchQa(payload: {
   plan_digest?: string
   human_confirmed?: boolean
   async_mode?: boolean
+  client_target?: string
 }): Promise<{ plan: QaNlPlan; executed: boolean; requires_confirm: boolean; runs: QaRunRecord[] }> {
   return client.post('/qa-agent/nl-dispatch', payload)
 }

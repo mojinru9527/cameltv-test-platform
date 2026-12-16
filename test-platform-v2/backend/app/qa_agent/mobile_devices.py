@@ -583,10 +583,13 @@ def _cdp_send(ws: Any, msg_id: int, method: str, params: dict[str, Any] | None, 
             resp_obj = ep.get("response") or {}
             status = int(resp_obj.get("status") or 0)
             rurl = str(resp_obj.get("url") or "")
+            rtype = str(ep.get("type") or "")
             if status >= 400 and rurl:
                 obs["failed_requests"].append({"url": rurl, "status": status})
-            elif ep.get("type") == "Document" and status > 0 and obs["http_status"] == 0:
+            elif rtype == "Document" and status > 0 and obs["http_status"] == 0:
                 obs["http_status"] = status
+            if rtype in {"XHR", "Fetch"} and rurl and len(obs.setdefault("xhr_requests", [])) < 40:
+                obs["xhr_requests"].append({"url": rurl[:240], "status": status, "type": rtype.lower()})
     return {}
 
 
@@ -626,6 +629,7 @@ def visit_android_real_chrome(
         "policy_abort_errors": 0,
         "blocked_resources": {},
         "failed_requests": [],
+        "xhr_requests": [],
         "popups": [],
         "forbidden_popups": [],
         "undefined_iframes": [],
@@ -863,6 +867,7 @@ def _visit_ios_via_remote_webdriver(
         "text": "",
         "console_errors": [],
         "failed_requests": [],
+        "xhr_requests": [],
         "popups": [],
         "forbidden_popups": [],
         "undefined_iframes": [],
@@ -1056,6 +1061,17 @@ def visit_ios_real_safari(
                 parsed = json.loads(raw_eval) if isinstance(raw_eval, str) and raw_eval.startswith("{") else {}
                 vw = int(parsed.get("vw") or 0)
                 sw = int(parsed.get("sw") or 0)
+                ios_png = b""
+                try:
+                    from pymobiledevice3.services.screenshot import ScreenshotService
+
+                    shot_svc = ScreenshotService(lockdown=lockdown)
+                    maybe_png = shot_svc.take_screenshot()
+                    raw_shot = await maybe_png if inspect.isawaitable(maybe_png) else maybe_png
+                    if isinstance(raw_shot, (bytes, bytearray)) and len(raw_shot) > 0:
+                        ios_png = bytes(raw_shot)
+                except Exception:
+                    ios_png = b""
                 return {
                     "final_url": str(parsed.get("final_url") or url),
                     "http_status": 200,
@@ -1064,13 +1080,14 @@ def visit_ios_real_safari(
                     "text": str(parsed.get("text") or ""),
                     "console_errors": [],
                     "failed_requests": [],
+                    "xhr_requests": [],
                     "popups": [],
                     "forbidden_popups": [],
                     "undefined_iframes": [],
                     "visible_selectors": {},
                     "occluded_selectors": [],
                     "interactive_dom_snapshot": [],
-                    "screenshot_png": b"",
+                    "screenshot_png": ios_png,
                     "mobile_checks": {
                         "viewport_width": vw,
                         "viewport_height": int(parsed.get("vh") or 0),

@@ -21,7 +21,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.knowledge import KnowledgeChunk, KnowledgeEntity, KnowledgeSource
+from app.models.knowledge import KnowledgeChunk, KnowledgeEntity, KnowledgeRelation, KnowledgeSource
 from app.services.knowledge import chunk_service
 from app.services.knowledge.sanitize import sanitize
 from app.services.knowledge.source_service import record_source
@@ -164,6 +164,81 @@ def is_xmind_relevant(
         if inc.lower() in hay:
             return True, f"命中业务关键词: {inc}"
     return False, "未命中目标业务关键词"
+
+
+def _ensure_entity(
+    db: Session,
+    project_id: int,
+    *,
+    entity_type: str,
+    entity_key: str,
+    name: str,
+    description: str = "",
+    source_id: int | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> KnowledgeEntity:
+    ekey = entity_key[:160]
+    row = db.scalar(
+        select(KnowledgeEntity).where(
+            KnowledgeEntity.project_id == project_id,
+            KnowledgeEntity.entity_key == ekey,
+        )
+    )
+    meta_str = json.dumps(metadata or {}, ensure_ascii=False)
+    if row is None:
+        row = KnowledgeEntity(
+            project_id=project_id,
+            entity_type=entity_type,
+            entity_key=ekey,
+            name=name[:160],
+            description=description[:1200],
+            source_id=source_id,
+            confidence=1.0,
+            review_status="approved",
+            metadata_json=meta_str,
+        )
+        db.add(row)
+        db.flush()
+    else:
+        if description:
+            row.description = description[:1200]
+        if source_id is not None:
+            row.source_id = source_id
+        row.metadata_json = meta_str
+        row.updated_at = datetime.now()
+    return row
+
+
+def _ensure_relation(
+    db: Session,
+    project_id: int,
+    *,
+    from_entity_id: int,
+    relation_type: str,
+    to_entity_id: int,
+    confidence: float = 0.9,
+) -> bool:
+    exists = db.scalar(
+        select(KnowledgeRelation.id).where(
+            KnowledgeRelation.project_id == project_id,
+            KnowledgeRelation.from_entity_id == from_entity_id,
+            KnowledgeRelation.relation_type == relation_type,
+            KnowledgeRelation.to_entity_id == to_entity_id,
+        )
+    )
+    if exists is not None:
+        return False
+    db.add(
+        KnowledgeRelation(
+            project_id=project_id,
+            from_entity_id=from_entity_id,
+            relation_type=relation_type,
+            to_entity_id=to_entity_id,
+            confidence=confidence,
+            evidence_chunk_ids="[]",
+        )
+    )
+    return True
 
 
 def _record_business_source(
@@ -543,7 +618,73 @@ def sync_pack_to_knowledge_base(
             synced_sources += 1
             total_chunks += len(chunks)
 
-    if synced_sources > 0:
+    # 4. Pack declarative suites (*.yaml) summary + API/Suite KnowledgeRelation edges
+    suites_synced = 0
+    relations_created = 0
+    if pack.suites:
+        suite_lines = []
+        for s in pack.suites.values():
+            step_kinds = sorted({st.kind for st in s.steps})
+            suite_lines.append(
+                f"- `{s.suite_id}` ({s.risk_level} / {s.category}): {s.name} — {s.description[:120]} [steps={len(s.steps)}, kinds={','.join(step_kinds)}]"
+            )
+        raw_suites = sanitize(f"# {pack.display_name} 声明式测试套件清单（共 {len(pack.suites)} 套）\n\n" + "\n".join(suite_lines))
+        src_suites = _record_business_source(
+            db,
+            project_id=project_id,
+            source_type="user_journey",
+            title=f"Pack 回归套件索引：{pack.slug}",
+            source_ref=f"pack://{pack.slug}/suites",
+            raw_content=raw_suites[:20000],
+            para_category="area",
+            metadata={"pack_slug": pack.slug, "suite_count": len(pack.suites)},
+            module_name="suites",
+        )
+        if src_suites is not None:
+            chunks = [
+                {"chunk_type": "user_journey", "title": f"套件索引 #{i + 1}", "content": p, "tags": [pack.slug, "suite"]}
+                for i, p in enumerate(chunk_service.slice_text(raw_suites))
+            ]
+            chunk_service.make_chunks(db, src_suites, chunks)
+            synced_sources += 1
+            total_chunks += len(chunks)
+            suites_synced = len(pack.suites)
+
+        # Build lightweight Suite -> API/Service KnowledgeRelation edges
+        svc_entities = {
+            svc_name: _ensure_entity(
+                db,
+                project_id,
+                entity_type="service",
+                entity_key=f"service:{pack.slug}:{svc_name}",
+                name=svc_name,
+                description=f"微服务 {svc_name}（{len(eps)} 个接口）",
+            )
+            for svc_name, eps in by_service.items()
+        }
+        for s in pack.suites.values():
+            s_ent = _ensure_entity(
+                db,
+                project_id,
+                entity_type="user_journey",
+                entity_key=f"suite:{pack.slug}:{s.suite_id}",
+                name=s.name,
+                description=s.description[:400],
+                source_id=src_suites.id if src_suites else None,
+            )
+            urls_blob = " ".join(str(st.url or "") for st in s.steps).lower()
+            for svc_name, svc_ent in svc_entities.items():
+                if svc_name.lower() in urls_blob:
+                    if _ensure_relation(
+                        db,
+                        project_id,
+                        from_entity_id=s_ent.id,
+                        relation_type="covers",
+                        to_entity_id=svc_ent.id,
+                    ):
+                        relations_created += 1
+
+    if synced_sources > 0 or relations_created > 0:
         db.flush()
         embed_pending_chunks_in_new_session(project_id)
 
@@ -553,6 +694,8 @@ def sync_pack_to_knowledge_base(
         "total_chunks": total_chunks,
         "api_services": len(by_service),
         "business_rules": len(pack.sources.business_rules),
+        "suites_synced": suites_synced,
+        "relations_created": relations_created,
     }
 
 
@@ -632,6 +775,12 @@ def discover_page_to_knowledge(
         for d in dom_items
         if isinstance(d, dict)
     ]
+    xhr_items = list(obs.get("xhr_requests") or [])[:30]
+    xhr_lines = [
+        f"- `{x.get('method', 'GET')}` {x.get('url', '')} (HTTP {x.get('status', 0)})"
+        for x in xhr_items
+        if isinstance(x, dict) and x.get("url")
+    ]
     md = "\n".join(
         [
             f"# 页面规范自动探测：{page_title}",
@@ -641,6 +790,9 @@ def discover_page_to_knowledge(
             f"- **采集客户端**：{ce.get('client_kind', client_target)} ({ce.get('device_model', '')} {ce.get('browser_name', '')} {ce.get('browser_version', '')})".strip(),
             f"- **移动端视口校验**：viewport={mc.get('viewport_width', '-')}x{mc.get('viewport_height', '-')}, scrollWidth={mc.get('scroll_width', '-')}, horizontal_overflow={mc.get('horizontal_overflow', False)}",
             f"- **控制台报错数**：{len(obs.get('console_errors') or [])}，**失败请求数**：{len(obs.get('failed_requests') or [])}",
+            "",
+            "## 依赖 XHR/Fetch 接口",
+            *(xhr_lines or ["- （本次加载未捕获到 XHR/Fetch 接口）"]),
             "",
             "## 关键可交互元素锚点",
             *(dom_lines or ["- （未提取到显式交互元素）"]),
@@ -662,13 +814,54 @@ def discover_page_to_knowledge(
             "client_evidence": ce,
             "mobile_checks": mc,
             "interactive_count": len(dom_lines),
+            "xhr_count": len(xhr_lines),
+            "xhr_requests": xhr_items[:20],
         },
     )
+    # Link discovered page entity -> called XHR API entities via KnowledgeRelation
+    page_relations = 0
+    if saved.get("source_id") and xhr_items:
+        from urllib.parse import urlsplit
+
+        page_ent = _ensure_entity(
+            db,
+            project_id,
+            entity_type="page_spec",
+            entity_key=f"page_spec:{f'页面规范：{page_title[:90]}'.lower()[:80]}",
+            name=f"页面规范：{page_title[:90]}",
+            source_id=saved["source_id"],
+        )
+        seen_paths: set[str] = set()
+        for x in xhr_items[:20]:
+            raw_xurl = str(x.get("url") or "")
+            path = urlsplit(raw_xurl).path
+            if not path or path in seen_paths:
+                continue
+            seen_paths.add(path)
+            api_ent = _ensure_entity(
+                db,
+                project_id,
+                entity_type="api",
+                entity_key=f"api:{str(x.get('method', 'GET')).upper()}:{path}",
+                name=f"{str(x.get('method', 'GET')).upper()} {path}",
+                description=raw_xurl[:240],
+            )
+            if _ensure_relation(
+                db,
+                project_id,
+                from_entity_id=page_ent.id,
+                relation_type="calls_api",
+                to_entity_id=api_ent.id,
+            ):
+                page_relations += 1
+        db.flush()
     return {
         **saved,
         "final_url": obs.get("final_url") or clean_url,
         "http_status": obs.get("http_status", 0),
         "interactive_count": len(dom_lines),
+        "xhr_count": len(xhr_lines),
+        "relations_created": page_relations,
         "client_evidence": ce,
         "mobile_checks": mc,
     }

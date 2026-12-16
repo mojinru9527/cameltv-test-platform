@@ -599,6 +599,7 @@ def launch_suite_run(
         total_cases=len(suite.steps),
         summary_json={
             **plan_meta,
+            "client_target": (extra_vars or {}).get("client_target") or "desktop_chromium",
             "autonomy_reason": decision.reason,
             "template_hash": decision.template_hash,
             "account_leases": [

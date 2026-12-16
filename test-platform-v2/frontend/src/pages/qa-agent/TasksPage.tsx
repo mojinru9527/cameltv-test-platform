@@ -336,14 +336,23 @@ export default function TasksPage() {
     const version = ++planVersion.current
     setNlBusy(true)
     try {
-      const res = await nlDispatchQa({
-        pack_slug: activePack.slug,
-        instruction: nlPrompt.trim(),
-        execute,
-        plan_digest: execute ? nlPlan?.plan_digest : undefined,
-        human_confirmed: humanConfirmed,
-        async_mode: asyncMode,
-      })
+      const targetsToRun = execute && clientTargets.length > 0 ? clientTargets : [clientTargets[0] || 'desktop_chromium']
+      let lastRes: { plan: QaNlPlan; executed: boolean; requires_confirm: boolean; runs: QaRunRecord[] } | null = null
+      const allRuns: QaRunRecord[] = []
+      for (const ct of targetsToRun) {
+        lastRes = await nlDispatchQa({
+          pack_slug: activePack.slug,
+          instruction: nlPrompt.trim(),
+          execute,
+          plan_digest: execute ? nlPlan?.plan_digest : undefined,
+          human_confirmed: humanConfirmed,
+          async_mode: asyncMode,
+          client_target: ct !== 'desktop_chromium' ? ct : undefined,
+        })
+        if (lastRes.runs?.length) allRuns.push(...lastRes.runs)
+      }
+      if (!lastRes) return
+      const res = { ...lastRes, runs: allRuns }
       if (version !== planVersion.current && !execute) return
       if (version === planVersion.current) setNlPlan(res.plan)
       if (res.executed && res.runs.length > 0) {
@@ -811,6 +820,34 @@ export default function TasksPage() {
                         <li key={idx} className="break-words">{st}</li>
                       ))}
                     </ol>
+                    {nlPlan.recommended_client_target && nlPlan.recommended_client_target !== 'desktop_chromium' && (
+                      <div className="flex flex-wrap items-center gap-2 rounded bg-primary/5 border border-primary/20 px-2.5 py-1.5 text-xs">
+                        <span>根据指令推荐客户端：<strong>{nlPlan.recommended_client_target === 'android_real_chrome' ? 'Android 真机 Chrome' : 'iPhone 真机 Safari'}</strong></span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => {
+                            const rec = nlPlan.recommended_client_target!
+                            setClientTargets((prev) => (prev.includes(rec) ? prev : [...prev, rec]))
+                            toast.success('已将推荐移动真机加入执行矩阵')
+                          }}
+                        >
+                          加入执行客户端
+                        </Button>
+                      </div>
+                    )}
+                    {nlPlan.knowledge_hints && nlPlan.knowledge_hints.length > 0 && (
+                      <div className="rounded border bg-muted/20 p-2 space-y-1 text-[11px]">
+                        <div className="font-semibold text-foreground">知识库命中参考（{nlPlan.knowledge_hints.length}）</div>
+                        {nlPlan.knowledge_hints.map((h, i) => (
+                          <div key={i} className="text-muted-foreground">
+                            <span className="font-medium text-foreground">[{h.source}] {h.title}</span>：{h.snippet}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button size="sm" disabled={nlBusy || agentBusy || (!nlPlan.selected_suite_ids.length && !nlPlan.explore_url)}
                         onClick={() => void handleNlDispatch(true, nlPlan.requires_confirm)}>

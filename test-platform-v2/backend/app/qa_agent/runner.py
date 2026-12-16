@@ -342,6 +342,7 @@ def _default_browser_visit(
         "policy_abort_errors": 0,
         "blocked_resources": {},
         "failed_requests": [],
+        "xhr_requests": [],
         "popups": [],
         "forbidden_popups": [],
         "undefined_iframes": [],
@@ -419,12 +420,19 @@ def _default_browser_visit(
         page = context.new_page()
         page.on("console", lambda msg: _record_console_error(obs, msg, policy_denials))
         page.on("pageerror", lambda err: obs["console_errors"].append(f"PageError: {str(err)[:280]}"))
-        page.on(
-            "response",
-            lambda resp: obs["failed_requests"].append({"url": resp.url, "status": resp.status})
-            if resp.status >= 400
-            else None,
-        )
+        def _on_response(resp: Any) -> None:
+            if resp.status >= 400:
+                obs["failed_requests"].append({"url": resp.url, "status": resp.status})
+            try:
+                rtype = getattr(resp.request, "resource_type", "")
+                if rtype in {"xhr", "fetch"} and len(obs["xhr_requests"]) < 40:
+                    obs["xhr_requests"].append(
+                        {"url": resp.url[:240], "status": resp.status, "method": getattr(resp.request, "method", "GET"), "type": rtype}
+                    )
+            except Exception:
+                pass
+
+        page.on("response", _on_response)
 
         def _on_popup(popup_page: Any) -> None:
             purl = popup_page.url

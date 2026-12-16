@@ -161,6 +161,8 @@ def test_business_cards_and_pack_sync(db_session):
     assert sync_res["pack_slug"] == "cameltv-sports"
     assert sync_res["synced_sources"] >= 5
     assert sync_res["total_chunks"] >= 5
+    assert sync_res["suites_synced"] >= 1
+    assert sync_res["relations_created"] >= 1
 
     listing = list_business_cards(db_session, project_id=1)
     assert listing["readiness_score"] == 100
@@ -202,6 +204,9 @@ def test_learned_facts_page_discovery_lanhu_sync_and_rag_recall(db_session):
                 {"tag": "button", "css_hint": "button.tab-basketball", "text": "Basketball"},
                 {"tag": "a", "css_hint": "a.nav-tips", "text": "Tips"},
             ],
+            "xhr_requests": [
+                {"method": "GET", "url": "https://camel-test5.elelive.cn/camel-service/ee/sports_live/home_match", "status": 200, "type": "xhr"},
+            ],
             "client_evidence": {"client_kind": "android_real_chrome", "device_model": "OPPO PEDM00", "real_device": True},
             "mobile_checks": {"viewport_width": 360, "viewport_height": 716, "scroll_width": 360, "horizontal_overflow": False},
         }
@@ -215,6 +220,8 @@ def test_learned_facts_page_discovery_lanhu_sync_and_rag_recall(db_session):
     )
     assert disc["http_status"] == 200
     assert disc["interactive_count"] == 2
+    assert disc["xhr_count"] == 1
+    assert disc["relations_created"] == 1
 
     # 3. Lanhu evidence page sync
     db_session.add(
