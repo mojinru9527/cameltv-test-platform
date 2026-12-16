@@ -1,0 +1,278 @@
+"""Senior QA Evaluator REST API: Eval Sets, Risk Waivers, and Cross-Version KB Patches.
+
+Strictly zero ORM imports; thin route layer delegating to `app.services.eval`.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.db import get_db
+from app.core.deps import CurrentUser, require_permission
+from app.schemas.common import R
+from app.services.eval import eval_generator, eval_service
+
+router = APIRouter(tags=["资深测评师-评测集与知识演化"])
+_read = require_permission("mission:list")
+_execute = require_permission("mission:execute")
+_kb_read = require_permission("knowledge:view")
+_kb_manage = require_permission("knowledge:manage")
+
+
+class EvalSetGenerateIn(BaseModel):
+    pack_slug: str = Field(default="cameltv-sports", min_length=1, max_length=80)
+    title: str = Field(default="", max_length=200)
+    requirement_text: str = Field(default="", max_length=12000)
+    requirement_id: int | None = None
+    lanhu_job_id: int | None = None
+    version_task_id: int | None = None
+    target_version: str = Field(default="", max_length=64)
+    scope_profile: str = Field(default="standard", pattern=r"^(lite|standard|full)$")
+    target_clients: list[str] | None = None
+    use_ai: bool = True
+
+
+class EvalItemUpdateIn(BaseModel):
+    title: str | None = Field(default=None, max_length=240)
+    priority: str | None = Field(default=None, pattern=r"^(P0|P1|P2)$")
+    is_hard_gate: bool | None = None
+    target_clients: list[str] | None = None
+    oracle: dict[str, Any] | None = None
+    review_action: str | None = Field(default=None, pattern=r"^(keep|edited|deleted|added_by_human)$")
+    review_note: str | None = Field(default=None, max_length=1000)
+    propose_kb_patch: bool = False
+
+
+class EvalItemAddIn(BaseModel):
+    dimension: str = Field(min_length=2, max_length=40)
+    title: str = Field(min_length=2, max_length=240)
+    priority: str = Field(default="P1", pattern=r"^(P0|P1|P2)$")
+    is_hard_gate: bool = False
+    preconditions: str = Field(default="", max_length=1000)
+    target_clients: list[str] | None = None
+    execution_mode: str = Field(default="react_agent", max_length=32)
+    instruction: str = Field(default="", max_length=1000)
+    oracle_expected: str = Field(min_length=2, max_length=1000)
+    oracle_checks: list[str] | None = None
+    propose_kb_patch: bool = False
+
+
+class EvalApproveDispatchIn(BaseModel):
+    async_mode: bool = True
+    client_override: str | None = Field(default=None, max_length=80)
+    dry_run_dispatch: bool = False
+
+
+class EvalItemOutcomeIn(BaseModel):
+    outcome: str = Field(pattern=r"^(PASS|FAIL|BLOCKED|NOT_RUN)$")
+    run_id: str | None = Field(default=None, max_length=64)
+    summary: dict[str, Any] | None = None
+
+
+class EvalItemWaiveIn(BaseModel):
+    waiver_type: str = Field(default="risk_waive", pattern=r"^(risk_waive|update_spec)$")
+    business_reason: str = Field(min_length=2, max_length=1500)
+    approver_name: str = Field(default="", max_length=120)
+    ttl_days: int = Field(default=14, ge=1, le=60)
+    linked_defect_id: int | None = None
+    updated_oracle_text: str = Field(default="", max_length=2000)
+
+
+class KnowledgePatchApplyIn(BaseModel):
+    decision: str = Field(default="apply", pattern=r"^(apply|reject)$")
+
+
+@router.post("/eval-sets/generate", response_model=R[dict], status_code=201, summary="依据需求与知识库生成 7 维评测集")
+def generate_eval_set(body: EvalSetGenerateIn, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)):
+    try:
+        es = eval_generator.generate_eval_set(
+            db,
+            current.project_id or 0,
+            pack_slug=body.pack_slug,
+            title=body.title,
+            requirement_text=body.requirement_text,
+            requirement_id=body.requirement_id,
+            lanhu_job_id=body.lanhu_job_id,
+            version_task_id=body.version_task_id,
+            target_version=body.target_version,
+            scope_profile=body.scope_profile,
+            target_clients=body.target_clients,
+            user_id=current.user.id,
+            use_ai=body.use_ai,
+        )
+        detail = eval_service.serialize_eval_set_detail(db, es)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(detail)
+
+
+@router.get("/eval-sets", response_model=R[list[dict]], summary="获取评测集历史列表")
+def list_eval_sets(
+    limit: int = Query(default=30, ge=1, le=100),
+    current: CurrentUser = Depends(_read),
+    db: Session = Depends(get_db),
+):
+    return R.ok(eval_service.list_eval_sets(db, current.project_id or 0, limit=limit))
+
+
+@router.get("/eval-sets/{eval_set_id}", response_model=R[dict], summary="获取评测集详情与双层打分")
+def get_eval_set(eval_set_id: int, current: CurrentUser = Depends(_read), db: Session = Depends(get_db)):
+    try:
+        return R.ok(eval_service.get_eval_set_detail(db, current.project_id or 0, eval_set_id))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.patch("/eval-sets/{eval_set_id}/items/{item_id}", response_model=R[dict], summary="人工审核修改或删除评测项")
+def update_eval_item(
+    eval_set_id: int,
+    item_id: int,
+    body: EvalItemUpdateIn,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    try:
+        res = eval_service.update_eval_item(
+            db, current.project_id or 0, eval_set_id, item_id, **body.model_dump()
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
+@router.post("/eval-sets/{eval_set_id}/items", response_model=R[dict], status_code=201, summary="人工补充评测项")
+def add_eval_item(
+    eval_set_id: int,
+    body: EvalItemAddIn,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    try:
+        res = eval_service.add_human_eval_item(
+            db, current.project_id or 0, eval_set_id, **body.model_dump()
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
+@router.post("/eval-sets/{eval_set_id}/approve-and-dispatch", response_model=R[dict], summary="批准冻结评测集并自动派发多端执行")
+def approve_and_dispatch(
+    eval_set_id: int,
+    body: EvalApproveDispatchIn | None = None,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    req = body or EvalApproveDispatchIn()
+    try:
+        res = eval_service.approve_and_dispatch_eval_set(
+            db,
+            current.project_id or 0,
+            eval_set_id,
+            user_id=current.user.id,
+            async_mode=req.async_mode,
+            client_override=req.client_override,
+            dry_run_dispatch=req.dry_run_dispatch,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
+@router.post("/eval-sets/{eval_set_id}/items/{item_id}/outcome", response_model=R[dict], summary="记录评测项执行结果并重算版本分")
+def record_outcome(
+    eval_set_id: int,
+    item_id: int,
+    body: EvalItemOutcomeIn,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    try:
+        res = eval_service.record_item_outcome(
+            db,
+            current.project_id or 0,
+            eval_set_id,
+            item_id,
+            outcome=body.outcome,
+            run_id=body.run_id,
+            summary=body.summary,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
+@router.post("/eval-sets/{eval_set_id}/items/{item_id}/waive", response_model=R[dict], summary="签署风险豁免单（WAIVED_FAIL）或口径变更（UPDATE_SPEC）")
+def waive_eval_item(
+    eval_set_id: int,
+    item_id: int,
+    body: EvalItemWaiveIn,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    try:
+        res = eval_service.waive_eval_item(
+            db,
+            current.project_id or 0,
+            eval_set_id,
+            item_id,
+            user_id=current.user.id,
+            **body.model_dump(),
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
+@router.get("/knowledge/patches", response_model=R[list[dict]], summary="获取跨版本知识库变更草案列表")
+def list_kb_patches(
+    status: str | None = Query(default=None),
+    eval_set_id: int | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    current: CurrentUser = Depends(_kb_read),
+    db: Session = Depends(get_db),
+):
+    return R.ok(
+        eval_service.list_knowledge_patches(
+            db, current.project_id or 0, status=status, eval_set_id=eval_set_id, limit=limit
+        )
+    )
+
+
+@router.post("/knowledge/patches/{patch_id}/apply", response_model=R[dict], summary="应用或拒绝跨版本知识库变更草案")
+def apply_kb_patch(
+    patch_id: int,
+    body: KnowledgePatchApplyIn | None = None,
+    current: CurrentUser = Depends(_kb_manage),
+    db: Session = Depends(get_db),
+):
+    dec = body.decision if body else "apply"
+    try:
+        res = eval_service.apply_knowledge_patch(
+            db, current.project_id or 0, patch_id, user_id=current.user.id, decision=dec
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)

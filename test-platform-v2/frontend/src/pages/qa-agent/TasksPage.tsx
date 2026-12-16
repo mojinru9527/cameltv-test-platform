@@ -46,6 +46,7 @@ import {
 } from '@/lib/icons'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import MobileDeviceSelector from './MobileDeviceSelector'
+import EvalWorkbenchPanel from './EvalWorkbenchPanel'
 import { fetchAiResolve, type AiResolveResult } from '@/api/aiConfig'
 import {
   cancelQaRun,
@@ -588,6 +589,11 @@ export default function TasksPage() {
         values={clientTargets}
         onChange={setClientTargets}
         testUrl={activePack?.environments?.test?.web_url}
+      />
+
+      <EvalWorkbenchPanel
+        packSlug={activePack?.slug || 'cameltv-sports'}
+        selectedClients={clientTargets}
       />
 
       {/* Compact Top Context Strip */}

@@ -1,0 +1,413 @@
+import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/ui'
+import { CheckCircle2, Play, RefreshCw, ShieldCheck, Sparkles } from '@/lib/icons'
+import {
+  applyKnowledgePatch,
+  approveAndDispatchEvalSet,
+  generateEvalSet,
+  getEvalSetDetail,
+  listEvalSets,
+  updateEvalItem,
+  waiveEvalItem,
+  type EvalItemRecord,
+  type EvalSetDetail,
+  type EvalSetSummary,
+} from '@/api/evalSets'
+
+interface Props {
+  packSlug: string
+  selectedClients: string[]
+}
+
+function verdictVariant(verdict: string): 'default' | 'secondary' | 'destructive' | 'outline' {
+  if (verdict === 'GO') return 'default'
+  if (verdict === 'CONDITIONAL_GO') return 'secondary'
+  if (verdict === 'NO_GO') return 'destructive'
+  return 'outline'
+}
+
+export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props) {
+  const [history, setHistory] = useState<EvalSetSummary[]>([])
+  const [active, setActive] = useState<EvalSetDetail | null>(null)
+  const [reqText, setReqText] = useState('')
+  const [targetVersion, setTargetVersion] = useState('14.2.0')
+  const [scopeProfile, setScopeProfile] = useState<'lite' | 'standard' | 'full'>('standard')
+  const [generating, setGenerating] = useState(false)
+  const [dispatching, setDispatching] = useState(false)
+  const [waiveTarget, setWaiveTarget] = useState<EvalItemRecord | null>(null)
+  const [waiveType, setWaiveType] = useState<'risk_waive' | 'update_spec'>('risk_waive')
+  const [waiveReason, setWaiveReason] = useState('')
+  const [waiveApprover, setWaiveApprover] = useState('')
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const list = await listEvalSets(15)
+      setHistory(list)
+      if (!active && list.length > 0) {
+        const detail = await getEvalSetDetail(list[0].id)
+        setActive(detail)
+      }
+    } catch {
+      // ignore if user lacks permission
+    }
+  }, [active])
+
+  useEffect(() => {
+    void loadHistory()
+  }, [loadHistory])
+
+  const handleGenerate = async () => {
+    if (reqText.trim().length < 4) {
+      toast.error('请先粘贴或输入本次新需求描述')
+      return
+    }
+    setGenerating(true)
+    try {
+      const created = await generateEvalSet({
+        pack_slug: packSlug || 'cameltv-sports',
+        requirement_text: reqText.trim(),
+        target_version: targetVersion.trim(),
+        scope_profile: scopeProfile,
+        target_clients: ['api', ...selectedClients],
+      })
+      setActive(created)
+      toast.success(`已生成 7 维评测集 #${created.id}（自检质量分 ${created.quality_score}）`)
+      const list = await listEvalSets(15)
+      setHistory(list)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '生成评测集失败')
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const handleDeleteItem = async (item: EvalItemRecord, proposeKbPatch: boolean) => {
+    if (!active) return
+    try {
+      const updated = await updateEvalItem(active.id, item.id, {
+        review_action: 'deleted',
+        review_note: proposeKbPatch ? '审核移除并同步标记旧知识过时' : '审核移除',
+        propose_kb_patch: proposeKbPatch,
+      })
+      setActive(updated)
+      toast.success(`已移除 ${item.item_code}${proposeKbPatch ? ' 并生成知识库更新草案' : ''}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '更新评测项失败')
+    }
+  }
+
+  const handleApproveAndDispatch = async () => {
+    if (!active) return
+    setDispatching(true)
+    try {
+      const updated = await approveAndDispatchEvalSet(active.id, {
+        async_mode: true,
+        client_override: selectedClients[0] !== 'desktop_chromium' ? selectedClients[0] : undefined,
+      })
+      setActive(updated)
+      toast.success(`评测集 #${updated.id} 已批准冻结并自动派发多端执行`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '批准派发失败')
+    } finally {
+      setDispatching(false)
+    }
+  }
+
+  const handleSubmitWaiver = async () => {
+    if (!active || !waiveTarget || !waiveReason.trim()) {
+      toast.error('请填写业务可接受理由或口径变更说明')
+      return
+    }
+    try {
+      const updated = await waiveEvalItem(active.id, waiveTarget.id, {
+        waiver_type: waiveType,
+        business_reason: waiveReason.trim(),
+        approver_name: waiveApprover.trim(),
+        ttl_days: 14,
+      })
+      setActive(updated)
+      setWaiveTarget(null)
+      setWaiveReason('')
+      setWaiveApprover('')
+      toast.success(waiveType === 'risk_waive' ? '已签署风险豁免单（WAIVED_FAIL）并重算版本放行结论' : '已标记口径变更并生成知识库更新草案')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '提交豁免失败')
+    }
+  }
+
+  const handlePatchDecision = async (patchId: number, decision: 'apply' | 'reject') => {
+    if (!active) return
+    try {
+      await applyKnowledgePatch(patchId, decision)
+      const refreshed = await getEvalSetDetail(active.id)
+      setActive(refreshed)
+      toast.success(decision === 'apply' ? '已将变更应用至知识库并完成版本切换' : '已拒绝该知识变更草案')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '处理知识变更草案失败')
+    }
+  }
+
+  const activeItems = (active?.items || []).filter((it) => it.review_action !== 'deleted')
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              资深测评师工作台（7 维评测集 · 双层打分 · 风险豁免 · 知识库演进）
+            </CardTitle>
+            <CardDescription>
+              输入新需求，结合版本化知识库生成可审核、可冻结的 7 维评测集；人工确认后一键自动派发多端执行
+            </CardDescription>
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => void loadHistory()}>
+            <RefreshCw className="h-3.5 w-3.5 mr-1" />
+            刷新列表
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Generator Bar */}
+        <div className="rounded-md border p-3 space-y-2.5 bg-muted/10">
+          <div className="flex flex-wrap gap-2">
+            <Input
+              value={reqText}
+              onChange={(e) => setReqText(e.target.value)}
+              placeholder="粘贴新需求要点或自然语言测试需求（支持多条需求拆解）..."
+              className="flex-1 min-w-[240px] h-9 text-xs"
+            />
+            <Input
+              value={targetVersion}
+              onChange={(e) => setTargetVersion(e.target.value)}
+              placeholder="目标版本号"
+              className="w-[110px] h-9 text-xs"
+            />
+            <Select value={scopeProfile} onValueChange={(v) => setScopeProfile(v as typeof scopeProfile)}>
+              <SelectTrigger className="w-[140px] h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="lite">Lite（热修 3 维）</SelectItem>
+                <SelectItem value="standard">Standard（常规 6 维）</SelectItem>
+                <SelectItem value="full">Full（发版 7 维全量）</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button type="button" size="sm" onClick={() => void handleGenerate()} disabled={generating}>
+              <Sparkles className="h-3.5 w-3.5 mr-1" />
+              {generating ? '生成中...' : '生成评测集'}
+            </Button>
+          </div>
+
+          {history.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">最近评测集：</span>
+              {history.slice(0, 6).map((h) => (
+                <Badge
+                  key={h.id}
+                  variant={active?.id === h.id ? 'default' : 'outline'}
+                  className="cursor-pointer text-[11px]"
+                  onClick={() => void getEvalSetDetail(h.id).then(setActive)}
+                >
+                  #{h.id} {h.title.slice(0, 18)} ({h.release_verdict})
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {active && (
+          <div className="space-y-4">
+            {/* Dual Score Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="rounded-md border p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold">① 评测集自身质量自检分（审核前门禁）</span>
+                  <Badge variant={active.quality_score >= 80 ? 'default' : 'destructive'}>
+                    {active.quality_score} / 100
+                  </Badge>
+                </div>
+                {active.quality_breakdown?.deductions && active.quality_breakdown.deductions.length > 0 ? (
+                  <div className="text-[11px] text-muted-foreground space-y-0.5">
+                    {active.quality_breakdown.deductions.map((d, i) => (
+                      <div key={i}>{d}</div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                    5 维自检全部达标，可冻结派发
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-md border p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold">② 版本放行结论与质量分（执行后）</span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant={verdictVariant(active.release_verdict)}>{active.release_verdict}</Badge>
+                    {active.release_score != null && (
+                      <Badge variant="outline">{active.release_score} / 100</Badge>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span>
+                    状态：{active.status} · 档位：{active.scope_profile} · 有效条目：{activeItems.length}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void handleApproveAndDispatch()}
+                    disabled={dispatching || active.status === 'running'}
+                  >
+                    <Play className="h-3.5 w-3.5 mr-1" />
+                    {dispatching ? '派发中...' : '批准冻结并自动多端执行'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* 7-Dimension Items List */}
+            <div className="space-y-2">
+              {activeItems.map((it) => (
+                <div key={it.id} className="rounded-md border p-2.5 text-xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="outline" className="text-[10px]">{it.item_code}</Badge>
+                      <Badge variant="secondary" className="text-[10px]">{it.dimension_label}</Badge>
+                      <Badge variant={it.priority === 'P0' ? 'destructive' : 'outline'} className="text-[10px]">
+                        {it.priority}{it.is_hard_gate ? ' · 红线' : ''}
+                      </Badge>
+                      <span className="font-semibold">{it.title}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant={it.execution_outcome === 'PASS' ? 'default' : it.execution_outcome === 'FAIL' ? 'destructive' : 'outline'} className="text-[10px]">
+                        {it.execution_outcome}
+                      </Badge>
+                      {active.status === 'in_review' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => void handleDeleteItem(it, true)}
+                        >
+                          移除并废止旧知识
+                        </Button>
+                      )}
+                      {(it.execution_outcome === 'FAIL' || it.execution_outcome === 'BLOCKED') && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => setWaiveTarget(it)}
+                        >
+                          豁免 / 改口径
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    预期 Oracle：{it.oracle?.expected || '-'} · 目标端：{it.target_clients.join(', ')}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Inline Waiver / Update Spec Box */}
+            {waiveTarget && (
+              <div className="rounded-md border border-primary p-3 space-y-2 bg-muted/20 text-xs">
+                <div className="font-semibold">
+                  处理未通过项 {waiveTarget.item_code}（{waiveTarget.priority}）：{waiveTarget.title}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Select value={waiveType} onValueChange={(v) => setWaiveType(v as typeof waiveType)}>
+                    <SelectTrigger className="w-[190px] h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="risk_waive">业务接受 · 风险豁免 (WAIVED_FAIL)</SelectItem>
+                      <SelectItem value="update_spec">需求改口径 · 更新知识库</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    value={waiveApprover}
+                    onChange={(e) => setWaiveApprover(e.target.value)}
+                    placeholder="业务/研发确认人（P1 必填）"
+                    className="w-[180px] h-8 text-xs"
+                  />
+                  <Input
+                    value={waiveReason}
+                    onChange={(e) => setWaiveReason(e.target.value)}
+                    placeholder="填写业务可接受理由或新口径说明..."
+                    className="flex-1 min-w-[200px] h-8 text-xs"
+                  />
+                  <Button type="button" size="sm" onClick={() => void handleSubmitWaiver()}>确认提交</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setWaiveTarget(null)}>取消</Button>
+                </div>
+              </div>
+            )}
+
+            {/* Ambiguities + Exclusions + Cross-Version KB Patches */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-md border p-3 space-y-1.5">
+                <div className="font-semibold">需求歧义清单 & 显式裁剪声明</div>
+                {active.ambiguities.map((a, i) => (
+                  <div key={i} className="text-[11px] text-muted-foreground">[歧义] {a}</div>
+                ))}
+                {active.exclusions.map((e, i) => (
+                  <div key={i} className="text-[11px] text-muted-foreground">[裁剪] {e.label}：{e.reason}</div>
+                ))}
+              </div>
+
+              <div className="rounded-md border p-3 space-y-2">
+                <div className="font-semibold">跨版本知识库变更草案（KB Patches: {active.knowledge_patches.length}）</div>
+                {active.knowledge_patches.length === 0 ? (
+                  <div className="text-[11px] text-muted-foreground">暂无待确认的知识库变更草案</div>
+                ) : (
+                  active.knowledge_patches.map((p) => (
+                    <div key={p.id} className="rounded border p-2 space-y-1 bg-muted/10">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium truncate">[{p.operation}] {p.proposed_title}</span>
+                        <Badge variant="outline" className="text-[10px]">{p.status}</Badge>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">{p.reason}</div>
+                      {p.status === 'pending' && (
+                        <div className="flex gap-1.5 pt-1">
+                          <Button type="button" size="sm" className="h-6 px-2 text-[11px]" onClick={() => void handlePatchDecision(p.id, 'apply')}>
+                            应用到知识库
+                          </Button>
+                          <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => void handlePatchDecision(p.id, 'reject')}>
+                            拒绝
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

@@ -780,6 +780,12 @@ def visit_android_real_chrome(
                     const badIframes = Array.from(document.querySelectorAll('iframe'))
                         .map(f => f.getAttribute('src') || '')
                         .filter(s => s.includes('://undefined/') || s.startsWith('https://undefined'));
+                    const imgs = Array.from(document.images || []);
+                    const brokenImgs = imgs.filter(img => img.complete && img.naturalWidth === 0).length;
+                    const videos = Array.from(document.querySelectorAll('video'));
+                    const videoErrors = videos.filter(v => Boolean(v.error)).length;
+                    const navEntry = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
+                    const dclMs = navEntry ? Math.round(navEntry.domContentLoadedEventEnd || 0) : 0;
                     return {
                         final_url: location.href,
                         title: document.title || '',
@@ -795,6 +801,11 @@ def visit_android_real_chrome(
                             device_pixel_ratio: window.devicePixelRatio || 1,
                             has_viewport_meta: Boolean(meta),
                             viewport_meta: meta ? (meta.getAttribute('content') || '') : '',
+                            broken_image_count: brokenImgs,
+                            total_image_count: imgs.length,
+                            video_count: videos.length,
+                            video_error_count: videoErrors,
+                            dom_content_loaded_ms: dclMs,
                             user_agent: navigator.userAgent || ''
                         }
                     };

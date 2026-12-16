@@ -62,6 +62,12 @@ from app.models.lanhu_evidence import (
     LanhuEvidencePage,
     LanhuOcrBlock,
 )
+from app.models.eval_set import (  # noqa: F401
+    EvalItem,
+    EvalSet,
+    EvalWaiver,
+    KnowledgePatch,
+)
 from app.models.knowledge import (
     KnowledgeChunk,
     KnowledgeEntity,

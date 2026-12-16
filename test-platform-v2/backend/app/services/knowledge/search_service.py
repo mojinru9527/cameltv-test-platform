@@ -154,14 +154,14 @@ def _make_snippet(content: str, terms: list[str]) -> str:
     return f"{prefix}{content[start:end]}{suffix}"
 
 
-def _hydrate(db: Session, ranked: list[tuple[int, float]], query: str) -> list[SearchHit]:
+def _hydrate(db: Session, ranked: list[tuple[int, float]], query: str, *, exclude_superseded: bool = False) -> list[SearchHit]:
     if not ranked:
         return []
     ids = [cid for cid, _ in ranked]
     chunks = {c.id: c for c in db.scalars(select(KnowledgeChunk).where(KnowledgeChunk.id.in_(ids))).all()}
     source_ids = {c.source_id for c in chunks.values()}
-    sources = {
-        s.id: s.title
+    source_rows = {
+        s.id: s
         for s in db.scalars(select(KnowledgeSource).where(KnowledgeSource.id.in_(source_ids))).all()
     }
     terms = _tokenize(query)
@@ -169,6 +169,9 @@ def _hydrate(db: Session, ranked: list[tuple[int, float]], query: str) -> list[S
     for cid, score in ranked:
         c = chunks.get(cid)
         if not c:
+            continue
+        src = source_rows.get(c.source_id)
+        if exclude_superseded and src is not None and (src.status in {"superseded", "deprecated"} or src.is_deleted):
             continue
         hits.append(
             SearchHit(
@@ -178,7 +181,7 @@ def _hydrate(db: Session, ranked: list[tuple[int, float]], query: str) -> list[S
                 snippet=_make_snippet(c.content, terms),
                 score=round(float(score), 6),
                 source_id=c.source_id,
-                source_name=sources.get(c.source_id, ""),
+                source_name=src.title if src else "",
             )
         )
     return hits
@@ -192,6 +195,7 @@ def hybrid_search(
     top_k: int = 8,
     chunk_type: str | None = None,
     mode: str = "hybrid",
+    exclude_superseded: bool = False,
 ) -> list[SearchHit]:
     """检索入口。query 先脱敏（避免把敏感串带入检索日志/嵌入）。"""
     query = sanitize((query or "").strip())
@@ -215,4 +219,4 @@ def hybrid_search(
         vec = _vector_search(db, project_id, query, cand, chunk_type)
         ranked = _rrf_fuse([kw, vec])
 
-    return _hydrate(db, ranked[:top_k], query)
+    return _hydrate(db, ranked[:top_k * 2 if exclude_superseded else top_k], query, exclude_superseded=exclude_superseded)[:top_k]

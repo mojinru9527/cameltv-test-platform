@@ -1,0 +1,156 @@
+import client from './client'
+
+export interface EvalItemRecord {
+  id: number
+  eval_set_id: number
+  item_code: string
+  dimension: string
+  dimension_label: string
+  priority: 'P0' | 'P1' | 'P2' | string
+  is_hard_gate: boolean
+  title: string
+  source_trace: Record<string, unknown>
+  preconditions: string
+  target_clients: string[]
+  execution_mode: string
+  executable_spec: Record<string, unknown>
+  oracle: { expected?: string; checks?: string[] }
+  review_action: string
+  review_note: string
+  latest_run_id?: string | null
+  execution_outcome: string
+  execution_summary: Record<string, unknown>
+}
+
+export interface EvalWaiverRecord {
+  id: number
+  eval_set_id: number
+  eval_item_id: number
+  waiver_type: 'risk_waive' | 'update_spec' | string
+  priority_at_waive: string
+  business_reason: string
+  approver_name: string
+  expires_at?: string | null
+  status: string
+}
+
+export interface KnowledgePatchRecord {
+  id: number
+  eval_set_id?: number | null
+  target_version: string
+  trigger_source: string
+  operation: string
+  target_source_id?: number | null
+  card_type: string
+  proposed_title: string
+  proposed_content: string
+  reason: string
+  status: string
+}
+
+export interface EvalSetDetail {
+  id: number
+  project_id: number
+  pack_slug: string
+  target_version: string
+  title: string
+  scope_profile: 'lite' | 'standard' | 'full' | string
+  status: string
+  eval_set_hash: string
+  quality_score: number
+  quality_breakdown: {
+    total_score?: number
+    passed_threshold?: boolean
+    deductions?: string[]
+    dimensions?: Record<string, { score: number; max: number }>
+  }
+  ambiguities: string[]
+  exclusions: Array<{ dimension?: string; label?: string; reason?: string }>
+  release_score?: number | null
+  release_verdict: string
+  release_breakdown: {
+    release_score?: number
+    release_verdict?: string
+    hard_gate_failures?: string[]
+    waived_items?: string[]
+    counts?: Record<string, number>
+  }
+  items: EvalItemRecord[]
+  waivers: EvalWaiverRecord[]
+  knowledge_patches: KnowledgePatchRecord[]
+}
+
+export interface EvalSetSummary {
+  id: number
+  pack_slug: string
+  target_version: string
+  title: string
+  scope_profile: string
+  status: string
+  quality_score: number
+  release_score?: number | null
+  release_verdict: string
+  created_at?: string | null
+}
+
+export function generateEvalSet(payload: {
+  pack_slug: string
+  title?: string
+  requirement_text: string
+  target_version?: string
+  scope_profile?: 'lite' | 'standard' | 'full'
+  target_clients?: string[]
+  use_ai?: boolean
+}): Promise<EvalSetDetail> {
+  return client.post('/eval-sets/generate', payload)
+}
+
+export function listEvalSets(limit = 20): Promise<EvalSetSummary[]> {
+  return client.get('/eval-sets', { params: { limit } })
+}
+
+export function getEvalSetDetail(id: number): Promise<EvalSetDetail> {
+  return client.get(`/eval-sets/${id}`)
+}
+
+export function updateEvalItem(
+  evalSetId: number,
+  itemId: number,
+  payload: {
+    title?: string
+    priority?: 'P0' | 'P1' | 'P2'
+    review_action?: 'keep' | 'edited' | 'deleted'
+    review_note?: string
+    propose_kb_patch?: boolean
+  },
+): Promise<EvalSetDetail> {
+  return client.patch(`/eval-sets/${evalSetId}/items/${itemId}`, payload)
+}
+
+export function approveAndDispatchEvalSet(
+  evalSetId: number,
+  payload?: { async_mode?: boolean; client_override?: string; dry_run_dispatch?: boolean },
+): Promise<EvalSetDetail> {
+  return client.post(`/eval-sets/${evalSetId}/approve-and-dispatch`, payload ?? {})
+}
+
+export function waiveEvalItem(
+  evalSetId: number,
+  itemId: number,
+  payload: {
+    waiver_type: 'risk_waive' | 'update_spec'
+    business_reason: string
+    approver_name?: string
+    ttl_days?: number
+    updated_oracle_text?: string
+  },
+): Promise<EvalSetDetail> {
+  return client.post(`/eval-sets/${evalSetId}/items/${itemId}/waive`, payload)
+}
+
+export function applyKnowledgePatch(
+  patchId: number,
+  decision: 'apply' | 'reject' = 'apply',
+): Promise<{ patch: KnowledgePatchRecord; kb_result: unknown }> {
+  return client.post(`/knowledge/patches/${patchId}/apply`, { decision })
+}
