@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.aiqe.services.evidence_redactor import redact
 from app.core.exceptions import APIException
-from app.models.lanhu_evidence import LanhuEvidenceJob
+from app.models.lanhu_evidence import LanhuEvidenceJob, LanhuEvidencePage
 from app.models.requirement import RequirementDocument
 from app.qa_agent.pack_loader import dump_suite_yaml, json_path_get, parse_suite_yaml, stable_digest
 from app.qa_agent.risk_policy import evaluate_autonomy, normalize_origin
@@ -77,11 +77,11 @@ _REACT_SYSTEM_PROMPT = """你是一名世界顶级的「资深测试工程师 AI
 6. `cross_check_datasets`: 确定性交叉比对两份已缓存接口数据（按 ID 与归一化名称精确求交集，绝无幻觉！）
    {"thought": "...", "action": "cross_check_datasets", "args": {"left_key": "左侧key", "left_path": "", "right_key": "右侧key", "right_path": "", "label": "核对维度"}}
 
-7. `inspect_live_page`: 打开测试环境页面抓截图/文本/Console 与 HTTP 报错，并可选让视觉模型看图回答问题
-   {"thought": "...", "action": "inspect_live_page", "args": {"url_or_path": "/ 或完整测试域URL", "viewport": "desktop 或 mobile", "visual_question": "可选视觉问题"}}
+7. `inspect_live_page`: 打开测试环境页面抓截图/文本/Console 与 HTTP 报错，支持选择真实客户端（`desktop_chromium` / `android_real_chrome` / `ios_real_safari` 或具体 `device_id`），并可选让视觉模型看图回答问题
+   {"thought": "...", "action": "inspect_live_page", "args": {"url_or_path": "/ 或完整测试域URL", "viewport": "desktop 或 mobile", "client_target": "可选，默认沿用任务客户端", "visual_question": "可选视觉问题"}}
 
-8. `browser_execute_flow`: 在真实浏览器中执行多步 UI 交互（如点击 Tab、输入搜索框、回车、等待、截图并 VLM 验证）
-   {"thought": "...", "action": "browser_execute_flow", "args": {"start_url_or_path": "/basketball", "viewport": "desktop", "actions": [{"type": "click", "selector": "button"}, {"type": "fill", "selector": "input", "value": "Liverpool"}, {"type": "wait_ms", "ms": 800}], "visual_question": "可选视觉验收问题"}}
+8. `browser_execute_flow`: 在真实浏览器（桌面或本地 Android Chrome / iPhone Safari 真机）中执行多步 UI 交互（`click/tap/fill/press/select_option/scroll/wait_ms`）并 VLM 验证
+   {"thought": "...", "action": "browser_execute_flow", "args": {"start_url_or_path": "/basketball", "viewport": "desktop", "client_target": "可选", "actions": [{"type": "click", "selector": "button"}, {"type": "scroll", "y": 500}, {"type": "wait_ms", "ms": 800}], "visual_question": "可选视觉验收问题"}}
 
 9. `run_declarative_suite`: 按需运行现成 L0 声明式回归/巡检套件
    {"thought": "...", "action": "run_declarative_suite", "args": {"suite_id": "套件ID"}}
@@ -123,7 +123,7 @@ def load_pack_api_catalog(pack: ProjectPackConfig) -> list[dict[str, Any]]:
         return []
 
 
-def load_pack_knowledge_context(pack: ProjectPackConfig, *, max_chars: int = 9500) -> str:
+def load_pack_knowledge_context(pack: ProjectPackConfig, *, max_chars: int = 14000) -> str:
     parts: list[str] = []
     if pack.sources.business_rules:
         rules_txt = "\n".join(f"- [{r.get('id', '')}] {r.get('title', '')}: {r.get('detail', '')}" for r in pack.sources.business_rules[:25])
@@ -231,25 +231,49 @@ def _search_knowledge_and_reqs(db: Session, project_id: int, pack: ProjectPackCo
 
     lanhu_hits: list[dict[str, Any]] = []
     try:
-        jobs = list(
+        pages = list(
             db.scalars(
-                select(LanhuEvidenceJob)
-                .where(LanhuEvidenceJob.project_id == int(project_id))
-                .order_by(LanhuEvidenceJob.id.desc())
-                .limit(10)
+                select(LanhuEvidencePage)
+                .where(LanhuEvidencePage.project_id == int(project_id))
+                .order_by(LanhuEvidencePage.id.desc())
+                .limit(25)
             )
         )
-        for j in jobs:
-            if not relevant_excerpt(str(getattr(j, "name", "") or getattr(j, "source_url", "")), tokens, 120):
-                continue
-            lanhu_hits.append(
-                {
-                    "type": "lanhu_job",
-                    "id": j.id,
-                    "name": str(getattr(j, "name", "") or getattr(j, "source_url", "") or f"蓝湖 #{j.id}")[:120],
-                    "status": str(getattr(j, "status", "")),
-                }
+        for p in pages:
+            page_txt = str(p.merged_text or p.dom_text or p.ocr_text or "")
+            page_title = str(p.page_name or p.page_path or f"蓝湖页 #{p.id}")
+            excerpt = relevant_excerpt(page_txt, tokens, 360)
+            if excerpt or relevant_excerpt(page_title, tokens, 120):
+                lanhu_hits.append(
+                    {
+                        "type": "lanhu_page",
+                        "id": p.id,
+                        "job_id": p.job_id,
+                        "name": page_title[:120],
+                        "folder": str(p.folder or ""),
+                        "excerpt": excerpt or page_txt[:360],
+                    }
+                )
+        if not lanhu_hits:
+            jobs = list(
+                db.scalars(
+                    select(LanhuEvidenceJob)
+                    .where(LanhuEvidenceJob.project_id == int(project_id))
+                    .order_by(LanhuEvidenceJob.id.desc())
+                    .limit(10)
+                )
             )
+            for j in jobs:
+                if not relevant_excerpt(str(getattr(j, "document_name", "") or getattr(j, "source_url", "")), tokens, 120):
+                    continue
+                lanhu_hits.append(
+                    {
+                        "type": "lanhu_job",
+                        "id": j.id,
+                        "name": str(getattr(j, "document_name", "") or getattr(j, "source_url", "") or f"蓝湖 #{j.id}")[:120],
+                        "status": str(getattr(j, "status", "")),
+                    }
+                )
     except Exception:
         unavailable.append("lanhu")
 
@@ -596,6 +620,7 @@ def run_react_qa_session(
     user_id: int = 0,
     packs_root: Path | None = None,
     environment: str = "test",
+    client_target: str = "desktop_chromium",
     artifacts_root: Path | None = None,
     http_client_factory: Callable[[int], httpx.Client] | None = None,
     browser_visitor: Callable[..., dict[str, Any]] | None = None,
@@ -666,6 +691,7 @@ def run_react_qa_session(
             "auth_profiles": list(pack.auth_profiles.keys()),
             "api_catalog_total": len(catalog),
             "available_suites": suite_catalog_brief,
+            "default_client_target": client_target,
         },
         "domain_knowledge": knowledge_ctx,
         "user_instruction": instruction,
@@ -890,12 +916,28 @@ def run_react_qa_session(
                             safe_actions.append(fa)
                     try:
                         if len(safe_actions) != len(flow_actions) or any(
-                            fa.get("type") not in {"goto", "click", "fill", "press", "select_option", "wait_selector", "wait_ms"}
+                            fa.get("type") not in {"goto", "click", "tap", "fill", "press", "select_option", "scroll", "wait_selector", "wait_ms"}
                             for fa in safe_actions
                         ):
                             raise PermissionError("动作含越界目标或无法验证的操作")
-                        visit = visitor(target_url, viewport=vp, actions=safe_actions, timeout_seconds=25,
-                                        read_boundary=pack.target_boundary, read_api=normalize_origin(api_base))
+                        effective_client = str(args.get("client_target") or client_target or "desktop_chromium").strip()
+                        if effective_client not in {"", "desktop", "desktop_chromium", "web"}:
+                            from app.qa_agent.mobile_devices import visit_browser_on_client
+
+                            visit = visit_browser_on_client(
+                                target_url,
+                                client_target=effective_client,
+                                desktop_visitor=visitor,
+                                owner=f"react:{run_id}",
+                                viewport=vp,
+                                actions=safe_actions,
+                                timeout_seconds=30,
+                                read_boundary=pack.target_boundary,
+                                read_api=normalize_origin(api_base),
+                            )
+                        else:
+                            visit = visitor(target_url, viewport=vp, actions=safe_actions, timeout_seconds=25,
+                                            read_boundary=pack.target_boundary, read_api=normalize_origin(api_base))
                         status = visit.get("http_status") or visit.get("status_code") or 0
                         if visit.get("blocked_methods") and safe_actions:
                             raise PermissionError("交互超出只读范围")
@@ -926,7 +968,9 @@ def run_react_qa_session(
                         if args.get("visual_question") and not visual_ans:
                             step_status = "BLOCKED"
                         if step_status == "PASS" and (png or visit.get("text")):
-                            observed.add("H5" if vp["width"] == 390 else "PC")
+                            ce = visit.get("client_evidence") or {}
+                            is_mobile_real = ce.get("client_kind") in {"android_real_chrome", "ios_real_safari"}
+                            observed.add("H5" if (vp["width"] == 390 or is_mobile_real) else "PC")
                             if safe_actions:
                                 observed.add("页面")
                         else:
@@ -941,6 +985,8 @@ def run_react_qa_session(
                             "text_excerpt": str(visit.get("text") or "")[:900],
                             "visual_answer": visual_ans,
                             "screenshot_artifact_id": latest_screenshot_id,
+                            "client_evidence": visit.get("client_evidence"),
+                            "mobile_checks": visit.get("mobile_checks"),
                         }
                     except PermissionError as exc:
                         step_status = "BLOCKED"
@@ -1066,6 +1112,13 @@ def run_react_qa_session(
         verdict = "BLOCKED"
     learned_saved = (append_learned_facts(pack, instruction=instruction, facts=list(final_payload.get("learned_facts") or []))
                      if verdict == "PASS" else [])
+    if learned_saved:
+        try:
+            from app.services.knowledge.business_kb_service import sync_learned_facts_to_kb
+
+            sync_learned_facts_to_kb(db, project_id, pack_slug=pack.slug, instruction=instruction, facts=learned_saved)
+        except Exception:
+            pass
     if verdict != "PASS":
         final_payload["summary"] = ("核验未通过，存在失败步骤" if verdict == "FAIL"
                                     else "证据不足、执行中断或会话回收未核销，请核对执行记录")

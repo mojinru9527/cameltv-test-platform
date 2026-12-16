@@ -234,6 +234,43 @@ function PatrolDetailPanel({ item }: { item: QaRunCase }) {
     )
   }
 
+  // 5. Real mobile device client evidence & viewport layout checks
+  const clientEv = detail.client_evidence as Record<string, unknown> | undefined
+  const mobileChecks = detail.mobile_checks as Record<string, unknown> | undefined
+  if (clientEv || (mobileChecks && Object.keys(mobileChecks).length > 0)) {
+    const isReal = Boolean(clientEv?.real_device)
+    const overflow = Boolean(mobileChecks?.horizontal_overflow)
+    return (
+      <div className="mt-2 rounded-md border bg-muted/15 p-2.5 text-[11px] space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-xs">客户端执行证据</span>
+          <Badge variant={isReal ? 'default' : 'secondary'} className="text-[10px]">
+            {isReal ? '真机实测' : '桌面浏览器'}
+          </Badge>
+          {clientEv?.device_model ? <span>{String(clientEv.device_model)}</span> : null}
+          {clientEv?.os_version ? <span className="text-muted-foreground">{String(clientEv.os_version)}</span> : null}
+          {clientEv?.browser_name ? (
+            <span className="text-muted-foreground">
+              {String(clientEv.browser_name)} {String(clientEv.browser_version || '')}
+            </span>
+          ) : null}
+        </div>
+        {mobileChecks && Object.keys(mobileChecks).length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span>
+              视口 {String(mobileChecks.viewport_width ?? '-')}×{String(mobileChecks.viewport_height ?? '-')}
+            </span>
+            <span>scrollWidth={String(mobileChecks.scroll_width ?? '-')}</span>
+            <span>DPR={String(mobileChecks.device_pixel_ratio ?? '-')}</span>
+            <Badge variant={overflow ? 'destructive' : 'outline'} className="text-[10px]">
+              {overflow ? `横向溢出 +${String(mobileChecks.overflow_px ?? 0)}px` : '无水平溢出'}
+            </Badge>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return null
 }
 
@@ -518,6 +555,7 @@ export default function ReportsPage() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="reports">执行报告与多模态诊断</TabsTrigger>
+          <TabsTrigger value="clients">多端真机对比</TabsTrigger>
           <TabsTrigger value="defects">项目缺陷单列表</TabsTrigger>
         </TabsList>
 
@@ -892,6 +930,91 @@ export default function ReportsPage() {
                 </Card>
               )}
             </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="clients" className="mt-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              { key: 'desktop_chromium', label: '桌面浏览器 (Playwright Chromium)' },
+              { key: 'android_real_chrome', label: 'Android 真机 (Chrome)' },
+              { key: 'ios_real_safari', label: 'iPhone 真机 (Safari)' },
+            ].map((col) => {
+              const matchedRun = runs.find((r) => {
+                const ct = String((r.summary as Record<string, unknown> | undefined)?.client_target || '')
+                if (col.key === 'desktop_chromium') {
+                  return !ct || ct === 'desktop_chromium' || ct === 'desktop'
+                }
+                if (col.key === 'android_real_chrome') {
+                  return ct === 'android_real_chrome' || ct.startsWith('android:')
+                }
+                return ct === 'ios_real_safari' || ct.startsWith('ios:')
+              })
+              const firstShot = matchedRun?.artifacts?.find((a) => a.kind === 'screenshot')
+              const firstBrowserCase = matchedRun?.cases?.find((c) => c.detail && (c.detail.client_evidence || c.detail.mobile_checks))
+              const mc = firstBrowserCase?.detail?.mobile_checks as Record<string, unknown> | undefined
+              const ce = firstBrowserCase?.detail?.client_evidence as Record<string, unknown> | undefined
+              return (
+                <Card key={col.key} className="min-w-0">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardTitle className="text-sm">{col.label}</CardTitle>
+                      {matchedRun ? (
+                        <Badge variant="outline" className={OUTCOME_BADGE[matchedRun.outcome] || ''}>
+                          {matchedRun.outcome}
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">暂无记录</Badge>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-xs">
+                    {matchedRun ? (
+                      <>
+                        <div className="font-medium truncate">{matchedRun.suite_name}</div>
+                        <div className="text-muted-foreground">
+                          通过 {matchedRun.passed_cases}/{matchedRun.total_cases} · 失败 {matchedRun.failed_cases} · 阻塞 {matchedRun.blocked_cases}
+                        </div>
+                        {ce && (
+                          <div className="text-[11px] text-muted-foreground">
+                            设备：{String(ce.device_model || '-')} · {String(ce.os_version || '')} {String(ce.browser_name || '')} {String(ce.browser_version || '')}
+                          </div>
+                        )}
+                        {mc && (
+                          <div className="text-[11px] text-muted-foreground">
+                            视口 {String(mc.viewport_width ?? '-')}×{String(mc.viewport_height ?? '-')} ·{' '}
+                            {mc.horizontal_overflow ? `横向溢出 +${String(mc.overflow_px ?? 0)}px` : '无水平溢出'}
+                          </div>
+                        )}
+                        {firstShot && (
+                          <img
+                            src={qaArtifactUrl(matchedRun.id, firstShot.id)}
+                            alt={col.label}
+                            className="w-full max-h-64 object-contain rounded border bg-muted/20"
+                          />
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => {
+                            setSelectedId(matchedRun.id)
+                            setTab('reports')
+                          }}
+                        >
+                          查看完整报告
+                        </Button>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground py-6 text-center">
+                        在任务中心勾选此客户端发起一次测试后，此处自动展示并排对比结果。
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              )
+            })}
           </div>
         </TabsContent>
 

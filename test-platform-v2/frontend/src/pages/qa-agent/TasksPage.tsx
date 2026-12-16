@@ -45,6 +45,7 @@ import {
   Zap,
 } from '@/lib/icons'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import MobileDeviceSelector from './MobileDeviceSelector'
 import { fetchAiResolve, type AiResolveResult } from '@/api/aiConfig'
 import {
   cancelQaRun,
@@ -143,6 +144,7 @@ export default function TasksPage() {
   const [runningSuite, setRunningSuite] = useState<string | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<QaSuiteSummary | null>(null)
   const [asyncMode, setAsyncMode] = useState(true)
+  const [clientTargets, setClientTargets] = useState<string[]>(['desktop_chromium'])
 
   // Conversational Agent & NL Planner state
   const [heroMode, setHeroMode] = useState<'instant' | 'requirement'>('instant')
@@ -300,12 +302,19 @@ export default function TasksPage() {
     changePrompt(prompt)
     setAgentBusy(true)
     try {
-      const record = await launchQaAgentTask({
-        pack_slug: activePack.slug,
-        instruction: prompt,
-        environment: 'test',
-        async_mode: asyncMode,
-      })
+      const targetsToRun = clientTargets.length > 0 ? clientTargets : ['desktop_chromium']
+      let lastRecord: QaRunRecord | null = null
+      for (const ct of targetsToRun) {
+        lastRecord = await launchQaAgentTask({
+          pack_slug: activePack.slug,
+          instruction: prompt,
+          environment: 'test',
+          async_mode: asyncMode,
+          client_target: ct !== 'desktop_chromium' ? ct : undefined,
+        })
+      }
+      if (!lastRecord) return
+      const record = lastRecord
       focusRun(record)
       if (record.status === 'RUNNING') {
         toast.success('AI 资深测试 Agent 已启动自主核验，下方实时展示每步接口调用与结论')
@@ -327,14 +336,23 @@ export default function TasksPage() {
     const version = ++planVersion.current
     setNlBusy(true)
     try {
-      const res = await nlDispatchQa({
-        pack_slug: activePack.slug,
-        instruction: nlPrompt.trim(),
-        execute,
-        plan_digest: execute ? nlPlan?.plan_digest : undefined,
-        human_confirmed: humanConfirmed,
-        async_mode: asyncMode,
-      })
+      const targetsToRun = execute && clientTargets.length > 0 ? clientTargets : [clientTargets[0] || 'desktop_chromium']
+      let lastRes: { plan: QaNlPlan; executed: boolean; requires_confirm: boolean; runs: QaRunRecord[] } | null = null
+      const allRuns: QaRunRecord[] = []
+      for (const ct of targetsToRun) {
+        lastRes = await nlDispatchQa({
+          pack_slug: activePack.slug,
+          instruction: nlPrompt.trim(),
+          execute,
+          plan_digest: execute ? nlPlan?.plan_digest : undefined,
+          human_confirmed: humanConfirmed,
+          async_mode: asyncMode,
+          client_target: ct !== 'desktop_chromium' ? ct : undefined,
+        })
+        if (lastRes.runs?.length) allRuns.push(...lastRes.runs)
+      }
+      if (!lastRes) return
+      const res = { ...lastRes, runs: allRuns }
       if (version !== planVersion.current && !execute) return
       if (version === planVersion.current) setNlPlan(res.plan)
       if (res.executed && res.runs.length > 0) {
@@ -374,16 +392,23 @@ export default function TasksPage() {
     setRunningSuite(suite.suite_id)
     setPendingConfirm(null)
     try {
-      const record = await launchQaRun({
-        pack_slug: activePack.slug,
-        suite_id: suite.suite_id,
-        environment: suite.environment,
-        extra_vars: targets,
-        human_confirmed: humanConfirmed,
-        template_hash: humanConfirmed ? suite.template_hash : undefined,
-        mode: suite.category === 'patrol' || suite.category === 'i18n' || suite.category === 'ads' ? 'patrol' : 'suite',
-        async_mode: asyncMode,
-      })
+      const targetsToRun = clientTargets.length > 0 ? clientTargets : ['desktop_chromium']
+      let lastRecord: QaRunRecord | null = null
+      for (const ct of targetsToRun) {
+        lastRecord = await launchQaRun({
+          pack_slug: activePack.slug,
+          suite_id: suite.suite_id,
+          environment: suite.environment,
+          extra_vars: targets,
+          human_confirmed: humanConfirmed,
+          template_hash: humanConfirmed ? suite.template_hash : undefined,
+          mode: suite.category === 'patrol' || suite.category === 'i18n' || suite.category === 'ads' ? 'patrol' : 'suite',
+          async_mode: asyncMode,
+          client_target: ct !== 'desktop_chromium' ? ct : undefined,
+        })
+      }
+      if (!lastRecord) return
+      const record = lastRecord
       focusRun(record)
       if (record.status === 'RUNNING') toast.success(`${suite.name} 已启动，实时进度见上方实况面板`)
       else if (record.outcome === 'PASS') toast.success(`${suite.name} 通过（${record.passed_cases}/${record.total_cases}）`)
@@ -558,6 +583,12 @@ export default function TasksPage() {
           刷新
         </Button>
       </PageHeader>
+
+      <MobileDeviceSelector
+        values={clientTargets}
+        onChange={setClientTargets}
+        testUrl={activePack?.environments?.test?.web_url}
+      />
 
       {/* Compact Top Context Strip */}
       <Card>
@@ -789,6 +820,34 @@ export default function TasksPage() {
                         <li key={idx} className="break-words">{st}</li>
                       ))}
                     </ol>
+                    {nlPlan.recommended_client_target && nlPlan.recommended_client_target !== 'desktop_chromium' && (
+                      <div className="flex flex-wrap items-center gap-2 rounded bg-primary/5 border border-primary/20 px-2.5 py-1.5 text-xs">
+                        <span>根据指令推荐客户端：<strong>{nlPlan.recommended_client_target === 'android_real_chrome' ? 'Android 真机 Chrome' : 'iPhone 真机 Safari'}</strong></span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => {
+                            const rec = nlPlan.recommended_client_target!
+                            setClientTargets((prev) => (prev.includes(rec) ? prev : [...prev, rec]))
+                            toast.success('已将推荐移动真机加入执行矩阵')
+                          }}
+                        >
+                          加入执行客户端
+                        </Button>
+                      </div>
+                    )}
+                    {nlPlan.knowledge_hints && nlPlan.knowledge_hints.length > 0 && (
+                      <div className="rounded border bg-muted/20 p-2 space-y-1 text-[11px]">
+                        <div className="font-semibold text-foreground">知识库命中参考（{nlPlan.knowledge_hints.length}）</div>
+                        {nlPlan.knowledge_hints.map((h, i) => (
+                          <div key={i} className="text-muted-foreground">
+                            <span className="font-medium text-foreground">[{h.source}] {h.title}</span>：{h.snippet}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button size="sm" disabled={nlBusy || agentBusy || (!nlPlan.selected_suite_ids.length && !nlPlan.explore_url)}
                         onClick={() => void handleNlDispatch(true, nlPlan.requires_confirm)}>

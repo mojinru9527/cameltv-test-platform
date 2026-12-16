@@ -42,6 +42,7 @@ class RunLaunchIn(BaseModel):
     mode: str = "suite"
     async_mode: bool = False
     extra_vars: dict[str, Any] | None = None
+    client_target: str | None = None
 
 
 class DiagnoseIn(BaseModel):
@@ -111,6 +112,9 @@ def save_suite(slug: str, body: SuiteSaveIn, current: CurrentUser = Depends(_exe
 
 @router.post("/runs", response_model=R[dict], status_code=201)
 def launch_run(body: RunLaunchIn, current: CurrentUser = Depends(_execute), db: Session = Depends(get_db)):
+    merged_vars = dict(body.extra_vars or {})
+    if body.client_target:
+        merged_vars["client_target"] = body.client_target
     result = service.launch_suite_run(
         db,
         project_id=current.project_id or 0,
@@ -122,7 +126,7 @@ def launch_run(body: RunLaunchIn, current: CurrentUser = Depends(_execute), db: 
         expected_template_hash=(body.template_hash or "") if body.human_confirmed else None,
         mode=body.mode,
         async_mode=body.async_mode,
-        extra_vars=body.extra_vars,
+        extra_vars=merged_vars or None,
     )
     db.commit()
     return R.ok(result)

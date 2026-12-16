@@ -599,6 +599,7 @@ def launch_suite_run(
         total_cases=len(suite.steps),
         summary_json={
             **plan_meta,
+            "client_target": (extra_vars or {}).get("client_target") or "desktop_chromium",
             "autonomy_reason": decision.reason,
             "template_hash": decision.template_hash,
             "account_leases": [
@@ -1405,6 +1406,7 @@ def nl_dispatch(
     plan_digest: str | None = None,
     human_confirmed: bool = False,
     async_mode: bool = False,
+    client_target: str | None = None,
     runner: DeclarativeScenarioRunner | None = None,
     packs_root: Path | None = None,
 ) -> dict[str, Any]:
@@ -1438,6 +1440,9 @@ def nl_dispatch(
         if inline is None and plan.get("review") and (plan["selected_suite_ids"] or plan.get("explore_url")):
             _err("PLAN_REVIEW_REQUIRED", "执行方式无法保留待核验条件，请将探索或写入任务独立执行", 422)
         for sid in ([inline.suite_id] if inline else plan["selected_suite_ids"]):
+            merged_targets = dict(plan.get("targets") or {})
+            if client_target:
+                merged_targets["client_target"] = client_target
             runs.append(
                 launch_suite_run(
                     db,
@@ -1447,7 +1452,7 @@ def nl_dispatch(
                     suite_id=sid,
                     inline_suite=inline,
                     selected_plan=plan,
-                    extra_vars=plan.get("targets"),
+                    extra_vars=merged_targets or None,
                     human_confirmed=human_confirmed,
                     mode="nl_dispatch",
                     async_mode=async_mode,
@@ -1817,6 +1822,7 @@ def launch_agent_task(
     instruction: str,
     environment: str = "test",
     async_mode: bool = True,
+    client_target: str = "desktop_chromium",
     artifacts_root: Path | None = None,
     packs_root: Path | None = None,
     http_client_factory: Any = None,
@@ -1838,11 +1844,14 @@ def launch_agent_task(
             if inline is None and scoped.get("review"):
                 _err("PLAN_REVIEW_REQUIRED", "。".join(scoped["review"]), 422)
             if inline:
+                merged_targets = dict(scoped.get("targets") or {})
+                if client_target and client_target != "desktop_chromium":
+                    merged_targets["client_target"] = client_target
                 return launch_suite_run(
                     db, project_id=project_id, user_id=user_id, pack_slug=pack_slug,
                     suite_id=inline.suite_id, inline_suite=inline, environment=environment,
                     selected_plan=scoped,
-                    extra_vars=scoped.get("targets"), mode="nl_dispatch", async_mode=async_mode,
+                    extra_vars=merged_targets or None, mode="nl_dispatch", async_mode=async_mode,
                     runner=DeclarativeScenarioRunner(artifacts_root=artifacts_root,
                                                      http_client_factory=http_client_factory, news_visitor=browser_visitor),
                     packs_root=packs_root,
@@ -1870,7 +1879,7 @@ def launch_agent_task(
         passed_cases=0,
         failed_cases=0,
         blocked_cases=0,
-        summary_json={"mode": "react_agent", "instruction": clean_instr, "react_trace": []},
+        summary_json={"mode": "react_agent", "instruction": clean_instr, "client_target": client_target, "react_trace": []},
         cases_json=[],
         artifacts_json=[],
         progress_json={
@@ -1911,6 +1920,7 @@ def launch_agent_task(
                 user_id=user_id,
                 packs_root=packs_root,
                 environment=environment,
+                client_target=client_target,
                 artifacts_root=artifacts_root,
                 http_client_factory=http_client_factory,
                 browser_visitor=browser_visitor,

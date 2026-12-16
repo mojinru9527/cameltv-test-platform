@@ -1,5 +1,5 @@
 {
-  "count": 450,
+  "count": 459,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -742,12 +742,28 @@
       "method": "GET"
     },
     {
+      "path": "/api/v1/knowledge/business-cards",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/knowledge/business-cards",
+      "method": "POST"
+    },
+    {
       "path": "/api/v1/knowledge/capture",
       "method": "POST"
     },
     {
       "path": "/api/v1/knowledge/chunks/{chunk_id}",
       "method": "GET"
+    },
+    {
+      "path": "/api/v1/knowledge/discover-page",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/knowledge/import-xmind-dir",
+      "method": "POST"
     },
     {
       "path": "/api/v1/knowledge/overview",
@@ -787,6 +803,14 @@
     },
     {
       "path": "/api/v1/knowledge/sources/{source_id}/verify",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/knowledge/sync-lanhu",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/knowledge/sync-pack",
       "method": "POST"
     },
     {
@@ -967,6 +991,18 @@
     },
     {
       "path": "/api/v1/qa-agent/compiled/{case_id}/sandbox",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/devices",
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/qa-agent/devices/remote",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/qa-agent/devices/{device_id}/probe",
       "method": "POST"
     },
     {
