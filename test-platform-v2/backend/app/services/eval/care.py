@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app.services.eval.change_sources import digest
 from app.services.eval.planning import CHANNELS
-from app.services.eval.requirements import clauses
+from app.services.eval.care_scope import HISTORY, MEMBER, classify, gap, resolve
 
 WEB = CHANNELS[1]
 PORTAL = "https://camel-care-frontend-test5.elelive.cn/"
@@ -39,19 +39,49 @@ BLOCKERS = {
     "NEXT-05": "浏览器观测不能证明系统软键盘与输入法行为",
     "UX-02": "无实际读屏观测",
 }
-HOST_GAP = "缺少经验证的主站比赛页、Konfi 客服映射及身份切换夹具，独立站不能代替"
+# These require tooling which has no verified implementation in this runner.
+# Keep a traceable case and its denominator, without claiming automation.
+UNSUPPORTED = {
+    "AUTH-05",
+    "AUTH-06",
+    "AUTH-07",
+    "DESK-08",
+    "DESK-09",
+    "FLOW-04",
+    "FLOW-05",
+    "FLOW-06",
+    "HIST-01",
+    "HOST-01",
+    "HOST-02",
+    "HOST-03",
+    "HOST-06",
+    "IM-01",
+    "IM-05",
+    "IM-07",
+    "LINK-01",
+    "LINK-02",
+    "LINK-03",
+    "LINK-04",
+    "LINK-06",
+    "NEXT-03",
+    "OPS-03",
+    "QUICK-03",
+    "UX-01",
+    "UX-03",
+    "UX-04",
+    "VIEW-05",
+    "MEM-08",
+}
 DESKTOP = {"AUTH-03", "MSG-01", "AUTH-09", "MSG-02", "OPEN-07", "VIEW-04"}
 
 
 def plan(pack: str, text: str, clients: list, refs: dict):
     if pack != "cameltv-sports" or "客服" not in text:
         return None
-    full = bool(re.search(r"完整|全量|全部|[vV]3|全链路", text))
-    host = full or bool(re.search("主站|悬浮|Konfi|挂件|直播", text, re.I))
-    # A stateful smoke is explicit, visible before approval, and disabled without a project operator.
-    smoke = bool(re.search("转人工|人工接待|人工客服|排队|双向|接手", text)) and not re.search(
-        "只读|不|无须|无需|禁|仅|只看|生产|线上|勿|避免|关闭|跳过|排除|不得|拒绝|不要|read.only|prod", text, re.I
-    )
+    scope = resolve(text, clients)
+    smoke = scope["smoke"]
+    full = scope["full"]
+    selected = set(scope["selected"])
     browsers = [c for c in clients if c in CHANNELS[1:]]
     entries = []
     acs: list[dict] = []
@@ -76,6 +106,14 @@ def plan(pack: str, text: str, clients: list, refs: dict):
             )
         )
 
+    if scope["invalid"]:
+        add("CARE-ENV", "目标环境不匹配", "仅支持 Test5，须重新指定目标", clients, "policy")
+    if scope["conflict"]:
+        add("CARE-RULE", "需求冲突或未支持的终端", "核对最新口径、初态和终端", clients, "review")
+    if scope["request"] and not smoke:
+        add("CARE-PERM", "未启用有状态动作", "只读或授权冲突，禁止创建、收发与转人工", clients, "policy")
+    if not scope["mobile"] and WEB in browsers:
+        browsers = [WEB]
     if browsers:
         add(
             "CARE-UI",
@@ -95,25 +133,52 @@ def plan(pack: str, text: str, clients: list, refs: dict):
                 key,
                 dimension="state_machine",
             )
+    if scope["exchange"] and browsers:
+        add(
+            "CARE-E2E",
+            "逐端转人工与双向送达",
+            "同一访客申请、接手、双方收发、重开恢复及结束，逐端独立核对",
+            browsers,
+            "journey",
+        )
+    if scope["host"] and browsers:
+        add("CARE-HOST", "主站直达客服入口", "主站页面可用，点击入口加载独立客服窗口", browsers, "entry")
+    if scope["member"]:
+        for key, label in MEMBER.items():
+            add(
+                key,
+                label,
+                label,
+                (browsers or ["api"]) if key not in {"MEM-03", "MEM-10"} else [WEB],
+                "member",
+                "P1" if key == "MEM-10" else "P0",
+            )
     for row in CATALOG["cases"]:
         key = row["id"]
         if not row["scope_v3"]:
             excluded.append(dict(label=key, case=key, reason="依据 V3 人工口径本期暂缓，不计入通过"))
+            if key in selected:
+                add("REVIEW-" + key, "要求与当前排除项冲突", row["expected"], clients, "review")
             continue
         main = row["scope"] == "主站接入"
-        if not (full or (host and main) or key in text):
+        if main and scope["omit"]:
+            excluded.append(dict(label=key, case=key, reason="用户明确排除主站"))
             continue
-        kind = "manual"
-        targets = browsers or ["api"]
-        reason = HOST_GAP if main else BLOCKERS.get(key)
-        if reason:
-            kind = "blocked"
+        if not (full or (scope["host"] and main and not scope["member"]) or key in selected):
+            continue
+        kind = "journey"
+        targets = [WEB]
+        if main:
+            kind = "host"
         elif key == "WAIT-07" and smoke:
             kind = "archive"
             targets = ["api"]
-        elif key in DESKTOP and WEB in browsers and (key not in {"AUTH-09", "OPEN-07"} or smoke):
+        elif key in DESKTOP and (key not in {"AUTH-09", "OPEN-07"} or smoke):
             kind = "desktop"
-            targets = [WEB]
+        if key in BLOCKERS or key in {"OPS-04", "IM-06", "QUICK-04"}:
+            kind = "dependency"
+        if key in {"IM-01", "MSG-04", "MSG-05", "HIST-02", "REST-01"}:
+            targets = ["api"]
         add(
             key,
             row["name"],
@@ -121,37 +186,37 @@ def plan(pack: str, text: str, clients: list, refs: dict):
             targets,
             kind,
             row["priority"],
-            reason or row["prerequisites"],
+            row["prerequisites"],
             row["steps"],
             "compatibility_blast" if main else "security_invariant" if key.startswith("AUTH") else "contract",
         )
-    if not smoke and (full or "api" in clients):
-        add(
-            "CARE-IM",
-            "IM 单会话未启用",
-            "核对转人工、收发与归档",
-            ["api"],
-            "blocked",
-            pre="本次未明确授权测试转人工或只读，未创建会话",
-        )
-    if not full and re.search("工作台|坐席|退出|多标签|重连|结束|恢复|归档|接入", text) and not host and not smoke:
-        add("CARE-SCOPE","补充验证范围",text,clients,"manual",pre="本次未启用完整客服基线，请逐项核对原需求")
-    for clause in clauses(text):
-        phrase = re.sub(r"\s+", "", clause)
-        if re.fullmatch(
-            r"(?:(?>请|按|依据|最新|需求|在|使用|连接|对|进行|验证|核验|测试|复测|及|与|和|含|包括|、|的|和|检查|回归|通过|Test5|Camel|客服|系统|V3|全量|完整|评测|验收|测试5|访客端?|独立站?|主站|接入|悬浮窗|Konfi|工作台|机器人|默认|人工接待|转人工|排队|双向|消息|IM|重连|恢复|归档|坐席|退出|多标签|四端|接口|API|Web|Android|iOS|实机|真机|放行建议|给出|状态|结束|受控专项|专项|客服端))+",
-            phrase,
-            re.I,
-        ):
-            continue
+    if (
+        not full
+        and not scope["member"]
+        and not scope["host"]
+        and not (selected or smoke or re.search("默认机器人|访客|独立站", text))
+    ):
+        add("CARE-SCOPE", "补充验证范围", text, clients, "review", pre="无匹配场景，需核对验收目的")
+    if not full and re.search("工作台|归档|多标签|退出|受控|重连", text) and not (selected or smoke):
+        add("CARE-DETAIL", "未绑定业务条件", text, clients, "review")
+    for clause in scope["extra"]:
         questions.append("需要单独核验原文：" + clause[:160])
-        add(
-            f"EXTRA-{len(questions)}", "补充条件", clause, clients, "manual", pre="严禁按旧口径覆盖最新需求，冲突需确认"
-        )
+        add(f"EXTRA-{len(questions)}", "补充条件", clause, clients, "review", pre="未解析的条件不得由默认模板覆盖")
+    if scope["conflict"] or scope["invalid"]:
+        questions.append("范围或默认状态冲突，禁止有状态操作，请修订需求")
     if not entries:
         raise ValueError("请指定客服测试范围")
     refs["care"] = {
         "catalog_sha256": digest(CATALOG),
+        "scope": scope,
+        "scope_digest": digest([scope, clients]),
+        "capability_gaps": sorted(UNSUPPORTED.intersection(i["source_trace"]["care_id"] for i in entries)),
+        "history": HISTORY,
+        "journey": [
+            i["source_trace"]["care_id"]
+            for i in entries
+            if i["executable_spec"]["care"] in {"journey", "host", "member", "entry", "dependency"}
+        ],
         "rules": CATALOG["rules"],
         "smoke": smoke,
         "full": full,
@@ -180,7 +245,14 @@ def signature(items):
 
 def validate(refs, items, extras):
     info = refs.get("care")
-    if not info or info.get("catalog_sha256") != digest(CATALOG) or not set(extras) <= set(refs["requested_clients"]):
+    if (
+        not info
+        or not info.get("scope")
+        or info.get("scope_digest") != digest([info["scope"], refs["requested_clients"]])
+        or info["scope"]["smoke"] != info["smoke"]
+        or info.get("catalog_sha256") != digest(CATALOG)
+        or not set(extras) <= set(refs["requested_clients"])
+    ):
         raise ValueError("客服基线或目标端已改变，请重新生成")
     signature = [
         [
@@ -218,19 +290,47 @@ def record(snapshot, item, client):
 
     spec = json.loads(item.executable_spec_json)
     kind = spec["care"]
+    key = spec["case"]
+    if snapshot.get("stop"):
+        return gap(client, "BLOCKED_PERMISSION", snapshot["stop"])
+    if kind in ("review", "policy"):
+        return gap(client, "NEEDS_REVIEW" if kind == "review" else "BLOCKED_PERMISSION", item.title)
     if kind == "visitor":
-        return snapshot["visits"][client]
+        return classify(snapshot["visits"].get(client) or gap(client, "BLOCKED_RESOURCE", "目标端未连接"))
+    if key == "AUTH-08" and key in snapshot.get("desktop", {}):
+        return classify(snapshot["desktop"][key])
+    if kind in {"journey", "entry", "member", "host", "dependency"}:
+        observed = snapshot.get("journey", {}).get((key, client))
+        if observed:
+            if observed.get("client") != client or not observed.get("assertions"):
+                return gap(client, "CAPABILITY_GAP", "终端证据错配或缺失")
+            if observed.get("outcome") == "PASS" and any(a.get("status") != "PASS" for a in observed["assertions"]):
+                return gap(client, "CAPABILITY_GAP", "断言与结论不一致")
+            return classify(observed)
+        if snapshot.get("journey_error"):
+            return gap(client, "CAPABILITY_GAP", snapshot["journey_error"])
+        if key in {"FLOW-09", "FLOW-10", "NEXT-01", "NEXT-02"}:
+            return gap(client, "BLOCKED_RESOURCE", "当前项目仅绑定一名隔离坐席，未测双坐席竞争")
+        if key in BLOCKERS:
+            return gap(client, "NEEDS_REVIEW" if key == "NEXT-08" else "CAPABILITY_GAP", BLOCKERS[key])
+        if key in {"OPS-04", "IM-06", "QUICK-04"}:
+            return gap(client, "NEEDS_REVIEW", "需人工确认统计、未读规则或持久化边界")
+        if key.startswith(("HOST-", "LINK-")):
+            return gap(client, "CAPABILITY_GAP", "客服直达页不能证明直播间挂件、来源和 Konfi 配置，缺少对应观测")
+        return gap(client, "CAPABILITY_GAP", "当前执行器未取得该角色与终端的证据")
     if kind == "desktop" and spec["case"] in snapshot["desktop"]:
-        return snapshot["desktop"][spec["case"]]
+        return classify(snapshot["desktop"][key])
     if kind in PROTOCOL or kind == "archive":
         steps = PROTOCOL.get(kind, tuple(s for group in PROTOCOL.values() for s in group))
         observed = snapshot["smoke"]
         checks = [check(step, observed.get(step), True) for step in steps]
-        return result(
-            client, checks, {"model": "Test5 camel-care.v1", "trace": snapshot.get("trace")}, snapshot.get("reason")
+        if snapshot.get("unsafe") and kind in ("close", "archive"):
+            checks.append(check("隔离坐席清理待核验", None, True))
+            snapshot["reason"] = "清理未证实，已隔离坐席，请核对会话及退出状态"
+        return classify(
+            result(
+                client, checks, {"model": "Test5 camel-care.v1", "trace": snapshot.get("trace")}, snapshot.get("reason")
+            ),
+            "BLOCKED_RESOURCE" if not observed else "CAPABILITY_GAP",
         )
-    return result(
-        client,
-        [check("核验条件", None, True)],
-        reason=item.preconditions if kind == "blocked" else "专项未取得完整证据",
-    )
+    return gap(client, "CAPABILITY_GAP", "专项未取得完整证据")

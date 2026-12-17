@@ -8,12 +8,20 @@ import json
 import re
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from typing import Any
 from urllib.parse import urlsplit
 
 
+care_observer: ContextVar[Callable[..., Awaitable[None]] | None] = ContextVar("care_observer", default=None)
+
+
 def test_tab_matches(url: str, target: str) -> bool:
-    tabs = {"https://camelive-g3-test5.elelive.cn/q/news", "https://camel-care-frontend-test5.elelive.cn/"}
+    tabs = {
+        "https://camelive-g3-test5.elelive.cn/customer-service",
+        "https://camelive-g3-test5.elelive.cn/q/news",
+        "https://camel-care-frontend-test5.elelive.cn/",
+    }
     return same_origin(url, target) or (target in tabs and url.partition("#")[0] in tabs)
 
 
@@ -79,6 +87,12 @@ class BrowserEvents:
                 return
             status = int(response.get("status") or 0)
             obs["responses"] += 1
+            if (
+                kind == "Document"
+                and url.startswith("https://camel-care-frontend-test5.elelive.cn/support/")
+                and self.url == "https://camelive-g3-test5.elelive.cn/customer-service"
+            ):
+                obs["care_frame_http"] = status
             if kind == "Document" and same_origin(url, self.url) and status >= 100 and not obs["http_observed"]:
                 requested = urlsplit(self.url).path.rstrip("/")
                 actual = urlsplit(url).path.rstrip("/")
@@ -152,7 +166,8 @@ READ_PAGE = r"""(() => {
      missing_stylesheets:sheets.filter(missingSheet).length,nav_visible:!!tab && !covered,
      broken_image_count:imgs.filter(i=>i.complete&&!i.naturalWidth).length,total_image_count:imgs.length,
      pending_visible_images:imgs.filter(i=>!i.complete&&visible(i)).length,
-     pending_hosts:[...new Set(imgs.filter(i=>!i.complete&&visible(i)).map(i=>new URL(i.currentSrc,location.href).hostname))].slice(0,8),
+     pending_hosts:[...new Set(imgs.filter(i=>!i.complete&&visible(i)).map(i=>
+       new URL(i.currentSrc,location.href).hostname))].slice(0,8),
      video_count:document.querySelectorAll('video').length,
      video_error_count:[...document.querySelectorAll('video')].filter(v=>v.error).length,
      dom_content_loaded_ms:Math.round(performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd||0),
@@ -254,7 +269,12 @@ async def capture(
                     }
                 )
             try:
-                png = first_png if not stable and first_png is not None else await screenshot(layout)
+                if (page.get("care") or {}).get(
+                    "resumed"
+                ) or target == "https://camelive-g3-test5.elelive.cn/customer-service":
+                    png = b""
+                else:
+                    png = first_png if not stable and first_png is not None else await screenshot(layout)
             except (RuntimeError, TimeoutError, ValueError):
                 png = b""
             if phase == "initial":
@@ -267,3 +287,9 @@ async def capture(
                 raise
             # Preserve opening evidence on a later timeout. Missing phases block the result.
             break
+    observer = care_observer.get()
+    if observer and target in {
+        "https://camel-care-frontend-test5.elelive.cn/",
+        "https://camelive-g3-test5.elelive.cn/customer-service",
+    }:
+        await observer(obs, evaluate, screenshot)

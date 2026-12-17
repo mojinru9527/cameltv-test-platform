@@ -75,7 +75,7 @@ def smoke(root: Path, user: str, password: str, snapshot: dict):
         return record["test_tag"], record["test_conversation_prefix"]
 
 
-def visit(client, es):
+def visit(client, es, resume=False):
     from app.qa_agent.mobile_devices import visit_browser_on_client
     from app.services.eval.collectors import _desktop
 
@@ -87,12 +87,19 @@ def visit(client, es):
     proof = observed.get("client_evidence", {})
     facts = observed.get("care") or {}
     here = observed.get("final_url") == PORTAL
-    if not here or observed.get("http_status") not in (200,304) or not observed.get("visible"):
-        return result(client,[check("独立站首屏可用",None,True)],
-                      reason=f"地址、网络或前台状态不足，HTTP {observed.get('http_status')}，不能判断访客功能")
-    if facts.get("resumed"):
-        return result(client,[check("全新访客",None,True)],{"model":proof.get("device_model")},
-                      "设备已激活旧会话，未保存正文或清理设备数据，请使用独立访客复测")
+    if not here or observed.get("http_status") not in (200, 304) or not observed.get("visible"):
+        return result(
+            client,
+            [check("独立站首屏可用", None, True)],
+            reason=f"地址、网络或前台状态不足，HTTP {observed.get('http_status')}，不能判断访客功能",
+        )
+    if facts.get("resumed") and not resume:
+        return result(
+            client,
+            [check("全新访客", None, True)],
+            {"model": proof.get("device_model")},
+            "设备已激活旧会话，未保存正文或清理设备数据，请使用独立访客复测",
+        )
     shots = store_screenshots(es.project_id, es.id, observed)
     checks = [
         check("访客端地址", here, True),
@@ -102,7 +109,9 @@ def visit(client, es):
             True if all(observed.get(k) is True for k in ("visible", "network_observed", "http_observed")) else None,
             True,
         ),
-        check("截图", True if shots else None, True),
+        check("沿用空闲测试访客，未保存旧正文", True if not shots else False, True)
+        if facts.get("resumed")
+        else check("截图", True if shots else None, True),
         check("默认助手", facts.get("bot"), True),
         check("联系人工按钮", facts.get("handoff"), True),
         check("可编辑文本框上限", facts.get("input"), 2000),
@@ -115,6 +124,7 @@ def visit(client, es):
         client,
         checks,
         {
+            "resumed": bool(facts.get("resumed")),
             "model": proof.get("device_model"),
             "http_status": observed.get("http_status"),
             "ui_variant": facts.get("uiVariant"),
@@ -128,35 +138,68 @@ def visit(client, es):
 
 
 def collect(es, refs):
+    import hashlib
     from app.services.eval.care_desktop import desktop
+    from app.services.eval.care_journey import Lab, issue
+    from app.services.eval.care_scope import gap
 
-    snapshot = {"smoke": {}, "visits": {}, "desktop": {}}
+    snapshot: dict = {"smoke": {}, "visits": {}, "desktop": {}}
+    spec = refs["care"]
+    scope = spec.get("scope")
+    if not scope or scope["invalid"]:
+        return {**snapshot, "stop": "非 Test5 或旧版范围，请重新生成"}
     suffix = str(es.project_id)
     root = os.getenv("QA_CARE_ROOT_" + suffix, "")
     user = os.getenv("QA_CARE_USER_" + suffix, "")
     password = os.getenv("QA_CARE_PASSWORD_" + suffix, "")
-    enabled = bool(es.project_id > 0 and refs["care"]["smoke"] and root and user and password)
+    allowed = spec["smoke"] and scope["smoke"] and not scope["denied"]
+    enabled = bool(es.project_id > 0 and allowed and root and user and password)
     marker = None
-    if enabled:
-        try:
-            marker = smoke(Path(root), user, password, snapshot)
-        except Exception as exc:
-            snapshot["reason"] = f"Test5 单会话证据不完整，请核查清理状态 ({type(exc).__name__})"
-    else:
-        snapshot["reason"] = "未启用项目专属 Test5 单会话工具或测试坐席"
-    clients = [c for c in CHANNELS[1:] if c in refs["requested_clients"]]
-    for client in clients:
-        try:
-            snapshot["visits"][client] = visit(client, es)
-        except Exception as exc:
-            snapshot["visits"][client] = result(
-                client,
-                [check("真实浏览器观测", None, True)],
-                reason=f"浏览器取证受阻，请核对前台测试页、解锁状态与调试连接 ({type(exc).__name__})",
-            )
-    if WEB in clients:
-        try:
-            asyncio.run(desktop(es, snapshot["desktop"], marker, user, password, refs["care"].get("desktop", [])))
-        except Exception as exc:
-            snapshot["desktop_error"] = type(exc).__name__
-    return snapshot
+    clients = [c for c in CHANNELS[1:] if c in refs["requested_clients"] and (c == WEB or scope["mobile"])]
+    if not enabled:
+        snapshot["reason"] = "未授权有状态操作或缺少项目 Test5 工具、测试坐席"
+    lease = Path(tempfile.gettempdir()) / ("care-test5-" + hashlib.sha256(user.lower().encode()).hexdigest() + ".lock")
+    acquired = False
+    safe = False
+    try:
+        if enabled:
+            try:
+                with lease.open("x") as handle:
+                    acquired = True
+                    handle.write(f"{es.project_id}/{es.id}")
+                marker = smoke(Path(root), user, password, snapshot)
+            except FileExistsError:
+                snapshot["reason"] = "专用坐席已占用或上次清理待核验"
+            except Exception as exc:
+                snapshot["reason"] = f"单会话不完整，需核对清理 ({type(exc).__name__})"
+        for client in clients:
+            try:
+                snapshot["visits"][client] = visit(client, es, scope.get("resume", False))
+            except Exception as exc:
+                snapshot["visits"][client] = gap(
+                    client, "BLOCKED_RESOURCE", f"请核对设备连接、解锁及前台页面 ({type(exc).__name__})"
+                )
+        if WEB in clients:
+            keys = [k for k in spec["desktop"] if marker or k not in {"OPEN-07", "AUTH-09"}]
+            if keys:
+                try:
+                    asyncio.run(desktop(es, snapshot["desktop"], marker, user, password, keys))
+                except Exception as exc:
+                    snapshot["desktop_error"] = type(exc).__name__
+        lab = Lab(es, refs, snapshot)
+        if spec["journey"] and (marker or scope["host"]):
+            try:
+                asyncio.run(lab.run(user if marker else "", password if marker else ""))
+            except Exception as exc:
+                snapshot["journey_error"] = issue(exc)
+        if not marker and allowed:
+            snapshot.setdefault("reason", "单会话没有完整回执，需核验坐席清理状态")
+            for client in clients:
+                lab.missing(" ".join(spec["journey"]), snapshot["reason"], "BLOCKED_RESOURCE", client)
+        safe = bool(marker and not snapshot.get("unsafe"))
+        if acquired and not safe:
+            snapshot["unsafe"] = True
+        return snapshot
+    finally:
+        if acquired and safe:
+            lease.unlink(missing_ok=True)

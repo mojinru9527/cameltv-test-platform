@@ -210,7 +210,7 @@ def score_eval_set_quality(
         elif mode == "care_evidence":
             from app.services.eval.care import PROTOCOL
             spec = _loads(it.get("executable_spec_json") or it.get("executable_spec"), {})
-            valid = spec.get("care") in {"visitor","desktop","archive","blocked",*PROTOCOL} and checks == ["care_"+spec["care"]]
+            valid = spec.get("care") in {"visitor","desktop","archive","journey","policy","review","entry","host","member","dependency",*PROTOCOL} and checks == ["care_"+spec["care"]]
         elif mode == "news_evidence":
             spec = _loads(it.get("executable_spec_json") or it.get("executable_spec"), {})
             valid = spec.get("stage") in {"initial","switched","returned","titles"} and checks and all(
@@ -231,14 +231,20 @@ def score_eval_set_quality(
                        - (8 if not has_mobile else 0)), 1)
         total = min(100.0, total)
     manual = [it for it in active_items if it.get("execution_mode") == "manual_only"]
-    dependencies = sum(_loads(i.get("executable_spec_json") or i.get("executable_spec"), {}).get("care")=="blocked" for i in active_items)
+    from app.services.eval.care import UNSUPPORTED
+
+    specs = [_loads(i.get("executable_spec_json") or i.get("executable_spec"), {}) for i in active_items]
+    dependencies = sum(spec.get("care") in {"dependency","policy","review"} for spec in specs)
+    unavailable = sum(bool(spec.get("care")) and spec.get("case") in UNSUPPORTED for spec in specs)
     planned = len(active_items)
     if manual:
         deductions.append(f"{len(manual)} 项需人工取证，未计为自动覆盖")
         total = min(total, 85.0)
     return {
         "unsupported": unsupported,
-        "automatic_coverage": round(100 * (planned-len(manual)-len(unsupported)-dependencies) / planned, 1) if planned else 0,
+        "automatic_coverage": round(
+            100 * (planned - len(manual) - len(unsupported) - dependencies - unavailable) / planned, 1
+        ) if planned else 0,
         "manual_count": len(manual),
         "blocked_dependencies": dependencies,
         "requirement_coverage": round(100*(len(ac_ids)-len(missing_acs))/len(ac_ids),1) if ac_ids else None,
@@ -302,6 +308,8 @@ def score_release_readiness(
     ux_total = 0
     reg_pass = 0
     reg_total = 0
+    gaps: dict[str, int] = {}
+    p0_required = p0_verified = p0_failed = 0
     targets = measured = covered = 0
     human_measured = 0
     evidence_items = 0
@@ -347,6 +355,8 @@ def score_release_readiness(
                 if len(matches)!=1:
                     continue
                 row = matches[0]
+                if row.get("gap"):
+                    gaps[row["gap"]] = gaps.get(row["gap"], 0) + 1
                 if row.get("run_id") or any(a.get("status") in ("PASS", "FAIL") for a in row.get("assertions", [])):
                     covered += 1
                 if (row.get("outcome") in {"PASS","FAIL"} and (row.get("assertions") or row.get("run_id"))
@@ -354,6 +364,11 @@ def score_release_readiness(
                     complete += 1
             measured += complete
             evidence_items += int(complete == len(required) and effective in {"PASS","FAIL","WAIVED_FAIL"})
+
+        if prio == "P0":
+            p0_required += len(required)
+            p0_verified += complete
+            p0_failed += int(effective == "FAIL")
 
         if effective in {"PASS", "FAIL", "WAIVED_FAIL"}:
             weighted_total += w_val
@@ -401,6 +416,8 @@ def score_release_readiness(
 
     return {
         "coverage": {
+            "gaps": gaps,
+            "p0": {"required": p0_required, "verified": p0_verified, "failed_items": p0_failed},
             "required":targets, "observed":covered, "verified":measured,
             "human_verified": human_measured, "automatic_verified": measured-human_measured,
             "target_percent":round(100*covered/targets,1) if targets else None,

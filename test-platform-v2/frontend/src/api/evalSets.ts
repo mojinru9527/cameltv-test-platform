@@ -23,7 +23,7 @@ export interface EvalItemRecord {
     note?: string
     history?: Array<{ client?: string; user_id?: number; recorded_at?: string; outcome: string; note?: string }>
     records?: Array<{
-      client: string; run_id?: string; outcome?: string; reason?: string
+      client: string; run_id?: string; outcome?: string; reason?: string; gap?: string
       diagnosis?: { category: string; reason: string; draft?: { title: string; steps: string[] } }
       business_outcome?: string; session_outcome?: string
       device?: {
@@ -80,7 +80,7 @@ export interface EvalSetDetail {
   quality_score: number
   source_refs?: {
     source_clauses?: string[]
-    care?: { smoke: boolean; rules: { id: string; topic: string; rule: string; boundary: string }[] }
+    care?: { smoke: boolean; capability_gaps?: string[]; scope?: { extended: boolean; resume?: boolean; exchange: boolean; member_write: boolean; mobile: boolean }; rules: { id: string; topic: string; rule: string; boundary: string }[] }
     generation?: string
     required_stages?: string[]
     strategy?: {
@@ -114,6 +114,8 @@ export interface EvalSetDetail {
   release_verdict: string
   release_breakdown: {
     coverage?: {
+      gaps?: Record<string, number>
+      p0?: { required: number; verified: number; failed_items: number }
       required: number; observed: number; verified: number; automatic_verified?: number; human_verified?: number
       target_percent: number | null; evidence_percent: number | null
       tested_pass_percent: number | null; unresolved: number
