@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models.eval_set import EvalItem, EvalSet, EvalWaiver, KnowledgePatch
 from app.models.knowledge import KnowledgeSource
-from app.services.eval import evidence
+from app.services.eval import evidence, news_evidence
 from app.services.eval.eval_scorer import (
     ALL_7_DIMENSIONS,
     DIMENSION_LABELS,
@@ -138,6 +138,7 @@ def _recompute_quality_score(db: Session, eval_set: EvalSet) -> dict[str, Any]:
         [_item_to_dict(it) for it in items],
         ac_ids=ac_ids,
         scope_profile=eval_set.scope_profile,
+        expected_impact_modules=refs.get("impact_modules"),
     )
     eval_set.quality_score = float(quality["total_score"])
     eval_set.quality_breakdown_json = json.dumps(quality, ensure_ascii=False)
@@ -152,12 +153,31 @@ def recompute_release_readiness(db: Session, eval_set: EvalSet) -> dict[str, Any
     waivers = list(
         db.scalars(select(EvalWaiver).where(EvalWaiver.eval_set_id == eval_set.id)).all()
     )
+    checked_files: dict[str, bool] = {}
     for item in items:
         if item.execution_outcome != "PASS" or item.review_action == "deleted":
             continue
         data = _loads(item.execution_summary_json, {})
         # Historical summaries could be submitted by a client, including spoofed run IDs.
         manual = item.execution_mode == "manual_only"
+        if not manual:
+            records = data.get("records", [])
+            if [r.get("client") for r in records] != _clients(item):
+                item.execution_outcome = "BLOCKED"
+            for row in records:
+                if row.get("outcome") != "PASS":
+                    item.execution_outcome = "BLOCKED"
+                    continue
+                if row.get("probe"):
+                    if not _verified_probe(item, row, data) or not news_evidence.artifacts_valid(
+                        eval_set, row, checked_files
+                    ):
+                        row.update(outcome="BLOCKED",reason="采集记录或截图校验失败，请复测")
+                        item.execution_outcome = "BLOCKED"
+                elif not row.get("run_id") or not evidence.supported_checks(_loads(item.oracle_json, {}).get("checks")):
+                    item.execution_outcome = "BLOCKED"
+            if item.execution_outcome == "BLOCKED":
+                item.execution_summary_json = json.dumps(data,ensure_ascii=False)
         if (manual and not data.get("history")) or (
             not manual and (not eval_set.eval_set_hash or data.get("verified_hash") != eval_set.eval_set_hash)
         ):
@@ -166,7 +186,7 @@ def recompute_release_readiness(db: Session, eval_set: EvalSet) -> dict[str, Any
         [_item_to_dict(it) for it in items],
         [_waiver_to_dict(w) for w in waivers],
     )
-    res["evidence_version"] = 1
+    res["evidence_version"] = 2
     if eval_set.eval_set_hash and _compute_eval_set_hash(eval_set, items) != eval_set.eval_set_hash:
         res["baseline_error"] = "冻结摘要与当前定义不符，请创建复测草稿"
         if res["release_verdict"] in {"GO", "CONDITIONAL_GO"}:
@@ -198,10 +218,7 @@ def _refresh_decisions(db: Session, rows: list[EvalSet]) -> None:
         (EvalWaiver.expires_at <= datetime.now(UTC)) | (EvalWaiver.waiver_type != "risk_waive"),
     )))
     for row in rows:
-        legacy = row.release_verdict in {"GO", "CONDITIONAL_GO"} and not _loads(
-            row.release_breakdown_json, {}
-        ).get("evidence_version")
-        if row.id in affected or legacy:
+        if row.id in affected or row.release_verdict in {"GO", "CONDITIONAL_GO"}:
             recompute_release_readiness(db, row)
 
 
@@ -298,8 +315,8 @@ def update_eval_item(
     propose_kb_patch: bool = False,
 ) -> dict[str, Any]:
     eval_set = _locked_set(db, project_id, eval_set_id)
-    if eval_set.scope_profile == "mobile_h5":
-        raise ValueError("固定的双端验收集不能修改")
+    if eval_set.scope_profile == "mobile_h5" or _loads(eval_set.source_refs_json, {}).get("required_stages"):
+        raise ValueError("固定的双端验收集或业务核验计划不能修改")
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止直接修改条目内容")
 
@@ -319,8 +336,12 @@ def update_eval_item(
     if is_hard_gate is not None:
         item.is_hard_gate = bool(is_hard_gate)
     if target_clients is not None:
+        if not set(_loads(eval_set.source_refs_json, {}).get("requested_clients", [])) <= set(target_clients):
+            raise ValueError("不能静默删除需求中的必测端，请重新生成")
         item.target_clients_json = json.dumps(target_clients, ensure_ascii=False)
     if oracle is not None:
+        if not evidence.supported_checks(oracle.get("checks")):
+            item.execution_mode = "manual_only"
         item.oracle_json = json.dumps(oracle, ensure_ascii=False)
     if review_action is not None and review_action in {"keep", "edited", "deleted", "added_by_human"}:
         item.review_action = review_action
@@ -373,8 +394,12 @@ def add_human_eval_item(
     eval_set = _locked_set(db, project_id, eval_set_id)
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止新增条目")
-    if eval_set.scope_profile == "mobile_h5":
+    if eval_set.scope_profile == "mobile_h5" or _loads(eval_set.source_refs_json, {}).get("required_stages"):
         raise ValueError("固定的双端验收集不能增加条目")
+    if execution_mode not in {"manual_only", "react_agent"}:
+        raise ValueError("请使用已绑定采集器的验收计划或人工核验")
+    if execution_mode == "react_agent" and not evidence.supported_checks(oracle_checks):
+        execution_mode = "manual_only"
     if dimension not in ALL_7_DIMENSIONS:
         raise ValueError(f"dimension 必须为 {ALL_7_DIMENSIONS} 之一")
 
@@ -447,6 +472,10 @@ def create_retest_draft(
     for old in items:
         new = EvalItem(eval_set_id=draft.id, **{key: getattr(old, key) for key in fields})
         if patch and old.id == revised_item:
+            if old.execution_mode == "news_evidence":
+                phase = _loads(old.executable_spec_json, {}).get("stage")
+                refs["required_stages"] = [s for s in refs["required_stages"] if s != phase]
+                draft.source_refs_json = json.dumps(refs,ensure_ascii=False)
             new.execution_mode = "manual_only"
             new.oracle_json = json.dumps({"expected": patch.proposed_content, "checks": []}, ensure_ascii=False)
             new.review_note = f"知识变更 #{patch.id} 已审核，新口径须重新核验"
@@ -458,9 +487,7 @@ def create_retest_draft(
 
 def _clients(item: EvalItem, extra: list[str] | None = None) -> list[str]:
     declared = _loads(item.target_clients_json, [])
-    if declared == ["api"]:
-        return ["api"]
-    clients = [v.strip() for v in [*declared, *(extra or [])] if v.strip() and v.strip() != "api"]
+    clients = [v.strip() for v in [*declared, *(extra or [])] if v.strip()]
     return list(dict.fromkeys(clients)) or ["desktop_chromium"]
 
 
@@ -478,6 +505,9 @@ def _launch(db: Session, es: EvalSet, it: EvalItem, client: str, user_id: int, a
             timeout_seconds=40, news=path == "/q/news",
         )
         result = evidence.probe_result(client, visit, oracle)
+        if not path and visit.get("final_url") and visit["final_url"].rstrip("/") != str(spec["url"]).rstrip("/"):
+            result["assertions"].append(evidence.check("目标页面",False,True))
+            result["outcome"]="FAIL"
         if path:
             extra, details = business_checks(visit, path, es.pack_slug)
             shots = store_screenshots(es.project_id, es.id, visit)
@@ -564,6 +594,23 @@ def approve_and_dispatch_eval_set(
 
         validate_plan(es, items)
         extras = []
+    refs = _loads(es.source_refs_json, {})
+    stages = refs.get("required_stages")
+    if refs.get("generation") in {"model", "rules"}:
+        for item in items:
+            if item.execution_mode == "manual_only":
+                continue
+            if not evidence.supported_checks(_loads(item.oracle_json, {}).get("checks")):
+                raise ValueError("未绑定可执行的业务断言，请转人工或重新生成")
+    if stages:
+        planned = [i for i in items if i.execution_mode == "news_evidence"]
+        if ([_loads(i.executable_spec_json,{}).get("stage") for i in planned] != stages
+                or any(_clients(i) != refs["requested_clients"] or not i.is_hard_gate for i in planned)
+                or not set(extras) <= set(refs["requested_clients"])):
+            raise ValueError("核验规则或目标端变化，请重新生成评测集")
+        extras = []
+    elif any(i.execution_mode == "news_evidence" for i in items):
+        raise ValueError("缺少业务核验来源")
     frozen = es.status == "approved_frozen"
     if frozen and (_compute_eval_set_hash(es, items) != es.eval_set_hash or any(
         _clients(it, extras) != _clients(it) for it in items if it.execution_mode != "manual_only"
@@ -592,14 +639,25 @@ def approve_and_dispatch_eval_set(
         return {**serialize_eval_set_detail(db, es), "dispatched_runs": []}
 
     dispatched: list[dict] = []
+    snapshot: dict = {}
+    if stages:
+        snapshot = news_evidence.collect(es, _loads(planned[0].executable_spec_json,{}), refs["requested_clients"])
     for it in auto:
         records: list[dict] = []
         for client in _clients(it):
             try:
-                result = _launch(db, es, it, client, user_id, async_mode)
+                if it.execution_mode == "news_evidence":
+                    result = news_evidence.record(snapshot, client, _loads(it.executable_spec_json, {}))
+                else:
+                    result = _launch(db, es, it, client, user_id, async_mode)
             except Exception as exc:
                 result = {"outcome": "BLOCKED", "reason": f"派发失败 ({type(exc).__name__})"}
             record = {"item_code": it.item_code, "client": client, **result}
+            if it.execution_mode == "news_evidence":
+                record["context"] = {"version":es.target_version,"environment":"test","set_hash":es.eval_set_hash,
+                                     "criterion":_loads(it.source_trace_json,{}).get("ac_ref")}
+            if result.get("probe"):
+                record["proof"] = news_evidence.digest([es.eval_set_hash, it.item_code, record])
             records.append(record)
             dispatched.append(record)
             _save_records(it, records, es.eval_set_hash)
@@ -641,14 +699,26 @@ def record_item_outcome(
     history = list(previous.get("history") or [])
     if not history and item.execution_outcome != "NOT_RUN":
         history.append({"outcome": item.execution_outcome, "note": previous.get("note"), "legacy": True})
-    entry = {"user_id": user_id, "recorded_at": datetime.now(UTC).isoformat(), "outcome": outcome, "note": note.strip()}
-    item.execution_summary_json = json.dumps({**entry, "history": [*history, entry]}, ensure_ascii=False)
-    item.execution_outcome = outcome
+    clients = _clients(item)
+    client = (summary or {}).get("client") or (clients[0] if len(clients) == 1 else None)
+    if client not in clients:
+        raise ValueError("必须指定本次实测的目标端")
+    entry = {"user_id": user_id, "client":client, "recorded_at": datetime.now(UTC).isoformat(), "outcome": outcome, "note": note.strip()}
+    history.append(entry)
+    latest = {h["client"]: h for h in history if h.get("client") in clients}
+    records = [latest.get(c, {"client": c, "outcome": "NOT_RUN"}) for c in clients]
+    item.execution_summary_json = json.dumps({**entry, "history": history, "records": records}, ensure_ascii=False)
+    item.execution_outcome = evidence.aggregate([r["outcome"] for r in records])
     db.flush()
     readiness = recompute_release_readiness(db, es)
     es.status = "running" if readiness["counts"]["NOT_RUN"] else "completed"
     db.flush()
     return serialize_eval_set_detail(db, es)
+
+
+def _verified_probe(item: EvalItem, row: dict, data: dict) -> bool:
+    payload = {k:v for k,v in row.items() if k != "proof"}
+    return row.get("proof") == news_evidence.digest([data.get("verified_hash"), item.item_code, payload])
 
 
 def _sync_records(it: EvalItem, runs: dict) -> list[dict]:
@@ -670,7 +740,7 @@ def _sync_records(it: EvalItem, runs: dict) -> list[dict]:
             row.pop("reason", None)
             row.pop("assertions", None)
             row.update(result)
-        elif not (row.get("probe") is True and row.get("assertions")):
+        elif not (row.get("probe") is True and row.get("assertions") and _verified_probe(it, row, summary)) :
             row.update(outcome="BLOCKED", reason=row.get("reason") or "目标端缺少独立运行证据")
         results.append(row)
     # Legacy IDs can prove a failure, but cannot supply missing client provenance for a pass.

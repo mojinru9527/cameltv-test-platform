@@ -80,6 +80,26 @@ describe('评测与知识审核操作', () => {
     expect((screen.getByText('批准冻结并自动多端执行') as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('分开显示业务核验矩阵、浏览器会话和证据覆盖', async () => {
+    const detail = {
+      id: 1, title: '四端核验', status: 'completed', quality_score: 89, release_verdict: 'NO_GO',
+      source_refs: { required_stages: ['initial'] }, quality_breakdown: { automatic_coverage: 100, manual_count: 0 },
+      release_breakdown: { coverage: { target_percent: 75, evidence_percent: 50, required: 4, verified: 2, unresolved: 1 } },
+      items: [{ id: 1, title: '首屏规则', execution_mode: 'news_evidence',
+        target_clients: ['api', 'desktop_chromium', 'android_real_chrome', 'ios_real_safari'],
+        execution_summary: { records: [
+          { client: 'desktop_chromium', business_outcome: 'PASS', session_outcome: 'FAIL', outcome: 'FAIL' },
+        ] } }],
+      ambiguities: [], exclusions: [], knowledge_patches: [],
+    }
+    api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
+    render(<EvalWorkbenchPanel packSlug="cameltv-sports" selectedClients={[]} />)
+    expect(await screen.findByText('业务核验矩阵')).toBeTruthy()
+    expect(screen.getByText('Web 会话 FAIL')).toBeTruthy()
+    expect(screen.getByText(/有效证据 2\/4/)).toBeTruthy()
+    expect(screen.getAllByText('未取证')).toHaveLength(3)
+  })
+
   it('真机验收固定双端，单独展示初次串栏和切回结果', async () => {
     const view = { ids: ['basketball111'], expected_ids: ['football'], mixed: ['basketball111'], placeholders: [], aggregate_match: true }
     api.get.mockResolvedValue([])

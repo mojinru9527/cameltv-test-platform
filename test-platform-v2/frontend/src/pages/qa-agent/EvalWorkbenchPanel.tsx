@@ -149,7 +149,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     if (!active) return
     setDispatching(true)
     try {
-      const targets = active.status === 'approved_frozen' || active.scope_profile === 'mobile_h5' ? [] : selectedClients
+      const targets = active.status === 'approved_frozen' || active.scope_profile === 'mobile_h5' || active.source_refs?.required_stages ? [] : selectedClients
       const updated = await approveAndDispatchEvalSet(active.id, {
         async_mode: true,
         client_override: targets.length === 1 && targets[0] !== 'desktop_chromium' ? targets[0] : undefined,
@@ -253,7 +253,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   }
 
   const qualityReady = active && active.quality_score >= 80 && !active.quality_breakdown?.missing_ac_ids?.length
-  const editablePlan = active?.status === 'in_review' && active.scope_profile !== 'mobile_h5'
+  const editablePlan = active?.status === 'in_review' && active.scope_profile !== 'mobile_h5' && !active.source_refs?.required_stages
   const activeItems = (active?.items || []).filter((it) => it.review_action !== 'deleted')
 
   return (
@@ -266,7 +266,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
               资深测评师工作台（7 维评测集 · 双层打分 · 风险豁免 · 知识库演进）
             </CardTitle>
             <CardDescription>
-              输入新需求，结合版本化知识库生成可审核、可冻结的 7 维评测集；人工确认后一键自动派发多端执行
+              输入需求后先核对验收规则和必测端。可自动验证的规则按端取证，缺少依据的规则保留人工核验。
             </CardDescription>
           </div>
           <Button type="button" size="sm" variant="outline" onClick={() => void loadHistory()}>
@@ -345,6 +345,9 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     {active.quality_score} / 100
                   </Badge>
                 </div>
+                {active.quality_breakdown?.automatic_coverage != null && <p className="text-xs text-muted-foreground">
+                  需求覆盖 {percent(active.quality_breakdown.requirement_coverage)} · 自动核验 {percent(active.quality_breakdown.automatic_coverage)} · 人工核验 {active.quality_breakdown.manual_count} 项
+                </p>}
                 {!qualityReady && <p className="text-xs text-destructive">质量分须达到 80 且覆盖全部验收点才能冻结。</p>}
                 {active.quality_breakdown?.deductions && active.quality_breakdown.deductions.length > 0 ? (
                   <div className="text-[11px] text-muted-foreground space-y-0.5">
@@ -370,6 +373,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     )}
                   </div>
                 </div>
+                {active.release_breakdown?.coverage && <Coverage detail={active} />}
                 {active.release_breakdown?.baseline_error && <p className="text-xs text-destructive">{active.release_breakdown.baseline_error}</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   <span>
@@ -636,6 +640,56 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   )
 }
 
+const channelNames: Record<string, string> = { api: 'API', desktop_chromium: 'Web', android_real_chrome: 'Android', ios_real_safari: 'iOS' }
+const percent = (value?: number | null) => value == null ? '未测' : value + '%'
+
+function Coverage({ detail }: { detail: EvalSetDetail }) {
+  const coverage = detail.release_breakdown.coverage
+  if (!coverage) return null
+  const items = detail.items.filter(i => i.review_action !== 'deleted' && i.execution_mode !== 'manual_only')
+  const clients = [...new Set(items.flatMap(i => i.target_clients))]
+  return (
+    <div className="space-y-2 text-xs">
+      <p>目标覆盖 {percent(coverage.target_percent)} · 有效证据 {coverage.verified}/{coverage.required}（{percent(coverage.evidence_percent)}） · 已测通过率 {percent(coverage.tested_pass_percent)} · 未解决 {coverage.unresolved} 项</p>
+      <p className="text-muted-foreground">未测维度不计分。人工项单独记录，业务判断和浏览器会话异常共同影响放行。</p>
+      {detail.release_breakdown.dimensions && <p>
+        {Object.entries(detail.release_breakdown.dimensions).map(([key, value]) => (
+          <span className="mr-3" key={key}>
+            {({ functional_correctness: '功能', mobile_ux_compatibility: '体验', regression_stability: '回归', evidence_completeness: '证据' } as Record<string, string>)[key] ?? key}
+            {value.score == null ? ' 未测' : ' ' + value.score + '/' + value.max}
+          </span>
+        ))}
+      </p>}
+      {!!clients.length && <div className="overflow-x-auto">
+        <table className="w-full text-left">
+          <caption className="text-left font-medium">业务核验矩阵</caption>
+          <thead><tr><th scope="col" className="py-2">验收规则</th>{clients.map(c => <th scope="col" key={c}>{channelNames[c] ?? c}</th>)}</tr></thead>
+          <tbody>{items.map(item => (
+            <tr key={item.id} className="border-t">
+              <th scope="row" className="min-w-32 py-2 font-normal">{item.title}</th>
+              {clients.map(client => {
+                const row = item.execution_summary?.records?.find(r => r.client === client)
+                const status = row?.business_outcome ?? row?.outcome
+                return <td className="px-1" key={client}>
+                  {!item.target_clients.includes(client) ? '不适用' : !row ? '未取证' : (
+                    <a className={status === 'FAIL' ? 'text-destructive underline' : 'underline'} href={'#eval-' + item.id + '-' + client}>
+                      {status}
+                    </a>
+                  )}
+                </td>
+              })}
+            </tr>
+          ))}</tbody>
+        </table>
+        {clients.map(c => {
+          const session = items.flatMap(i => i.execution_summary?.records ?? []).find(r => r.client === c && r.session_outcome)
+          return session && <span className="mr-3" key={c}>{channelNames[c] ?? c} 会话 {session.session_outcome}</span>
+        })}
+      </div>}
+    </div>
+  )
+}
+
 async function downloadShot(setId: number, digest: string) {
   try {
     const blob = await getEvalScreenshot(setId, digest)
@@ -656,13 +710,15 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
   return (
     <div className="space-y-1 break-words">
       {records.map((row, index) => (
-        <details key={index} className="rounded border px-2 py-1">
+        <details id={'eval-' + item.id + '-' + row.client} key={index} className="rounded border px-2 py-1">
           <summary className="cursor-pointer">
             {row.client} · {row.outcome ?? '待核验'} {row.reason} {row.run_id && ' · Run ' + row.run_id}
           </summary>
           {row.device && (
             <div className="my-2 space-y-1.5 text-xs">
-              <p>{row.device.model} · 宽度 {row.device.width ?? '未知'} px · 可见区待加载图片 {row.device.pending_images ?? '未知'} · 已取消请求 {row.device.cancelled ?? '未知'}</p>
+              {row.business_outcome && <p>业务 {row.business_outcome} {row.session_outcome && ' · 会话 ' + row.session_outcome}</p>}
+              {row.device.requests?.map((r, n) => <p className="break-all" key={n}>{r.path} · {r.node} · {r.query_sport} · HTTP {r.status ?? '未取证'} · SHA-256 {r.sha256 ?? '缺失'}</p>)}
+              {!row.device.requests && <p>{row.device.model} · 宽度 {row.device.width ?? '未知'} px · 可见区待加载图片 {row.device.pending_images ?? '未知'} · 已取消请求 {row.device.cancelled ?? '未知'}</p>}
               {!!row.device.pending_hosts?.length && <p>待加载图片域名 · {row.device.pending_hosts.join('、')}</p>}
               {Object.entries(row.device.screenshots ?? {}).map(([phase, digest]) => (
                 <Button key={phase} type="button" size="sm" variant="outline" onClick={() => void downloadShot(item.eval_set_id, digest)}>
@@ -690,7 +746,7 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
           )}
           {row.assertions?.map((check, i) => (
             <p key={i} className="mt-1">
-              {check.status} · {check.check} · 预期 {String(check.expected)} · 实测 {check.actual == null ? '缺少证据' : String(check.actual)}
+              {check.phase && shotLabels[check.phase] + ' · '}{check.status} · {check.check} · 预期 {String(check.expected)} · 实测 {check.actual == null ? '缺少证据' : String(check.actual)}
             </p>
           ))}
         </details>
@@ -699,7 +755,7 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
         <details>
           <summary className="cursor-pointer">人工核验历史（{history.length}）</summary>
           {history.map((entry, i) => (
-            <p key={i}>{entry.recorded_at && new Date(entry.recorded_at).toLocaleString()} · {entry.user_id ? '用户 #' + entry.user_id : '旧记录'} · {entry.outcome} · {entry.note}</p>
+            <p key={i}>{entry.recorded_at && new Date(entry.recorded_at).toLocaleString()} · {entry.user_id ? '用户 #' + entry.user_id : '旧记录'} · {entry.client && (channelNames[entry.client] ?? entry.client) + ' · '}{entry.outcome} · {entry.note}</p>
           ))}
         </details>
       )}
@@ -716,13 +772,18 @@ function ManualResult({ item, editable, onSaved }: {
   const [saving, setSaving] = useState(false)
   const [outcome, setOutcome] = useState<ManualOutcome | null>(null)
   const [note, setNote] = useState('')
+  const [channel, setChannel] = useState('')
+  const multi = item.target_clients.length > 1
   const savedNote = item.execution_summary?.note
 
   const save = async () => {
     if (!outcome || !note.trim() || saving) return
     setSaving(true)
     try {
-      const detail = await recordManualOutcome(item.eval_set_id, item.id, outcome, note.trim())
+      const detail = await recordManualOutcome(item.eval_set_id, item.id, outcome, note.trim(), multi ? channel : undefined)
+      setChannel('')
+      setNote('')
+      setOutcome(null)
       onSaved(detail)
       setOpen(false)
       toast.success(`已保存人工结果，放行结论为 ${detail.release_verdict}`)
@@ -738,6 +799,10 @@ function ManualResult({ item, editable, onSaved }: {
       {typeof savedNote === 'string' && savedNote && <p className="break-words">实测记录：{savedNote}</p>}
       {editable && (open ? (
         <div className="flex flex-wrap gap-2 items-center">
+          {multi && <Select value={channel} onValueChange={setChannel} disabled={saving}>
+            <SelectTrigger aria-label="实测目标端" className="w-40"><SelectValue placeholder="选择实测目标端" /></SelectTrigger>
+            <SelectContent>{item.target_clients.map(c => <SelectItem value={c} key={c}>{channelNames[c] ?? c}</SelectItem>)}</SelectContent>
+          </Select>}
           <div role="group" aria-label="人工执行结果" className="flex flex-wrap gap-1">
             {([['PASS', '通过'], ['FAIL', '失败'], ['BLOCKED', '阻塞']] as const)
               .map(([value, label]) => (
@@ -749,7 +814,7 @@ function ManualResult({ item, editable, onSaved }: {
           </div>
           <Input aria-label="实测记录" required placeholder="实际表现或证据链接（必填）" disabled={saving}
             className="min-w-[160px] flex-1" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-          <Button type="button" size="sm" disabled={!outcome || !note.trim() || saving} onClick={() => void save()}>
+          <Button type="button" size="sm" disabled={!outcome || !note.trim() || saving || (multi && !channel)} onClick={() => void save()}>
             {saving ? '保存中…' : '保存结果'}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>取消</Button>
