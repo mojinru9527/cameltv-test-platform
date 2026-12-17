@@ -265,6 +265,7 @@ def test_eval_mobile_probe_desktop_no_fake_pass_and_multi_client_sync(db_session
         target_version="15.0.0",
         scope_profile="lite",
         status="in_review",
+        quality_score=95,
     )
     db_session.add(es)
     db_session.flush()

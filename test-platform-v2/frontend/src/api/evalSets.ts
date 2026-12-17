@@ -19,7 +19,14 @@ export interface EvalItemRecord {
   review_note: string
   latest_run_id?: string | null
   execution_outcome: string
-  execution_summary: Record<string, unknown>
+  execution_summary: {
+    note?: string
+    history?: Array<{ user_id?: number; recorded_at?: string; outcome: string; note?: string }>
+    records?: Array<{
+      client: string; run_id?: string; outcome?: string; reason?: string
+      assertions?: Array<{ check: string; expected: unknown; actual: unknown; status: string }>
+    }>
+  }
 }
 
 export interface EvalWaiverRecord {
@@ -61,6 +68,7 @@ export interface EvalSetDetail {
   quality_breakdown: {
     total_score?: number
     passed_threshold?: boolean
+    missing_ac_ids?: string[]
     deductions?: string[]
     dimensions?: Record<string, { score: number; max: number }>
   }
@@ -71,6 +79,7 @@ export interface EvalSetDetail {
   release_breakdown: {
     release_score?: number
     release_verdict?: string
+    baseline_error?: string
     hard_gate_failures?: string[]
     waived_items?: string[]
     counts?: Record<string, number>
@@ -119,12 +128,17 @@ export function updateEvalItem(
   payload: {
     title?: string
     priority?: 'P0' | 'P1' | 'P2'
+    execution_mode?: 'manual_only'
     review_action?: 'keep' | 'edited' | 'deleted'
     review_note?: string
     propose_kb_patch?: boolean
   },
 ): Promise<EvalSetDetail> {
   return client.patch(`/eval-sets/${evalSetId}/items/${itemId}`, payload)
+}
+
+export function createRetest(setId: number): Promise<EvalSetDetail> {
+  return client.post('/eval-sets/' + setId + '/retest')
 }
 
 export function approveAndDispatchEvalSet(
@@ -144,6 +158,7 @@ export function addEvalItem(
     target_clients?: string[]
     execution_mode?: 'manual_only' | 'react_agent'
     oracle_expected: string
+    oracle_checks?: string[]
     propose_kb_patch?: boolean
   },
 ): Promise<EvalSetDetail> {
@@ -169,7 +184,7 @@ export function waiveEvalItem(
   return client.post(`/eval-sets/${evalSetId}/items/${itemId}/waive`, payload)
 }
 
-export type ManualOutcome = 'PASS' | 'FAIL' | 'BLOCKED' | 'NOT_RUN'
+export type ManualOutcome = 'PASS' | 'FAIL' | 'BLOCKED'
 
 export function recordManualOutcome(
   setId: number, itemId: number, outcome: ManualOutcome, note: string,
@@ -186,6 +201,6 @@ export function listKnowledgePatches(
 export function applyKnowledgePatch(
   patchId: number,
   decision: 'apply' | 'reject' = 'apply',
-): Promise<{ patch: KnowledgePatchRecord; kb_result: unknown }> {
+): Promise<{ patch: KnowledgePatchRecord; kb_result: unknown; retest_eval_set_id?: number | null }> {
   return client.post(`/knowledge/patches/${patchId}/apply`, { decision })
 }

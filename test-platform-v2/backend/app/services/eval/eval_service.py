@@ -6,11 +6,13 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.models.eval_set import EvalItem, EvalSet, EvalWaiver, KnowledgePatch
 from app.models.knowledge import KnowledgeSource
+from app.services.eval import evidence
 from app.services.eval.eval_scorer import (
     ALL_7_DIMENSIONS,
     DIMENSION_LABELS,
@@ -93,6 +95,13 @@ def _patch_to_dict(p: KnowledgePatch) -> dict[str, Any]:
 def _compute_eval_set_hash(eval_set: EvalSet, items: list[EvalItem]) -> str:
     canonical = {
         "eval_set_id": eval_set.id,
+        "project_id": eval_set.project_id,
+        "version_task_id": eval_set.version_task_id,
+        "environment": "test",
+        "approved_by": eval_set.approved_by,
+        "source_refs": _loads(eval_set.source_refs_json, {}),
+        "ambiguities": _loads(eval_set.ambiguities_json, []),
+        "exclusions": _loads(eval_set.exclusions_json, []),
         "pack_slug": eval_set.pack_slug,
         "target_version": eval_set.target_version,
         "scope_profile": eval_set.scope_profile,
@@ -104,6 +113,8 @@ def _compute_eval_set_hash(eval_set: EvalSet, items: list[EvalItem]) -> str:
                 "hard": bool(it.is_hard_gate),
                 "title": it.title,
                 "clients": _loads(it.target_clients_json, []),
+                "preconditions": it.preconditions,
+                "source_trace": _loads(it.source_trace_json, {}),
                 "mode": it.execution_mode,
                 "spec": _loads(it.executable_spec_json, {}),
                 "oracle": _loads(it.oracle_json, {}),
@@ -141,10 +152,25 @@ def recompute_release_readiness(db: Session, eval_set: EvalSet) -> dict[str, Any
     waivers = list(
         db.scalars(select(EvalWaiver).where(EvalWaiver.eval_set_id == eval_set.id)).all()
     )
+    for item in items:
+        if item.execution_outcome != "PASS" or item.review_action == "deleted":
+            continue
+        data = _loads(item.execution_summary_json, {})
+        # Historical summaries could be submitted by a client, including spoofed run IDs.
+        manual = item.execution_mode == "manual_only"
+        if (manual and not data.get("history")) or (
+            not manual and (not eval_set.eval_set_hash or data.get("verified_hash") != eval_set.eval_set_hash)
+        ):
+            item.execution_outcome = "BLOCKED"
     res = score_release_readiness(
         [_item_to_dict(it) for it in items],
         [_waiver_to_dict(w) for w in waivers],
     )
+    res["evidence_version"] = 1
+    if eval_set.eval_set_hash and _compute_eval_set_hash(eval_set, items) != eval_set.eval_set_hash:
+        res["baseline_error"] = "冻结摘要与当前定义不符，请创建复测草稿"
+        if res["release_verdict"] in {"GO", "CONDITIONAL_GO"}:
+            res["release_verdict"] = "BLOCKED"
     # Auto-mark expired waivers in DB
     expired_ids = set(res.get("expired_waiver_ids") or [])
     if expired_ids:
@@ -163,7 +189,24 @@ def recompute_release_readiness(db: Session, eval_set: EvalSet) -> dict[str, Any
     return res
 
 
+def _refresh_decisions(db: Session, rows: list[EvalSet]) -> None:
+    if not rows:
+        return
+    affected = set(db.scalars(select(EvalWaiver.eval_set_id).where(
+        EvalWaiver.eval_set_id.in_([row.id for row in rows]),
+        EvalWaiver.status == "active",
+        (EvalWaiver.expires_at <= datetime.now(UTC)) | (EvalWaiver.waiver_type != "risk_waive"),
+    )))
+    for row in rows:
+        legacy = row.release_verdict in {"GO", "CONDITIONAL_GO"} and not _loads(
+            row.release_breakdown_json, {}
+        ).get("evidence_version")
+        if row.id in affected or legacy:
+            recompute_release_readiness(db, row)
+
+
 def serialize_eval_set_detail(db: Session, eval_set: EvalSet) -> dict[str, Any]:
+    _refresh_decisions(db, [eval_set])
     items = list(
         db.scalars(select(EvalItem).where(EvalItem.eval_set_id == eval_set.id).order_by(EvalItem.id.asc())).all()
     )
@@ -213,6 +256,7 @@ def list_eval_sets(db: Session, project_id: int, *, limit: int = 30) -> list[dic
             .limit(max(1, min(limit, 100)))
         ).all()
     )
+    _refresh_decisions(db, rows)
     return [
         {
             "id": r.id,
@@ -247,21 +291,25 @@ def update_eval_item(
     priority: str | None = None,
     is_hard_gate: bool | None = None,
     target_clients: list[str] | None = None,
+    execution_mode: str | None = None,
     oracle: dict[str, Any] | None = None,
     review_action: str | None = None,
     review_note: str | None = None,
     propose_kb_patch: bool = False,
 ) -> dict[str, Any]:
-    eval_set = db.get(EvalSet, eval_set_id)
-    if eval_set is None or int(eval_set.project_id) != int(project_id):
-        raise LookupError(f"评测集 #{eval_set_id} 不存在")
+    eval_set = _locked_set(db, project_id, eval_set_id)
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止直接修改条目内容")
 
-    item = db.get(EvalItem, item_id)
+    item = db.get(EvalItem, item_id, populate_existing=True)
     if item is None or int(item.eval_set_id) != int(eval_set_id):
         raise LookupError(f"评测项 #{item_id} 不存在")
 
+    if execution_mode is not None:
+        if execution_mode != "manual_only":
+            raise ValueError("审核时仅支持转为人工核验")
+        item.execution_mode = execution_mode
+        item.review_action = "edited"
     if title is not None:
         item.title = title.strip()[:240]
     if priority is not None and priority in {"P0", "P1", "P2"}:
@@ -320,9 +368,7 @@ def add_human_eval_item(
     oracle_checks: list[str] | None = None,
     propose_kb_patch: bool = False,
 ) -> dict[str, Any]:
-    eval_set = db.get(EvalSet, eval_set_id)
-    if eval_set is None or int(eval_set.project_id) != int(project_id):
-        raise LookupError(f"评测集 #{eval_set_id} 不存在")
+    eval_set = _locked_set(db, project_id, eval_set_id)
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止新增条目")
     if dimension not in ALL_7_DIMENSIONS:
@@ -367,6 +413,99 @@ def add_human_eval_item(
     return serialize_eval_set_detail(db, eval_set)
 
 
+def create_retest_draft(
+    db: Session, project_id: int, eval_set_id: int, *, user_id: int,
+    revised_item: int | None = None, patch: KnowledgePatch | None = None,
+) -> dict[str, Any]:
+    """Copy definitions only. A changed prose oracle must be checked by a human."""
+    source = _locked_set(db, project_id, eval_set_id)
+    if source.status not in {"completed", "running", "approved_frozen"}:
+        raise ValueError("只能从已冻结的评测集创建复测草稿")
+    refs = _loads(source.source_refs_json, {})
+    refs.update(parent_eval_set_id=source.id, parent_hash=source.eval_set_hash,
+                revision_patch_id=patch.id if patch else None)
+    draft = EvalSet(
+        project_id=project_id, pack_slug=source.pack_slug, version_task_id=source.version_task_id,
+        title=f"复测 #{source.id} · {source.title}"[:240], target_version=source.target_version,
+        scope_profile=source.scope_profile, created_by=user_id, ambiguities_json=source.ambiguities_json,
+        exclusions_json=source.exclusions_json, source_refs_json=json.dumps(refs, ensure_ascii=False),
+    )
+    db.add(draft)
+    db.flush()
+    fields = ("item_code", "dimension", "priority", "is_hard_gate", "title", "source_trace_json",
+              "preconditions", "target_clients_json", "execution_mode", "executable_spec_json", "oracle_json")
+    items = list(db.scalars(select(EvalItem).where(
+        EvalItem.eval_set_id == source.id, EvalItem.review_action != "deleted",
+    ).order_by(EvalItem.id)))
+    if revised_item is not None and not any(it.id == revised_item for it in items):
+        raise ValueError("无法关联口径变更的原始条目")
+    for old in items:
+        new = EvalItem(eval_set_id=draft.id, **{key: getattr(old, key) for key in fields})
+        if patch and old.id == revised_item:
+            new.execution_mode = "manual_only"
+            new.oracle_json = json.dumps({"expected": patch.proposed_content, "checks": []}, ensure_ascii=False)
+            new.review_note = f"知识变更 #{patch.id} 已审核，新口径须重新核验"
+        db.add(new)
+    db.flush()
+    _recompute_quality_score(db, draft)
+    return serialize_eval_set_detail(db, draft)
+
+
+def _clients(item: EvalItem, extra: list[str] | None = None) -> list[str]:
+    declared = _loads(item.target_clients_json, [])
+    if declared == ["api"]:
+        return ["api"]
+    clients = [v.strip() for v in [*declared, *(extra or [])] if v.strip() and v.strip() != "api"]
+    return list(dict.fromkeys(clients)) or ["desktop_chromium"]
+
+
+def _launch(db: Session, es: EvalSet, it: EvalItem, client: str, user_id: int, async_mode: bool) -> dict:
+    from app.qa_agent import mobile_devices, service as qa_service
+
+    spec = _loads(it.executable_spec_json, {})
+    oracle = _loads(it.oracle_json, {})
+    if it.execution_mode == "mobile_probe":
+        visit = mobile_devices.visit_browser_on_client(
+            str(spec["url"]), client_target=client, owner=f"eval:{es.id}:{it.id}", timeout_seconds=25,
+        )
+        return {**evidence.probe_result(client, visit, oracle), "probe": True}
+    target = "desktop_chromium" if client == "api" else client
+    if it.execution_mode == "suite_step":
+        run = qa_service.launch_suite_run(
+            db, project_id=es.project_id, user_id=user_id, pack_slug=es.pack_slug,
+            suite_id=str(spec["suite_id"]), mode="eval_set", async_mode=async_mode,
+            extra_vars={"client_target": target, "eval_set_id": str(es.id)},
+        )
+    elif it.execution_mode == "react_agent":
+        instruction = (f"{spec.get('instruction') or it.title}\n前置条件：{it.preconditions}\n"
+                       f"验收标准：{json.dumps(oracle, ensure_ascii=False)}")
+        run = qa_service.launch_agent_task(
+            db, project_id=es.project_id, user_id=user_id, pack_slug=es.pack_slug,
+            instruction=instruction, environment="test", async_mode=async_mode, client_target=target,
+        )
+    else:
+        raise ValueError("未知执行方式")
+    if not run.get("id"):
+        return {"outcome": "BLOCKED", "reason": "派发未返回运行编号"}
+    return {"run_id": str(run["id"]), "outcome": "NOT_RUN"}
+
+
+def _save_records(it: EvalItem, records: list[dict], digest: str) -> None:
+    ids = [r["run_id"] for r in records if r.get("run_id")]
+    it.latest_run_id = ids[-1] if ids else None
+    it.execution_summary_json = json.dumps({
+        "clients": _clients(it), "records": records, "run_ids": ids, "verified_hash": digest,
+    }, ensure_ascii=False)
+
+
+def _locked_set(db: Session, project_id: int, eval_set_id: int) -> EvalSet:
+    db.flush()
+    row = db.get(EvalSet, eval_set_id, with_for_update=True, populate_existing=True)
+    if row is None or row.project_id != project_id:
+        raise LookupError(f"评测集 #{eval_set_id} 不存在")
+    return row
+
+
 def approve_and_dispatch_eval_set(
     db: Session,
     project_id: int,
@@ -378,144 +517,69 @@ def approve_and_dispatch_eval_set(
     client_targets: list[str] | None = None,
     dry_run_dispatch: bool = False,
 ) -> dict[str, Any]:
-    """Approve, freeze eval_set_hash, and automatically dispatch active items to QA Agent / mobile devices."""
-    eval_set = db.get(EvalSet, eval_set_id)
-    if eval_set is None or int(eval_set.project_id) != int(project_id):
-        raise LookupError(f"评测集 #{eval_set_id} 不存在")
-
-    items = list(
-        db.scalars(select(EvalItem).where(EvalItem.eval_set_id == eval_set.id).order_by(EvalItem.id.asc())).all()
-    )
-    active_items = [it for it in items if it.review_action != "deleted"]
-    if not active_items:
+    es = _locked_set(db, project_id, eval_set_id)
+    if es.status in {"running", "completed"} or (es.status == "approved_frozen" and dry_run_dispatch):
+        return {**serialize_eval_set_detail(db, es), "dispatched_runs": []}
+    if es.status not in {"in_review", "approved_frozen"}:
+        raise ValueError("当前状态不允许批准派发")
+    items = list(db.scalars(select(EvalItem).where(
+        EvalItem.eval_set_id == es.id, EvalItem.review_action != "deleted",
+    ).order_by(EvalItem.id).execution_options(populate_existing=True)))
+    if not items:
         raise ValueError("评测集内没有有效的评测项，无法批准派发")
+    if not 80 <= es.quality_score <= 100 or _loads(es.quality_breakdown_json, {}).get("missing_ac_ids"):
+        raise ValueError("冻结要求质量分至少 80 且覆盖全部验收条件")
+    extras = client_targets or ([client_override] if client_override else [])
+    frozen = es.status == "approved_frozen"
+    if frozen and (_compute_eval_set_hash(es, items) != es.eval_set_hash or any(
+        _clients(it, extras) != _clients(it) for it in items if it.execution_mode != "manual_only"
+    )):
+        raise ValueError("冻结内容或目标端已变化，请创建新评测集")
 
-    eval_set.eval_set_hash = _compute_eval_set_hash(eval_set, items)
-    eval_set.approved_by = user_id
-    eval_set.approved_at = datetime.now(UTC)
-    eval_set.status = "approved_frozen" if dry_run_dispatch else "running"
-
-    dispatched_runs: list[dict[str, Any]] = []
-    if not dry_run_dispatch:
-        from app.qa_agent import mobile_devices, service as qa_service
-
-        for it in active_items:
-            if it.execution_mode == "manual_only":
-                continue
-            spec = _loads(it.executable_spec_json, {})
-            item_clients = [c for c in _loads(it.target_clients_json, ["desktop_chromium"]) if c and c != "api"]
-            if client_targets:
-                resolved_clients = [c.strip() for c in client_targets if str(c or "").strip()]
-            elif client_override:
-                resolved_clients = [client_override.strip()]
-            else:
-                resolved_clients = item_clients or ["desktop_chromium"]
-            dedup_clients = list(dict.fromkeys(resolved_clients)) or ["desktop_chromium"]
-
-            item_run_ids: list[str] = []
-            item_outcomes: list[str] = []
-            item_client_records: list[dict[str, Any]] = []
-
-            for chosen_client in dedup_clients:
-                try:
-                    if it.execution_mode == "suite_step" and spec.get("suite_id"):
-                        run = qa_service.launch_suite_run(
-                            db,
-                            project_id=project_id,
-                            user_id=user_id,
-                            pack_slug=eval_set.pack_slug,
-                            suite_id=str(spec["suite_id"]),
-                            mode="eval_set",
-                            async_mode=async_mode,
-                            extra_vars={"client_target": chosen_client, "eval_set_id": str(eval_set.id)},
-                        )
-                        rid = str(run.get("id") or "")
-                        if rid:
-                            item_run_ids.append(rid)
-                        if not async_mode:
-                            item_outcomes.append(str(run.get("outcome") or "BLOCKED"))
-                        rec: dict[str, Any] = {"item_code": it.item_code, "run_id": rid, "client": chosen_client}
-                        item_client_records.append(rec)
-                        dispatched_runs.append(rec)
-                    elif it.execution_mode == "mobile_probe" and spec.get("url"):
-                        if chosen_client != "desktop_chromium":
-                            probe = mobile_devices.probe_device(chosen_client, test_url=str(spec["url"]))
-                            probe_ok = bool(probe.get("ok"))
-                            outcome = "PASS" if probe_ok else "BLOCKED"
-                        else:
-                            visit = mobile_devices.visit_browser_on_client(
-                                str(spec["url"]),
-                                client_target="desktop_chromium",
-                                owner=f"eval:{eval_set.id}:{it.id}",
-                                timeout_seconds=25,
-                            )
-                            http_status = int(visit.get("http_status") or 0)
-                            failed_reqs = list(visit.get("failed_requests") or [])
-                            console_errs = list(visit.get("console_errors") or [])
-                            probe_ok = 200 <= http_status < 400 and not failed_reqs
-                            outcome = "PASS" if probe_ok else ("FAIL" if http_status >= 400 or failed_reqs else "BLOCKED")
-                            probe = {
-                                "ok": probe_ok,
-                                "client": "desktop_chromium",
-                                "http_status": http_status,
-                                "final_url": visit.get("final_url") or str(spec["url"]),
-                                "failed_request_count": len(failed_reqs),
-                                "console_error_count": len(console_errs),
-                            }
-                        item_outcomes.append(outcome)
-                        rec = {"item_code": it.item_code, "probe_ok": probe_ok, "outcome": outcome, "client": chosen_client, "probe": probe}
-                        item_client_records.append(rec)
-                        dispatched_runs.append({"item_code": it.item_code, "probe_ok": probe_ok, "client": chosen_client})
-                    else:
-                        instr = str(spec.get("instruction") or it.title)
-                        run = qa_service.launch_agent_task(
-                            db,
-                            project_id=project_id,
-                            user_id=user_id,
-                            pack_slug=eval_set.pack_slug,
-                            instruction=instr,
-                            environment="test",
-                            async_mode=async_mode,
-                            client_target=chosen_client,
-                        )
-                        rid = str(run.get("id") or "")
-                        if rid:
-                            item_run_ids.append(rid)
-                        if not async_mode:
-                            item_outcomes.append(str(run.get("outcome") or "BLOCKED"))
-                        rec = {"item_code": it.item_code, "run_id": rid, "client": chosen_client}
-                        item_client_records.append(rec)
-                        dispatched_runs.append(rec)
-                except Exception as exc:
-                    item_outcomes.append("BLOCKED")
-                    item_client_records.append({"item_code": it.item_code, "client": chosen_client, "error": str(exc)[:300]})
-
-            if item_run_ids:
-                it.latest_run_id = item_run_ids[-1]
-            if item_outcomes:
-                if "FAIL" in item_outcomes:
-                    it.execution_outcome = "FAIL"
-                elif "BLOCKED" in item_outcomes:
-                    it.execution_outcome = "BLOCKED"
-                else:
-                    it.execution_outcome = "PASS"
-            it.execution_summary_json = json.dumps(
-                {
-                    "run_ids": item_run_ids,
-                    "clients": dedup_clients,
-                    "records": item_client_records,
-                },
-                ensure_ascii=False,
-            )
-
-        if not async_mode:
-            eval_set.status = "completed"
-        recompute_release_readiness(db, eval_set)
-
+    # Claim once, before any launcher (which can commit its own transaction).
+    state = "approved_frozen" if dry_run_dispatch else "running"
+    claimed = db.execute(update(EvalSet).where(
+        EvalSet.id == es.id, EvalSet.status == es.status,
+    ).values(status=state).execution_options(synchronize_session=False))
+    db.refresh(es)
+    if not isinstance(claimed, CursorResult) or claimed.rowcount != 1:
+        return {**serialize_eval_set_detail(db, es), "dispatched_runs": []}
+    auto = [it for it in items if it.execution_mode != "manual_only"]
+    if not frozen:
+        for it in auto:
+            original = _loads(it.target_clients_json, [])
+            targets = list(dict.fromkeys((["api"] if "api" in original else []) + _clients(it, extras)))
+            it.target_clients_json = json.dumps(targets, ensure_ascii=False)
+        es.approved_by = user_id
+        es.approved_at = datetime.now(UTC)
+        es.eval_set_hash = _compute_eval_set_hash(es, items)
     db.flush()
-    detail = serialize_eval_set_detail(db, eval_set)
-    detail["dispatched_runs"] = dispatched_runs
-    return detail
+    if dry_run_dispatch:
+        return {**serialize_eval_set_detail(db, es), "dispatched_runs": []}
+
+    dispatched: list[dict] = []
+    for it in auto:
+        records: list[dict] = []
+        for client in _clients(it):
+            try:
+                result = _launch(db, es, it, client, user_id, async_mode)
+            except Exception as exc:
+                result = {"outcome": "BLOCKED", "reason": f"派发失败 ({type(exc).__name__})"}
+            record = {"item_code": it.item_code, "client": client, **result}
+            records.append(record)
+            dispatched.append(record)
+            _save_records(it, records, es.eval_set_hash)
+            db.flush()
+        it.execution_outcome = evidence.aggregate([r["outcome"] for r in records])
+    db.flush()
+    if not async_mode:
+        detail = sync_eval_set_runs(db, project_id, es.id)
+    else:
+        readiness = recompute_release_readiness(db, es)
+        if not readiness["counts"]["NOT_RUN"] and not any(r.get("run_id") for r in dispatched):
+            es.status = "completed"
+        detail = serialize_eval_set_detail(db, es)
+    return {**detail, "dispatched_runs": dispatched}
 
 
 def record_item_outcome(
@@ -524,151 +588,122 @@ def record_item_outcome(
     eval_set_id: int,
     item_id: int,
     *,
+    user_id: int,
     outcome: str,
     run_id: str | None = None,
     summary: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    eval_set = db.get(EvalSet, eval_set_id)
-    if eval_set is None or int(eval_set.project_id) != int(project_id):
-        raise LookupError(f"评测集 #{eval_set_id} 不存在")
-    item = db.get(EvalItem, item_id)
-    if item is None or int(item.eval_set_id) != int(eval_set_id):
+    es = _locked_set(db, project_id, eval_set_id)
+    item = db.get(EvalItem, item_id, populate_existing=True)
+    if item is None or item.eval_set_id != es.id:
         raise LookupError(f"评测项 #{item_id} 不存在")
-    if outcome not in {"PASS", "FAIL", "BLOCKED", "NOT_RUN"}:
-        raise ValueError("outcome 必须为 PASS / FAIL / BLOCKED / NOT_RUN")
-
+    if (es.status not in {"running", "completed"} or item.execution_mode != "manual_only"
+            or item.review_action == "deleted" or run_id is not None or item.execution_outcome == "WAIVED_FAIL"):
+        raise ValueError("只能回填已派发、未豁免的人工评测项")
+    note = (summary or {}).get("note")
+    if outcome not in {"PASS", "FAIL", "BLOCKED"} or not isinstance(note, str) or not note.strip():
+        raise ValueError("必须填写人工实测结果和依据")
+    previous = _loads(item.execution_summary_json, {})
+    history = list(previous.get("history") or [])
+    if not history and item.execution_outcome != "NOT_RUN":
+        history.append({"outcome": item.execution_outcome, "note": previous.get("note"), "legacy": True})
+    entry = {"user_id": user_id, "recorded_at": datetime.now(UTC).isoformat(), "outcome": outcome, "note": note.strip()}
+    item.execution_summary_json = json.dumps({**entry, "history": [*history, entry]}, ensure_ascii=False)
     item.execution_outcome = outcome
-    if run_id:
-        item.latest_run_id = run_id
-    if summary is not None:
-        item.execution_summary_json = json.dumps(summary, ensure_ascii=False)
     db.flush()
-    readiness = recompute_release_readiness(db, eval_set)
-    eval_set.status = "running" if readiness["counts"].get("NOT_RUN") else "completed"
+    readiness = recompute_release_readiness(db, es)
+    es.status = "running" if readiness["counts"]["NOT_RUN"] else "completed"
     db.flush()
-    return serialize_eval_set_detail(db, eval_set)
+    return serialize_eval_set_detail(db, es)
 
 
-def sync_eval_set_runs(
-    db: Session,
-    project_id: int,
-    eval_set_id: int,
-) -> dict[str, Any]:
-    """Pull latest QaAgentRun outcomes for dispatched items, recompute release score, and emit defect KB patches."""
+def _sync_records(it: EvalItem, runs: dict) -> list[dict]:
+    summary = _loads(it.execution_summary_json, {})
+    records = summary.get("records") or []
+    ids = summary.get("run_ids") or ([it.latest_run_id] if it.latest_run_id else [])
+    oracle = _loads(it.oracle_json, {})
+    results = []
+    for client in _clients(it):
+        matches = [r for r in records if r.get("client") == client]
+        row = dict(matches[0]) if len(matches) == 1 else {"client": client}
+        rid = row.get("run_id")
+        if rid and row.get("outcome") == "FAIL" and summary.get("verified_hash"):
+            # A new attempt needs a new draft. Never erase the first failure during polling.
+            results.append(row)
+            continue
+        if rid and ids.count(rid) == 1:
+            result = evidence.run_result(runs.get(rid), client, oracle)
+            row.pop("reason", None)
+            row.pop("assertions", None)
+            row.update(result)
+        elif not (row.get("probe") is True and row.get("assertions")):
+            row.update(outcome="BLOCKED", reason=row.get("reason") or "目标端缺少独立运行证据")
+        results.append(row)
+    # Legacy IDs can prove a failure, but cannot supply missing client provenance for a pass.
+    for rid in ids:
+        if not any(r.get("run_id") == rid for r in results):
+            run = runs.get(rid)
+            results.append({"client": "unknown", "run_id": rid, "reason": "缺少目标端映射",
+                            "outcome": "FAIL" if run and run.outcome == "FAIL" else "BLOCKED"})
+    return results
+
+
+def sync_eval_set_runs(db: Session, project_id: int, eval_set_id: int) -> dict[str, Any]:
     from app.models.qa_agent import QaAgentRun
 
-    eval_set = db.get(EvalSet, eval_set_id)
-    if eval_set is None or int(eval_set.project_id) != int(project_id):
-        raise LookupError(f"评测集 #{eval_set_id} 不存在")
-
-    items = list(
-        db.scalars(select(EvalItem).where(EvalItem.eval_set_id == eval_set.id).order_by(EvalItem.id.asc())).all()
-    )
-    item_run_map: dict[int, list[str]] = {}
-    all_run_ids: list[str] = []
-    for it in items:
-        summary_data = _loads(it.execution_summary_json, {})
-        rids = [str(r) for r in (summary_data.get("run_ids") or []) if r]
-        if it.latest_run_id and str(it.latest_run_id) not in rids:
-            rids.append(str(it.latest_run_id))
-        if rids:
-            item_run_map[it.id] = rids
-            all_run_ids.extend(rids)
-    run_ids = list(dict.fromkeys(all_run_ids))
-    runs_by_id: dict[str, QaAgentRun] = {}
-    if run_ids:
-        for r in db.scalars(select(QaAgentRun).where(QaAgentRun.id.in_(run_ids))).all():
-            runs_by_id[str(r.id)] = r
-
-    synced_count = 0
+    es = _locked_set(db, project_id, eval_set_id)
+    items = list(db.scalars(select(EvalItem).where(
+        EvalItem.eval_set_id == es.id, EvalItem.review_action != "deleted",
+    ).order_by(EvalItem.id).execution_options(populate_existing=True)))
+    run_ids = {rid for it in items for rid in [
+        it.latest_run_id, *_loads(it.execution_summary_json, {}).get("run_ids", []),
+    ] if rid}
+    runs = {r.id: r for r in db.scalars(select(QaAgentRun).where(
+        QaAgentRun.id.in_(run_ids), QaAgentRun.project_id == project_id,
+        QaAgentRun.pack_slug == es.pack_slug, QaAgentRun.environment == "test",
+    ).execution_options(populate_existing=True))}
+    titles = set(db.scalars(select(KnowledgePatch.proposed_title).where(
+        KnowledgePatch.project_id == project_id, KnowledgePatch.eval_set_id == es.id,
+    )))
+    synced_count = new_defect_patches = 0
     still_running = False
-    new_defect_patches = 0
-    existing_patch_titles = {
-        p.proposed_title
-        for p in db.scalars(
-            select(KnowledgePatch).where(
-                KnowledgePatch.project_id == project_id,
-                KnowledgePatch.eval_set_id == eval_set.id,
-            )
-        ).all()
-    }
-
     for it in items:
-        rids = item_run_map.get(it.id) or []
-        if it.review_action == "deleted" or not rids:
+        if it.execution_mode == "manual_only" or it.execution_outcome == "WAIVED_FAIL":
             continue
-        matched_runs = [runs_by_id[rid] for rid in rids if rid in runs_by_id]
-        if not matched_runs:
+        prior = _loads(it.execution_summary_json, {})
+        if not it.latest_run_id and not prior.get("records") and not prior.get("run_ids"):
             continue
-        if any(r.status in {"RUNNING", "PENDING"} for r in matched_runs):
-            still_running = True
-            continue
-        if it.execution_outcome != "WAIVED_FAIL":
-            per_run_outcomes = [
-                r.outcome if r.outcome in {"PASS", "FAIL", "BLOCKED"} else "BLOCKED"
-                for r in matched_runs
-            ]
-            if "FAIL" in per_run_outcomes:
-                mapped = "FAIL"
-            elif "BLOCKED" in per_run_outcomes:
-                mapped = "BLOCKED"
-            else:
-                mapped = "PASS"
-            if it.execution_outcome != mapped:
-                it.execution_outcome = mapped
-                synced_count += 1
-            primary_run = matched_runs[-1]
-            it.execution_summary_json = json.dumps(
-                {
-                    "run_id": primary_run.id,
-                    "run_ids": [r.id for r in matched_runs],
-                    "status": primary_run.status,
-                    "outcome": mapped,
-                    "passed_cases": sum(int(r.passed_cases or 0) for r in matched_runs),
-                    "failed_cases": sum(int(r.failed_cases or 0) for r in matched_runs),
-                    "blocked_cases": sum(int(r.blocked_cases or 0) for r in matched_runs),
-                },
-                ensure_ascii=False,
-            )
-            if mapped == "FAIL":
-                failed_run = next((r for r in matched_runs if r.outcome == "FAIL"), primary_run)
-                ptitle = f"缺陷防复发：{it.title[:120]}"
-                if ptitle not in existing_patch_titles:
-                    db.add(
-                        KnowledgePatch(
-                            project_id=project_id,
-                            eval_set_id=eval_set.id,
-                            target_version=eval_set.target_version,
-                            trigger_source="execution_evidence",
-                            operation="add",
-                            card_type="defect_pattern",
-                            proposed_title=ptitle,
-                            proposed_content=(
-                                f"评测项 {it.item_code}（{it.priority}/{it.dimension}）实测失败（Run {failed_run.id}）。\n"
-                                f"预期 Oracle：{it.oracle_json}"
-                            ),
-                            reason=f"实测运行 {failed_run.id} 失败，沉淀为下版本回归防复发知识",
-                            status="pending",
-                        )
-                    )
-                    existing_patch_titles.add(ptitle)
-                    new_defect_patches += 1
-
-    if run_ids and not still_running:
-        pending_manual = any(
-            it.execution_mode == "manual_only" and it.review_action != "deleted" and it.execution_outcome == "NOT_RUN"
-            for it in items
-        )
-        eval_set.status = "running" if pending_manual else "completed"
+        records = _sync_records(it, runs)
+        still_running |= any(r["outcome"] == "NOT_RUN" for r in records)
+        mapped = evidence.aggregate([r["outcome"] for r in records])
+        if mapped == "PASS" and (not es.eval_set_hash or prior.get("verified_hash") != es.eval_set_hash):
+            mapped = "BLOCKED"
+        if mapped != it.execution_outcome:
+            synced_count += 1
+            it.execution_outcome = mapped
+        _save_records(it, records, prior.get("verified_hash", ""))
+        title = f"缺陷防复发：{it.title[:120]}"
+        if mapped == "FAIL" and title not in titles:
+            failed = next(r for r in records if r["outcome"] == "FAIL")
+            source = failed.get("run_id") or failed["client"]
+            db.add(KnowledgePatch(
+                project_id=project_id, eval_set_id=es.id, target_version=es.target_version,
+                trigger_source="execution_evidence", operation="add", card_type="defect_pattern",
+                proposed_title=title, proposed_content=f"评测项 {it.item_code} 实测失败（{source}）。\n预期：{it.oracle_json}",
+                reason=f"实测运行 {source} 失败，沉淀为下版本回归防复发知识", status="pending",
+            ))
+            titles.add(title)
+            new_defect_patches += 1
     db.flush()
-    recompute_release_readiness(db, eval_set)
-    detail = serialize_eval_set_detail(db, eval_set)
+    readiness = recompute_release_readiness(db, es)
+    if es.status in {"running", "completed"}:
+        es.status = "running" if still_running or readiness["counts"]["NOT_RUN"] else "completed"
+    detail = serialize_eval_set_detail(db, es)
     detail["sync_meta"] = {
-        "synced_count": synced_count,
-        "still_running": still_running,
-        "new_defect_patches": new_defect_patches,
+        "synced_count": synced_count, "still_running": still_running, "new_defect_patches": new_defect_patches,
     }
     return detail
+
 
 
 def waive_eval_item(
@@ -687,10 +722,8 @@ def waive_eval_item(
     updated_oracle_text: str = "",
 ) -> dict[str, Any]:
     """Sign a TTL-bounded Risk Waiver (WAIVED_FAIL) or Spec Update (UPDATE_SPEC -> KB Patch)."""
-    eval_set = db.get(EvalSet, eval_set_id)
-    if eval_set is None or int(eval_set.project_id) != int(project_id):
-        raise LookupError(f"评测集 #{eval_set_id} 不存在")
-    item = db.get(EvalItem, item_id)
+    eval_set = _locked_set(db, project_id, eval_set_id)
+    item = db.get(EvalItem, item_id, populate_existing=True)
     if item is None or int(item.eval_set_id) != int(eval_set_id):
         raise LookupError(f"评测项 #{item_id} 不存在")
 
@@ -706,6 +739,15 @@ def waive_eval_item(
             raise ValueError("P0 红线评测项禁止风险豁免（NO_GO），必须修复缺陷后再上线")
         if item.priority == "P1" and not (approver_name or "").strip():
             raise ValueError("P1 级失败项豁免必须填写业务/研发确认人姓名（approver_name）")
+
+    if item.review_action == "deleted" or item.execution_outcome != "FAIL":
+        raise ValueError("只有实际失败的有效评测项可申请豁免或口径变更")
+    if wtype == "risk_waive" and any(
+        r.get("outcome") not in {"PASS", "FAIL"} or r.get("client") == "unknown"
+        or any(a.get("status") == "BLOCKED" for a in r.get("assertions", []))
+        for r in _loads(item.execution_summary_json, {}).get("records", [])
+    ):
+        raise ValueError("存在未完成或证据不足的目标端，禁止豁免")
 
     # Optionally auto-create a tracked technical-debt Defect when waiving a real failure
     if wtype == "risk_waive" and auto_create_defect and linked_defect_id is None:
@@ -730,24 +772,23 @@ def waive_eval_item(
         db.flush()
         linked_defect_id = defect.id
 
-    expires_at = datetime.now(UTC) + timedelta(days=max(1, min(int(ttl_days), 60)))
-    waiver = EvalWaiver(
-        project_id=project_id,
-        eval_set_id=eval_set.id,
-        eval_item_id=item.id,
-        waiver_type=wtype,
-        priority_at_waive=item.priority,
-        business_reason=business_reason.strip(),
-        approver_name=(approver_name or "").strip(),
-        created_by=user_id,
-        linked_defect_id=linked_defect_id,
-        expires_at=expires_at,
-        status="active",
-    )
-    db.add(waiver)
+    if wtype == "risk_waive":
+        expires_at = datetime.now(UTC) + timedelta(days=max(1, min(int(ttl_days), 60)))
+        waiver = EvalWaiver(
+            project_id=project_id,
+            eval_set_id=eval_set.id,
+            eval_item_id=item.id,
+            waiver_type=wtype,
+            priority_at_waive=item.priority,
+            business_reason=business_reason.strip(),
+            approver_name=(approver_name or "").strip(),
+            created_by=user_id,
+            linked_defect_id=linked_defect_id,
+            expires_at=expires_at,
+            status="active",
+        )
+        db.add(waiver)
 
-    # Iron Rule #1: NEVER fake PASS! Always record WAIVED_FAIL honestly.
-    if item.execution_outcome in {"FAIL", "BLOCKED"}:
         item.execution_outcome = "WAIVED_FAIL"
 
     # Iron Rule #5: UPDATE_SPEC generates a KnowledgePatch so the KB is updated for next version!
@@ -765,7 +806,7 @@ def waive_eval_item(
                 card_type="business_rule",
                 proposed_title=f"口径变更：{item.title[:120]}",
                 proposed_content=(updated_oracle_text or business_reason).strip(),
-                reason=f"执行后确认需求口径变更（{item.item_code}）：{business_reason.strip()}",
+                reason=f"[item={item.id}] 执行后确认需求口径变更（{item.item_code}）：{business_reason.strip()}",
                 status="pending",
             )
         )
@@ -808,7 +849,7 @@ def apply_knowledge_patch(
     decision: str = "apply",
 ) -> dict[str, Any]:
     """Apply or reject a cross-version KnowledgePatch (add/update/supersede/deprecate)."""
-    patch = db.get(KnowledgePatch, patch_id)
+    patch = db.get(KnowledgePatch, patch_id, with_for_update=True, populate_existing=True)
     if patch is None or int(patch.project_id) != int(project_id):
         raise LookupError(f"知识变更草案 #{patch_id} 不存在")
     if patch.status != "pending":
@@ -856,4 +897,9 @@ def apply_knowledge_patch(
     patch.applied_by = user_id
     patch.applied_at = datetime.now(UTC)
     db.flush()
-    return {"patch": _patch_to_dict(patch), "kb_result": kb_result}
+    draft_id = None
+    if patch.trigger_source == "waiver_update_spec" and patch.eval_set_id and patch.reason.startswith("[item="):
+        item_id = int(patch.reason.split("]", 1)[0][6:])
+        draft = create_retest_draft(db, project_id, patch.eval_set_id, user_id=user_id, revised_item=item_id, patch=patch)
+        draft_id = draft["id"]
+    return {"patch": _patch_to_dict(patch), "kb_result": kb_result, "retest_eval_set_id": draft_id}

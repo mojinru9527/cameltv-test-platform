@@ -1,6 +1,7 @@
 """First-Principles 7-Dimension Eval Set Generator + KB Conflict Detector."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -10,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.eval_set import EvalItem, EvalSet, KnowledgePatch
-from app.models.knowledge import KnowledgeEntity, KnowledgeRelation
+from app.models.knowledge import KnowledgeEntity, KnowledgeRelation, KnowledgeSource
 from app.models.lanhu_evidence import LanhuEvidencePage
 from app.models.requirement import RequirementDocument
 from app.qa_agent.pack_loader import discover_packs
@@ -53,16 +54,13 @@ _EVAL_GEN_SYSTEM_PROMPT = """你是一名世界顶级的资深测试架构师（
 
 def extract_atomic_acs(requirement_text: str) -> list[dict[str, str]]:
     """Split a requirement document or NL brief into atomic Acceptance Criteria (AC-1..AC-N)."""
-    lines = [ln.strip() for ln in (requirement_text or "").splitlines() if ln.strip()]
-    raw_points: list[str] = []
-    for ln in lines:
-        cleaned = re.sub(r"^(?:[-*•]+|\d+[.、)）])\s*", "", ln).strip()
-        if len(cleaned) >= 4 and not cleaned.startswith("#"):
-            raw_points.append(cleaned)
-    if not raw_points and (requirement_text or "").strip():
-        parts = [p.strip() for p in re.split(r"[。；;！!\n]+", requirement_text.strip()) if len(p.strip()) >= 4]
-        raw_points = parts or [requirement_text.strip()]
-    return [{"id": f"AC-{i + 1}", "text": pt[:240]} for i, pt in enumerate(raw_points[:12])]
+    points: list[str] = []
+    for line in requirement_text.splitlines():
+        clean = re.sub(r"^(?:#{1,6}\s+|[-*•]+\s*|\d+[.、)）](?!\d)\s*)", "", line.strip())
+        points.extend(part.strip() for part in re.split(r"[。；;！!？]+", clean) if part.strip())
+    if len(points) > 300 or len(requirement_text) > 60000:
+        raise ValueError("需求超过 300 个验收点或 60000 字，请按模块分批评测")
+    return [{"id": f"AC-{i}", "text": text} for i, text in enumerate(points, 1)]
 
 
 def _gather_requirement_text(
@@ -85,7 +83,7 @@ def _gather_requirement_text(
         doc = db.get(RequirementDocument, requirement_id)
         if doc and int(doc.project_id) == int(project_id):
             refs["requirement_title"] = doc.title
-            chunks.append(f"# {doc.title}\n{(doc.content or '')[:6000]}")
+            chunks.append(f"# {doc.title}\n{(doc.content or '')}")
     if lanhu_job_id is not None:
         pages = list(
             db.scalars(
@@ -95,14 +93,16 @@ def _gather_requirement_text(
                     LanhuEvidencePage.job_id == lanhu_job_id,
                 )
                 .order_by(LanhuEvidencePage.order_index.asc())
-                .limit(12)
+                .limit(101)
             ).all()
         )
+        if len(pages) > 100:
+            raise ValueError("蓝湖页面超过 100 页，请分批评测")
         refs["lanhu_page_count"] = len(pages)
         for p in pages:
             body = (p.merged_text or p.dom_text or p.ocr_text or "").strip()
             if body:
-                chunks.append(f"## 蓝湖页面：{p.page_name or p.page_path}\n{body[:1200]}")
+                chunks.append(f"## 蓝湖页面：{p.page_name or p.page_path}\n{body}")
     return "\n\n".join(chunks).strip(), refs
 
 
@@ -167,7 +167,7 @@ def _build_deterministic_7dim_items(
     mobile_clients = [c for c in target_clients if c != "api"] or ["desktop_chromium", "android_real_chrome", "ios_real_safari"]
 
     if "contract" in enabled_dims:
-        for ac in acs[:6]:
+        for ac in acs:
             items.append(
                 {
                     "dimension": "contract",
@@ -180,7 +180,7 @@ def _build_deterministic_7dim_items(
                     "execution_mode": "react_agent",
                     "executable_spec": {"instruction": f"验证 {ac['text']}，并刷新回读确认数据与页面展示一致", "url": pack_web_url},
                     "oracle": {
-                        "expected": f"HTTP 200 且页面/接口返回满足「{ac['text'][:60]}」，刷新回读一致且无 4xx/5xx 报错",
+                        "expected": f"HTTP 200 且页面/接口返回满足「{ac['text']}」，刷新回读一致且无 4xx/5xx 报错",
                         "checks": ["http_status == 200", "no_console_errors", "no_http_errors", "readback_consistent"],
                     },
                 }
@@ -295,7 +295,7 @@ def _build_deterministic_7dim_items(
                 "executable_spec": {"url": pack_web_url, "instruction": f"在真实移动浏览器验证「{title}」布局、无水平溢出、无破图、无广告遮挡与首屏加载"},
                 "oracle": {
                     "expected": "HTTP 200、horizontal_overflow == false、broken_images == 0、undefined_iframes == 0、console_errors == 0",
-                    "checks": ["http_status == 200", "horizontal_overflow == false", "broken_images == 0", "no_console_errors"],
+                    "checks": ["http_status == 200", "horizontal_overflow == false", "broken_images == 0", "undefined_iframes == 0", "no_console_errors"],
                 },
             }
         )
@@ -340,6 +340,8 @@ def generate_eval_set(
         raise ValueError("请提供需求文本、需求文档 ID 或蓝湖任务 ID")
 
     acs = extract_atomic_acs(combined_req)
+    if not acs:
+        raise ValueError("需求中没有可识别的验收点")
     enabled_dims = SCOPE_PROFILE_DIMENSIONS[profile]
     skipped_dims = [d for d in ALL_7_DIMENSIONS if d not in enabled_dims]
     exclusions = [
@@ -375,6 +377,7 @@ def generate_eval_set(
     )
     kb_conflicts: list[dict[str, Any]] = []
 
+    used_model = False
     if use_ai:
         try:
             llm_payload = {
@@ -387,11 +390,14 @@ def generate_eval_set(
                 "impact_modules": impact_modules[:8],
                 "target_clients": clients,
             }
+            message = json.dumps(llm_payload, ensure_ascii=False)
+            if len(message) > 14000:
+                raise ValueError("使用完整规则生成，避免截断模型输入")
             resp = ai_client.chat_completions_full(
                 db,
                 project_id,
                 system_prompt=_EVAL_GEN_SYSTEM_PROMPT,
-                user_message=json.dumps(llm_payload, ensure_ascii=False)[:14000],
+                user_message=message,
                 max_tokens=2800,
                 temperature=0.15,
                 json_mode=True,
@@ -399,7 +405,7 @@ def generate_eval_set(
             parsed = ai_client.parse_json_object(resp.get("content") or "{}")
             if isinstance(parsed.get("items"), list) and parsed["items"]:
                 llm_items = []
-                for row in parsed["items"][:24]:
+                for row in parsed["items"]:
                     dim = str(row.get("dimension") or "contract")
                     if dim not in enabled_dims:
                         continue
@@ -409,7 +415,7 @@ def generate_eval_set(
                             "priority": str(row.get("priority") or "P1") if str(row.get("priority") or "") in {"P0", "P1", "P2"} else "P1",
                             "is_hard_gate": bool(row.get("is_hard_gate")) or str(row.get("priority")) == "P0",
                             "title": str(row.get("title") or "未命名评测项")[:220],
-                            "source_trace": {"ac_ref": row.get("ac_ref") or "AC-1", "kb_source_ids": [h["source_id"] for h in kb_hits[:2]]},
+                            "source_trace": {"ac_ref": row.get("ac_ref") or "", "kb_source_ids": [h["source_id"] for h in kb_hits[:2]]},
                             "preconditions": str(row.get("preconditions") or "测试环境就绪"),
                             "target_clients": list(row.get("target_clients") or clients),
                             "execution_mode": str(row.get("execution_mode") or "react_agent"),
@@ -422,6 +428,7 @@ def generate_eval_set(
                     )
                 if llm_items:
                     raw_items = llm_items
+                    used_model = True
             if isinstance(parsed.get("ambiguities"), list) and parsed["ambiguities"]:
                 ambiguities = [str(a) for a in parsed["ambiguities"][:10] if str(a).strip()]
             if isinstance(parsed.get("kb_conflicts"), list):
@@ -441,7 +448,7 @@ def generate_eval_set(
     )
 
     # Auto-remediation pass when Layer-1 quality score < 80 (design §4.2)
-    if float(quality.get("total_score") or 0) < 80.0:
+    if not quality["passed_threshold"] or quality["missing_ac_ids"]:
         ac_map = {a["id"]: a["text"] for a in acs}
         kb_ids = [h["source_id"] for h in kb_hits[:3]]
         # 1. Fill missing ACs
@@ -459,18 +466,16 @@ def generate_eval_set(
                     "execution_mode": "react_agent",
                     "executable_spec": {"instruction": f"验证 {ac_txt}", "url": pack_web_url},
                     "oracle": {
-                        "expected": f"HTTP 200 且满足「{ac_txt[:60]}」，刷新回读一致且无报错",
+                        "expected": f"HTTP 200 且满足「{ac_txt}」，刷新回读一致且无报错",
                         "checks": ["http_status == 200", "no_console_errors", "readback_consistent"],
                     },
                 }
             )
-        # 2. Harden any vague oracles
+        # 2. Vague expectations require a human decision. HTTP alone cannot prove them.
         vague_set = set(quality.get("vague_item_codes") or [])
         for it in raw_items:
             if it.get("item_code") in vague_set:
-                orc = dict(it.get("oracle") or {})
-                orc["checks"] = list(dict.fromkeys([*(orc.get("checks") or []), "http_status == 200", "no_console_errors"]))
-                it["oracle"] = orc
+                it["execution_mode"] = "manual_only"
         # 3. Ensure required dimensions present for profile
         present_dims = {it.get("dimension") for it in raw_items}
         fallback_items, _ = _build_deterministic_7dim_items(
@@ -497,6 +502,14 @@ def generate_eval_set(
         )
         quality["auto_remediated"] = True
 
+    source_refs["requirement_sha256"] = hashlib.sha256(combined_req.encode()).hexdigest()
+    source_refs["kb_versions"] = [
+        {"id": src.id, "version": src.version, "updated_at": str(src.updated_at)}
+        for src in db.scalars(select(KnowledgeSource).where(
+            KnowledgeSource.project_id == project_id, KnowledgeSource.id.in_([hit["source_id"] for hit in kb_hits]),
+        ).order_by(KnowledgeSource.id))
+    ]
+    source_refs["generation"] = "model" if used_model else "rules"
     eval_set = EvalSet(
         project_id=project_id,
         version_task_id=version_task_id,

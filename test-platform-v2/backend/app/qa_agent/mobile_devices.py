@@ -820,6 +820,7 @@ def visit_android_real_chrome(
                 obs["undefined_iframes"] = list(summary.get("undefined_iframes") or [])
                 obs["mobile_checks"] = dict(summary.get("mobile_checks") or {})
                 if obs["http_status"] == 0 and obs["final_url"]:
+                    obs["http_observed"] = False
                     obs["http_status"] = 200
 
             for sel in check_selectors:
@@ -874,6 +875,9 @@ def _visit_ios_via_remote_webdriver(
     obs: dict[str, Any] = {
         "final_url": url,
         "http_status": 200,
+        "http_observed": False,
+        "console_observed": False,
+        "network_observed": False,
         "title": "",
         "dir": "",
         "text": "",
@@ -1087,6 +1091,9 @@ def visit_ios_real_safari(
                 return {
                     "final_url": str(parsed.get("final_url") or url),
                     "http_status": 200,
+                    "http_observed": False,
+                    "console_observed": False,
+                    "network_observed": False,
                     "title": str(parsed.get("title") or ""),
                     "dir": str(parsed.get("dir") or ""),
                     "text": str(parsed.get("text") or ""),
