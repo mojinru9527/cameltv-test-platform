@@ -33,7 +33,7 @@ export interface EvalItemRecord {
         resources?: Array<{ type?: string; url?: string; status?: number; reason?: string }>
         news?: Array<{
           phase: 'initial' | 'switched' | 'returned'; status: string; ids: string[]; expected_ids: string[]
-          mixed: string[]; placeholders: string[]; aggregate_match: boolean
+          mixed: string[]; placeholders: string[]; shared_placeholders?: string[]; title_mismatches?: string[]; aggregate_match: boolean
         }>
       }
       assertions?: Array<{ phase?: string; check: string; expected: unknown; actual: unknown; status: string }>
@@ -77,7 +77,23 @@ export interface EvalSetDetail {
   status: string
   eval_set_hash: string
   quality_score: number
-  source_refs?: { generation?: string; required_stages?: string[] }
+  source_refs?: {
+    generation?: string
+    required_stages?: string[]
+    strategy?: {
+      git: { state: string; base?: string; head?: string; files?: unknown[] }
+      api: { state: string; changes?: unknown[]; before?: string; after?: string }
+      scanned: number
+      history: { id: number }[]
+      topics: string[]
+      order: string[]
+      skipped: { ref: string; reason: string }[]
+      risks: {
+        item_code: string; source: string; reason: string; refs: string[]; supports: string[]
+        priority: string; clients: string[]; expected: string
+      }[]
+    }
+  }
   quality_breakdown: {
     automatic_coverage?: number
     requirement_coverage?: number
@@ -127,6 +143,10 @@ export interface EvalSetSummary {
 export function generateEvalSet(payload: {
   pack_slug: string
   title?: string
+  git_base?: string
+  git_head?: string
+  openapi_before?: Record<string, unknown>
+  openapi_after?: Record<string, unknown>
   requirement_text: string
   target_version?: string
   scope_profile?: 'lite' | 'standard' | 'full' | 'mobile_h5'

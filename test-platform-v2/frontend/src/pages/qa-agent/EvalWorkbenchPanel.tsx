@@ -48,11 +48,59 @@ function verdictVariant(verdict: string): 'default' | 'secondary' | 'destructive
   return 'outline'
 }
 
+async function readContract(file?: File) {
+  if (!file) return undefined
+  if (file.size > 2_000_000) throw new Error('单份 OpenAPI 文档不能超过 2 MB')
+  try {
+    return JSON.parse(await file.text()) as Record<string, unknown>
+  } catch {
+    throw new Error('请上传有效的 OpenAPI 3 JSON 文档')
+  }
+}
+
+function RegressionScope({ detail }: { detail: EvalSetDetail }) {
+  const plan = detail.source_refs?.strategy
+  if (!plan) return null
+  const { git, api, history, risks } = plan
+  return (
+    <section aria-label="回归策略" className="rounded-md border p-3 text-xs space-y-2 break-all">
+      <div className="flex flex-wrap gap-2 items-center">
+        <strong>回归策略</strong>
+        <Badge variant="outline">{risks.length} 项补充核验</Badge>
+        <span>Git {git.files ? git.files.length + ' 个文件' : '未提供'}</span>
+        <span>接口 {api.changes ? api.changes.length + ' 项变化' : '未提供'}</span>
+        <span>历史缺陷命中 {history.length}/{plan.scanned}</span>
+      </div>
+      <p>建议顺序 · {plan.order.join(' → ')}</p>
+      <details>
+        <summary className="cursor-pointer">影响依据与未覆盖风险</summary>
+        <p>需求与关联模块 · {plan.topics.join('、') || '未识别模块'}</p>
+        {git.base && <p>提交范围 · {git.base} → {git.head}</p>}
+        {api.before && <p>接口文档摘要 · {api.before} → {api.after}</p>}
+        {risks.map(r => (
+          <div key={r.item_code} className="border-t py-2 space-y-1">
+            <Badge variant={r.priority === 'P0' ? 'destructive' : 'outline'}>{r.priority}</Badge>
+            {' '}{r.item_code} · {r.source} · {r.reason}
+            <p>{r.expected} · {r.clients.join('、')}</p>
+            <p>依据 · {r.refs.join('、')}</p>
+            {!!r.supports.length && <p>关联项 · {r.supports.join('、')}，仍需独立核验</p>}
+          </div>
+        ))}
+        {plan.skipped.map(v => <p key={v.ref}>{v.ref} · {v.reason}</p>)}
+      </details>
+    </section>
+  )
+}
+
 export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props) {
   const canExecute = useAuthStore((s) => s.hasPerm('mission:execute'))
   const [manualOnly, setManualOnly] = useState(false)
   const [history, setHistory] = useState<EvalSetSummary[]>([])
   const [active, setActive] = useState<EvalSetDetail | null>(null)
+  const [base, setBase] = useState('')
+  const [head, setHead] = useState('')
+  const [before, setBefore] = useState<File>()
+  const [after, setAfter] = useState<File>()
   const [reqText, setReqText] = useState('')
   const [targetVersion, setTargetVersion] = useState('14.2.0')
   const [scopeProfile, setScopeProfile] = useState<'lite' | 'standard' | 'full'>('standard')
@@ -96,7 +144,12 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     }
     setGenerating(true)
     try {
+      if (!mobile && (!!base.trim() !== !!head.trim() || !!before !== !!after)) {
+        throw new Error('请成对提供 Git 提交或 OpenAPI 文件')
+      }
       const created = await generateEvalSet({
+        ...(!mobile && base.trim() ? { git_base: base.trim(), git_head: head.trim() } : {}),
+        ...(!mobile && before ? { openapi_before: await readContract(before), openapi_after: await readContract(after) } : {}),
         pack_slug: packSlug || 'cameltv-sports',
         requirement_text: mobile ? '' : reqText.trim(),
         target_version: targetVersion.trim(),
@@ -309,6 +362,16 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
             </Button>
           </div>
 
+          <details className="text-xs">
+            <summary className="cursor-pointer">变更分析（可选）· 项目历史缺陷自动关联</summary>
+            <div className="grid gap-2 md:grid-cols-2 mt-2">
+              <label>Git 基线提交<Input value={base} onChange={e => setBase(e.target.value)} placeholder="项目仓库完整 SHA" /></label>
+              <label>Git 目标提交<Input value={head} onChange={e => setHead(e.target.value)} placeholder="项目仓库完整 SHA" /></label>
+              <label>基线 OpenAPI 3 JSON<Input type="file" accept=".json" onChange={e => setBefore(e.target.files?.[0])} /></label>
+              <label>目标 OpenAPI 3 JSON<Input type="file" accept=".json" onChange={e => setAfter(e.target.files?.[0])} /></label>
+            </div>
+            <p>仅通用需求入口使用，Git 仓库由服务端按项目配置。请先移除文档中的凭据，单份上限 2 MB。</p>
+          </details>
           {canExecute && (!packSlug || packSlug === 'cameltv-sports') && (
             <div className="flex flex-wrap items-center gap-2 border-t pt-2 text-xs text-muted-foreground">
               <Button type="button" size="sm" variant="outline" onClick={() => void handleGenerate(true)} disabled={generating || dispatching}>
@@ -336,6 +399,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
 
         {active && (
           <div className="space-y-4">
+            <RegressionScope detail={active} />
             {/* Dual Score Summary */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="rounded-md border p-3 space-y-1.5">
@@ -492,7 +556,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                       <Badge variant={it.execution_outcome === 'PASS' ? 'default' : it.execution_outcome === 'FAIL' ? 'destructive' : 'outline'} className="text-[10px]">
                         {it.execution_outcome}
                       </Badge>
-                      {editablePlan && (
+                      {editablePlan && !active.source_refs?.strategy?.risks.some(r => r.item_code === it.item_code) && (
                         <Button
                           type="button"
                           size="sm"
@@ -738,6 +802,8 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
                   </summary>
                   {!!phase.mixed.length && <p className="break-all text-destructive">跨球类稿件 · {phase.mixed.join('、')}</p>}
                   {!!phase.placeholders.length && <p className="break-all text-destructive">占位标题 · {phase.placeholders.join('、')}</p>}
+                  {!!phase.shared_placeholders?.length && <p>接口已含占位标题，请复核运营配置 · {phase.shared_placeholders.join('、')}</p>}
+                  {!!phase.title_mismatches?.length && <p>同一稿件标题与接口不一致 · {phase.title_mismatches.join('、')}</p>}
                   <p className="break-all">页面 ID · {phase.ids.join('、') || '缺少证据'}</p>
                   <p className="break-all">接口 ID · {phase.expected_ids.join('、') || '缺少证据'}</p>
                 </details>

@@ -31,7 +31,7 @@ def targets(text: str, requested: list[str] | None) -> list[str]:
     return list(dict.fromkeys(result))
 
 
-def news_plan(pack_slug: str, text: str, clients: list[str]) -> tuple[list[dict], list[dict], list[str]] | None:
+def news_plan(pack_slug: str, text: str, clients: list[str], *, expand: bool = False) -> tuple[list[dict], list[dict], list[str]] | None:
     if pack_slug != "cameltv-sports" or not re.search("资讯|新闻|/q/news", text):
         return None
     if not re.search("足球", text) or not re.search("英文|英语|English", text, re.I):
@@ -68,7 +68,12 @@ def news_plan(pack_slug: str, text: str, clients: list[str]) -> tuple[list[dict]
         stages.append("switched")
     if re.search(r"切回|返回足球|再切|恢复", text):
         stages = ["initial", "switched", "returned"]
-    if re.search("占位|标题|this is title", text, re.I):
+    if expand and not questions:
+        stages = ["initial", "switched", "returned"]
+    forbid_placeholder = bool(re.search(
+        r"(?:不得|不能|不可|禁止|无|没有|不应|不允许|杜绝|避免|去除|不含|排除|清理)[^，。；]{0,14}(?:占位|this is title)|占位(?:符|标题|文案)?(?:不得|禁止|不能)", text, re.I
+    ))
+    if expand or re.search("占位|标题|this is title", text, re.I):
         stages.append("titles")
     if questions:
         extra.append(text)
@@ -76,6 +81,8 @@ def news_plan(pack_slug: str, text: str, clients: list[str]) -> tuple[list[dict]
     items = []
     for stage in stages:
         dim, title = STAGES[stage]
+        if stage == "titles" and not forbid_placeholder:
+            title = "各阶段同一稿件标题完整且与接口一致"
         ac = f"AC-{len(acs) + 1}"
         acs.append({"id": ac, "text": title, "phase": stage})
         checks = [
@@ -88,7 +95,9 @@ def news_plan(pack_slug: str, text: str, clients: list[str]) -> tuple[list[dict]
         if stage == "returned":
             checks.extend(["readback_consistent", "state_transition_valid"])
         if stage == "titles":
-            checks = ["no_placeholder_content", "cross_client_consistency"]
+            checks = ["cross_client_consistency"]
+            if forbid_placeholder:
+                checks.insert(0, "no_placeholder_content")
         items.append(
             dict(
                 dimension=dim,
@@ -106,6 +115,7 @@ def news_plan(pack_slug: str, text: str, clients: list[str]) -> tuple[list[dict]
                     locale="en",
                     stage=stage,
                     stages=stages,
+                    forbid_placeholder=forbid_placeholder,
                 ),
                 oracle={"expected": title, "checks": checks},
             )

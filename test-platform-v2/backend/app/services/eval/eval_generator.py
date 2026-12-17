@@ -333,10 +333,18 @@ def generate_eval_set(
     target_clients: list[str] | None = None,
     user_id: int = 0,
     use_ai: bool = True,
+    git_base: str | None = None,
+    git_head: str | None = None,
+    openapi_before: dict | None = None,
+    openapi_after: dict | None = None,
 ) -> EvalSet:
     """Generate a complete 7-dimension EvalSet with Layer-1 quality score and KB conflict patches."""
     profile = scope_profile.strip().lower() if scope_profile else "standard"
+    from app.services.eval import strategy
+
     if profile == "mobile_h5":
+        if any(v is not None for v in (git_base, git_head, openapi_before, openapi_after)):
+            raise ValueError("变更分析请使用通用需求入口")
         from app.services.eval.mobile_h5 import create_plan
 
         return create_plan(db, project_id, user_id, pack_slug, target_version, version_task_id)
@@ -379,7 +387,11 @@ def generate_eval_set(
 
     kb_hits, impact_modules = _detect_kb_context_and_impact(db, project_id, combined_req)
     clients = planning.targets(combined_req, target_clients)
-    bound = planning.news_plan(pack_slug, combined_req, clients)
+    impact = strategy.collect(db, project_id, combined_req, impact_modules, clients,
+                              git_base=git_base, git_head=git_head,
+                              openapi_before=openapi_before, openapi_after=openapi_after)
+    source_refs["strategy"] = impact
+    bound = planning.news_plan(pack_slug, combined_req, clients, expand=strategy.extend_news(impact))
     source_refs["requested_clients"] = clients
     source_refs["impact_modules"] = impact_modules
     clean_title = (title or source_refs.get("requirement_title") or acs[0]["text"][:48] or "新需求评测集").strip()
@@ -530,6 +542,13 @@ def generate_eval_set(
         )
         quality["auto_remediated"] = True
 
+    strategy.apply(impact, raw_items, combined_req)
+    if impact["risks"]:
+        exclusions = [v for v in exclusions if v["dimension"] != "compatibility_blast"]
+        quality = score_eval_set_quality(
+            raw_items, ac_ids=[a["id"] for a in acs], scope_profile=profile,
+            api_catalog_paths=api_paths, expected_impact_modules=impact_modules,
+        )
     source_refs["requirement_sha256"] = hashlib.sha256(combined_req.encode()).hexdigest()
     source_refs["kb_versions"] = [
         {"id": src.id, "version": src.version, "updated_at": str(src.updated_at)}

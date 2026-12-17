@@ -12,6 +12,32 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => true }))
 describe('评测与知识审核操作', () => {
   beforeEach(() => vi.resetAllMocks())
 
+  it('展示策略依据、缺失输入与新增回归范围，向生成入口提交完整 SHA', async () => {
+    const detail = {
+      id: 3, title: '资讯', status: 'in_review', quality_score: 85, release_verdict: 'PENDING',
+      items: [], ambiguities: [], exclusions: [], knowledge_patches: [],
+      source_refs: { strategy: {
+        git: { state: 'observed', files: [{}] }, api: { state: 'missing' },
+        scanned: 3, history: [{ id: 1 }], order: ['EV-001'], topics: ['news'], skipped: [],
+        risks: [{ item_code: 'EV-001', priority: 'P0', source: 'git', reason: '资讯变更',
+          refs: ['News.tsx'], supports: [], clients: ['desktop_chromium'], expected: '逐端核对' }],
+      } },
+    }
+    api.get.mockResolvedValue([])
+    api.post.mockResolvedValueOnce(detail)
+    render(<EvalWorkbenchPanel packSlug="cameltv-sports" selectedClients={[]} />)
+    fireEvent.change(screen.getByLabelText('需求描述'), { target: { value: '验证资讯功能' } })
+    fireEvent.change(screen.getByLabelText('Git 基线提交'), { target: { value: 'a'.repeat(40) } })
+    fireEvent.click(screen.getByText('生成评测集'))
+    expect(api.post).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Git 目标提交'), { target: { value: 'b'.repeat(40) } })
+    fireEvent.click(screen.getByText('生成评测集'))
+    expect(await screen.findByText('历史缺陷命中 1/3')).toBeTruthy()
+    expect(screen.getByText('接口 未提供')).toBeTruthy()
+    expect(screen.getByText(/News.tsx/)).toBeTruthy()
+    expect(api.post.mock.calls[0][1]).toMatchObject({ git_base: 'a'.repeat(40), git_head: 'b'.repeat(40) })
+  })
+
   it('设备发现返回空数组时仍可进入工作台并选择桌面端', async () => {
     api.get.mockResolvedValue([])
     render(<MobileDeviceSelector values={['desktop_chromium']} onChange={vi.fn()} />)

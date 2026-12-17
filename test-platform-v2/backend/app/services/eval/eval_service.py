@@ -133,6 +133,11 @@ def _recompute_quality_score(db: Session, eval_set: EvalSet) -> dict[str, Any]:
     )
     refs = _loads(eval_set.source_refs_json, {})
     acs = refs.get("acs") or []
+    if "strategy" in refs:
+        refs["strategy"]["order"] = [
+            i.item_code for i in sorted(items, key=lambda row: row.priority) if i.review_action != "deleted"
+        ]
+        eval_set.source_refs_json = json.dumps(refs, ensure_ascii=False)
     ac_ids = [str(a.get("id")) for a in acs if isinstance(a, dict) and a.get("id")]
     quality = score_eval_set_quality(
         [_item_to_dict(it) for it in items],
@@ -324,6 +329,14 @@ def update_eval_item(
     if item is None or int(item.eval_set_id) != int(eval_set_id):
         raise LookupError(f"评测项 #{item_id} 不存在")
 
+    strategy = _loads(eval_set.source_refs_json, {}).get("strategy", {})
+    if any(r["item_code"] == item.item_code for r in strategy.get("risks", [])):
+        raise ValueError("变更回归项须保留原始范围及口径，请重新生成")
+    if any(item.item_code in r["supports"] for r in strategy.get("risks", [])) and (
+        review_action == "deleted" or (priority and priority > item.priority)
+        or (item.is_hard_gate and is_hard_gate is False)
+    ):
+        raise ValueError("不能删除或降级变更关联项")
     if execution_mode is not None:
         if execution_mode != "manual_only":
             raise ValueError("审核时仅支持转为人工核验")
@@ -595,6 +608,11 @@ def approve_and_dispatch_eval_set(
         validate_plan(es, items)
         extras = []
     refs = _loads(es.source_refs_json, {})
+    for risk in refs.get("strategy", {}).get("risks", []):
+        linked = next((i for i in items if i.item_code == risk["item_code"]), None)
+        if (not linked or linked.priority > risk["priority"] or _clients(linked) != risk["clients"]
+                or (risk["priority"] == "P0" and not linked.is_hard_gate)):
+            raise ValueError("变更回归范围不完整，请重新生成")
     stages = refs.get("required_stages")
     if refs.get("generation") in {"model", "rules"}:
         for item in items:
@@ -642,7 +660,7 @@ def approve_and_dispatch_eval_set(
     snapshot: dict = {}
     if stages:
         snapshot = news_evidence.collect(es, _loads(planned[0].executable_spec_json,{}), refs["requested_clients"])
-    for it in auto:
+    for it in sorted(auto, key=lambda row: row.priority):
         records: list[dict] = []
         for client in _clients(it):
             try:
@@ -786,15 +804,31 @@ def sync_eval_set_runs(db: Session, project_id: int, eval_set_id: int) -> dict[s
             synced_count += 1
             it.execution_outcome = mapped
         _save_records(it, records, prior.get("verified_hash", ""))
-        title = f"缺陷防复发：{it.title[:120]}"
+        if it.execution_mode == "news_evidence" and not any(
+            r.get("business_outcome") == "FAIL" for r in records
+        ):
+            # Session failures still count towards release, but are not failed business criteria.
+            continue
+        phases = [phase for r in records for phase in r.get("device", {}).get("news", [])]
+        content_hit = any(phase.get("shared_placeholders") for phase in phases)
+        content_only = content_hit and not any(phase.get("title_mismatches") for phase in phases) and all(
+            a["check"] in {"标题无占位文案", "no_placeholder_content", "占位标题数"}
+            for r in records for a in r.get("assertions", []) if a.get("phase") and a["status"] == "FAIL"
+        )
+        prefix = "内容质量复核" if content_only else "缺陷防复发"
+        title = f"{prefix}：{it.title[:120]}"
         if mapped == "FAIL" and title not in titles:
-            failed = next(r for r in records if r["outcome"] == "FAIL")
+            failed = next(
+                r for r in records if r["outcome"] == "FAIL"
+                and (it.execution_mode != "news_evidence" or r.get("business_outcome") == "FAIL")
+            )
             source = failed.get("run_id") or failed["client"]
             db.add(KnowledgePatch(
                 project_id=project_id, eval_set_id=es.id, target_version=es.target_version,
-                trigger_source="execution_evidence", operation="add", card_type="defect_pattern",
+                trigger_source="execution_evidence", operation="add", card_type="business_rule" if content_only else "defect_pattern",
                 proposed_title=title, proposed_content=f"评测项 {it.item_code} 实测失败（{source}）。\n预期：{it.oracle_json}",
-                reason=f"实测运行 {source} 失败，沉淀为下版本回归防复发知识", status="pending",
+                reason=("接口已含占位标题，请核对运营配置，不据此认定客户端缺陷" if content_only
+                        else f"实测运行 {source} 失败，沉淀为下版本回归防复发知识"), status="pending",
             ))
             titles.add(title)
             new_defect_patches += 1
