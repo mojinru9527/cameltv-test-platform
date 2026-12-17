@@ -38,7 +38,8 @@ export default function MobileDeviceSelector({ values, onChange, testUrl }: Prop
     setLoading(true)
     try {
       const res = await fetchQaMobileDevices()
-      setData(res)
+      // Keep the desktop fallback when discovery returns an empty or partial payload.
+      setData(res?.desktop_client && Array.isArray(res.devices) ? res : null)
     } catch {
       // Keep desktop default available even when device discovery fails
     } finally {
@@ -106,7 +107,7 @@ export default function MobileDeviceSelector({ values, onChange, testUrl }: Prop
             <Badge variant="outline" className="text-xs">
               已选 {values.length} 端
             </Badge>
-            {data && (
+            {data?.summary && (
               <Badge variant="secondary" className="text-xs">
                 在线真机 {data.summary.total} 台（Android {data.summary.android} / iOS {data.summary.ios}）
               </Badge>

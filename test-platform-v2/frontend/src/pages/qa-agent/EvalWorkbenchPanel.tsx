@@ -246,19 +246,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         <div className="rounded-md border p-3 space-y-2.5 bg-muted/10">
           <div className="flex flex-wrap gap-2">
             <Input
+              aria-label="需求描述"
               value={reqText}
               onChange={(e) => setReqText(e.target.value)}
               placeholder="粘贴新需求要点或自然语言测试需求（支持多条需求拆解）..."
               className="flex-1 min-w-[240px] h-9 text-xs"
             />
             <Input
+              aria-label="目标版本号"
               value={targetVersion}
               onChange={(e) => setTargetVersion(e.target.value)}
               placeholder="目标版本号"
               className="w-[110px] h-9 text-xs"
             />
             <Select value={scopeProfile} onValueChange={(v) => setScopeProfile(v as typeof scopeProfile)}>
-              <SelectTrigger className="w-[140px] h-9 text-xs">
+              <SelectTrigger aria-label="评测范围" className="w-[140px] h-9 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -362,7 +364,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                 <div className="font-semibold">人工补充遗漏评测项（可同步沉淀进知识库）</div>
                 <div className="flex flex-wrap gap-2">
                   <Select value={newDim} onValueChange={setNewDim}>
-                    <SelectTrigger className="w-[170px] h-8 text-xs">
+                    <SelectTrigger aria-label="风险维度" className="w-[170px] h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -376,7 +378,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </SelectContent>
                   </Select>
                   <Select value={newPrio} onValueChange={(v) => setNewPrio(v as typeof newPrio)}>
-                    <SelectTrigger className="w-[80px] h-8 text-xs">
+                    <SelectTrigger aria-label="优先级" className="w-[80px] h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -386,6 +388,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </SelectContent>
                   </Select>
                   <Input
+                    aria-label="评测项标题"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder="评测项标题（如：阿语 RTL 下比分牌不反转）"
@@ -394,6 +397,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
+                    aria-label="客观预期"
                     value={newOracle}
                     onChange={(e) => setNewOracle(e.target.value)}
                     placeholder="可机判客观预期 Oracle（如：HTTP 200 且 dir=='rtl' 且 horizontal_overflow==false）"
@@ -482,7 +486,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Select value={waiveType} onValueChange={(v) => setWaiveType(v as typeof waiveType)}>
-                    <SelectTrigger className="w-[190px] h-8 text-xs">
+                    <SelectTrigger aria-label="豁免类型" className="w-[190px] h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -491,12 +495,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </SelectContent>
                   </Select>
                   <Input
+                    aria-label="确认人"
                     value={waiveApprover}
                     onChange={(e) => setWaiveApprover(e.target.value)}
                     placeholder="业务/研发确认人（P1 必填）"
                     className="w-[180px] h-8 text-xs"
                   />
                   <Input
+                    aria-label="豁免理由或新口径"
                     value={waiveReason}
                     onChange={(e) => setWaiveReason(e.target.value)}
                     placeholder="填写业务可接受理由或新口径说明..."

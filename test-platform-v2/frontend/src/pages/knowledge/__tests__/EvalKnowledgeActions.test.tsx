@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EvalWorkbenchPanel from '@/pages/qa-agent/EvalWorkbenchPanel'
+import MobileDeviceSelector from '@/pages/qa-agent/MobileDeviceSelector'
 import BusinessKbPanel from '../components/BusinessKbPanel'
 import KnowledgePatchTab from '../components/KnowledgePatchTab'
 
@@ -10,6 +11,13 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => true }))
 
 describe('评测与知识审核操作', () => {
   beforeEach(() => vi.resetAllMocks())
+
+  it('设备发现返回空数组时仍可进入工作台并选择桌面端', async () => {
+    api.get.mockResolvedValue([])
+    render(<MobileDeviceSelector values={['desktop_chromium']} onChange={vi.fn()} />)
+    await waitFor(() => expect((screen.getByText('刷新真机') as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.getByText('桌面浏览器 (Playwright)')).toBeTruthy()
+  })
 
   it('仅人工项可回填，保存后刷新结论和备注', async () => {
     const manual = {
