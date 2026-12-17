@@ -80,6 +80,28 @@ describe('评测与知识审核操作', () => {
     expect((screen.getByText('批准冻结并自动多端执行') as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('真机验收固定双端，单独展示初次串栏和切回结果', async () => {
+    const view = { ids: ['basketball111'], expected_ids: ['football'], mixed: ['basketball111'], placeholders: [], aggregate_match: true }
+    api.get.mockResolvedValue([])
+    api.post.mockResolvedValueOnce({
+      id: 9, title: '双端', scope_profile: 'mobile_h5', status: 'completed', release_verdict: 'NO_GO', quality_score: 89,
+      ambiguities: [], exclusions: [], knowledge_patches: [],
+      items: [{ id: 1, eval_set_id: 9, title: '资讯', target_clients: [], execution_mode: 'mobile_probe',
+        execution_summary: { records: [{ client: 'ios_real_safari', outcome: 'FAIL', device: { screenshots: { initial: 'abc' }, news: [
+          { ...view, phase: 'initial', status: 'FAIL' }, { ...view, mixed: [], phase: 'returned', status: 'PASS' },
+        ] } }] } }],
+    })
+    render(<EvalWorkbenchPanel packSlug="cameltv-sports" selectedClients={['desktop_chromium']} />)
+    fireEvent.click(screen.getByText('生成双端 H5 验收集'))
+    expect(await screen.findByText(/首次进入足球 · FAIL/)).toBeTruthy()
+    expect(screen.getByText(/切回足球 · PASS/)).toBeTruthy()
+    expect(screen.getByText('下载首屏截图')).toBeTruthy()
+    expect(screen.getByText(/跨球类稿件 · basketball111/)).toBeTruthy()
+    expect(api.post).toHaveBeenCalledWith('/eval-sets/generate', expect.objectContaining({
+      scope_profile: 'mobile_h5', target_clients: ['android_real_chrome', 'ios_real_safari'], use_ai: false,
+    }))
+  })
+
   it.each([['应用变更', 'apply'], ['拒绝草案', 'reject']])('审核后刷新待处理列表：%s', async (label, decision) => {
     api.get.mockResolvedValueOnce([{ id: 9, proposed_title: '赛事规则', status: 'pending' }]).mockResolvedValue([])
     api.post.mockResolvedValue({})

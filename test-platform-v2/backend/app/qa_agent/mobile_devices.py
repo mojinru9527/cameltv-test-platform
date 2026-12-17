@@ -11,6 +11,7 @@ Strictly adheres to ADR-0033 client evidence honesty:
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -27,6 +28,7 @@ from typing import Any
 
 import httpx
 
+from app.qa_agent.mobile_page import BrowserEvents, capture, same_origin
 
 ClientKind = str  # "desktop_chromium" | "android_real_chrome" | "ios_real_safari"
 
@@ -285,6 +287,7 @@ def _discover_ios_via_pymobiledevice3() -> list[MobileDeviceInfo]:
     try:
         import asyncio
         import inspect
+
         from pymobiledevice3.lockdown import create_using_usbmux
         from pymobiledevice3.usbmux import list_devices
     except Exception:
@@ -510,22 +513,6 @@ def _collect_mobile_layout_checks(page: Any) -> dict[str, Any]:
         return {}
 
 
-def _adb_screencap_png(serial: str) -> bytes:
-    """Fallback physical screen capture via ADB when CDP screenshot times out."""
-    try:
-        proc = subprocess.run(
-            ["adb", "-s", serial, "exec-out", "screencap", "-p"],
-            capture_output=True,
-            timeout=10,
-            check=False,
-        )
-        if proc.returncode == 0 and proc.stdout.startswith(b"\x89PNG"):
-            return proc.stdout
-    except Exception as exc:
-        logging.getLogger(__name__).debug("Android screenshot unavailable: %s", type(exc).__name__)
-    return b""
-
-
 def _execute_page_actions(page: Any, actions: list[dict[str, Any]], timeout_ms: int) -> None:
     for action in actions or []:
         act_type = str(action.get("type") or "")
@@ -557,8 +544,8 @@ def _execute_page_actions(page: Any, actions: list[dict[str, Any]], timeout_ms: 
             page.wait_for_timeout(int(action.get("ms") or 500))
 
 
-def _cdp_send(ws: Any, msg_id: int, method: str, params: dict[str, Any] | None, obs: dict[str, Any], timeout: float = 12.0) -> dict[str, Any]:
-    """Send one CDP command over sync websocket while draining console/network events."""
+def _cdp_send(ws: Any, msg_id: int, method: str, params: dict[str, Any] | None,
+              events: BrowserEvents, timeout: float = 12.0) -> dict[str, Any]:
     ws.send(json.dumps({"id": msg_id, "method": method, "params": params or {}}))
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -569,29 +556,11 @@ def _cdp_send(ws: Any, msg_id: int, method: str, params: dict[str, Any] | None, 
             break
         data = json.loads(raw)
         if data.get("id") == msg_id:
+            if "error" in data:
+                raise RuntimeError(f"Chrome CDP {method} 未成功")
             return data.get("result") or {}
-        evt = str(data.get("method") or "")
-        ep = data.get("params") or {}
-        if evt == "Runtime.consoleAPICalled" and ep.get("type") == "error":
-            args_txt = " ".join(str(a.get("value") or a.get("description") or "") for a in (ep.get("args") or []))
-            if args_txt:
-                obs["console_errors"].append(args_txt[:300])
-        elif evt == "Runtime.exceptionThrown":
-            desc = str(((ep.get("exceptionDetails") or {}).get("exception") or {}).get("description") or "")
-            if desc:
-                obs["console_errors"].append(f"PageError: {desc[:280]}")
-        elif evt == "Network.responseReceived":
-            resp_obj = ep.get("response") or {}
-            status = int(resp_obj.get("status") or 0)
-            rurl = str(resp_obj.get("url") or "")
-            rtype = str(ep.get("type") or "")
-            if status >= 400 and rurl:
-                obs["failed_requests"].append({"url": rurl, "status": status})
-            elif rtype == "Document" and status > 0 and obs["http_status"] == 0:
-                obs["http_status"] = status
-            if rtype in {"XHR", "Fetch"} and rurl and len(obs.setdefault("xhr_requests", [])) < 40:
-                obs["xhr_requests"].append({"url": rurl[:240], "status": status, "type": rtype.lower()})
-    return {}
+        events.receive(data)
+    raise TimeoutError(f"Chrome CDP {method} 超时")
 
 
 def visit_android_real_chrome(
@@ -605,6 +574,7 @@ def visit_android_real_chrome(
     forbidden_domains: list[str] | None = None,
     check_selectors: list[str] | None = None,
     headers: dict[str, str] | None = None,
+    news: bool = False,
     timeout_seconds: int = 35,
 ) -> dict[str, Any]:
     """Drive the real Google Chrome browser on a locally attached Android device over ADB + pure-Python CDP."""
@@ -686,7 +656,10 @@ def visit_android_real_chrome(
                 )
             # Pick existing page target or create a fresh tab
             targets = http_cli.get(f"{cdp_base}/json/list").json() or []
-            page_targets = [t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")]
+            page_targets = [t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")
+                            and (same_origin(t.get("url") or "", url) or t.get("url") in {
+                                "about:blank", "chrome://newtab/", "chrome-native://newtab/",
+                            })]
             if page_targets:
                 page_ws_url = str(page_targets[0]["webSocketDebuggerUrl"])
             else:
@@ -700,12 +673,13 @@ def visit_android_real_chrome(
         obs["client_evidence"]["browser_version"] = str(cdp_meta.get("Browser") or device.browser_version)
         obs["client_evidence"]["user_agent"] = str(cdp_meta.get("User-Agent") or "")
 
+        events = BrowserEvents(obs, url)
         seq = 0
 
         def call_cdp(method: str, params: dict[str, Any] | None = None, timeout: float = 12.0) -> dict[str, Any]:
             nonlocal seq
             seq += 1
-            return _cdp_send(ws, seq, method, params, obs, timeout=timeout)
+            return _cdp_send(ws, seq, method, params, events, timeout=timeout)
 
         def eval_js(expression: str, timeout: float = 10.0) -> Any:
             res = call_cdp("Runtime.evaluate", {"expression": expression, "returnByValue": True, "awaitPromise": True}, timeout=timeout)
@@ -718,6 +692,8 @@ def visit_android_real_chrome(
             if headers:
                 call_cdp("Network.setExtraHTTPHeaders", {"headers": headers})
 
+            events.reset()
+            obs.update(console_observed=True, network_observed=True)
             call_cdp("Page.navigate", {"url": url}, timeout=float(timeout_seconds))
             # Wait for document readyState interactive/complete
             ready_deadline = time.monotonic() + min(15.0, float(timeout_seconds))
@@ -772,56 +748,14 @@ def visit_android_real_chrome(
                 elif act_type == "wait_ms":
                     time.sleep(max(0.05, int(action.get("ms") or 500) / 1000.0))
 
-            summary = eval_js(
-                """(() => {
-                    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
-                    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
-                    const sw = document.documentElement.scrollWidth || 0;
-                    const meta = document.querySelector('meta[name="viewport"]');
-                    const badIframes = Array.from(document.querySelectorAll('iframe'))
-                        .map(f => f.getAttribute('src') || '')
-                        .filter(s => s.includes('://undefined/') || s.startsWith('https://undefined'));
-                    const imgs = Array.from(document.images || []);
-                    const brokenImgs = imgs.filter(img => img.complete && img.naturalWidth === 0).length;
-                    const videos = Array.from(document.querySelectorAll('video'));
-                    const videoErrors = videos.filter(v => Boolean(v.error)).length;
-                    const navEntry = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
-                    const dclMs = navEntry ? Math.round(navEntry.domContentLoadedEventEnd || 0) : 0;
-                    return {
-                        final_url: location.href,
-                        title: document.title || '',
-                        dir: document.documentElement.getAttribute('dir') || '',
-                        text: ((document.body && document.body.innerText) || '').slice(0, 20000),
-                        undefined_iframes: badIframes,
-                        mobile_checks: {
-                            viewport_width: vw,
-                            viewport_height: vh,
-                            scroll_width: sw,
-                            horizontal_overflow: sw > vw + 2,
-                            overflow_px: Math.max(0, sw - vw),
-                            device_pixel_ratio: window.devicePixelRatio || 1,
-                            has_viewport_meta: Boolean(meta),
-                            viewport_meta: meta ? (meta.getAttribute('content') || '') : '',
-                            broken_image_count: brokenImgs,
-                            total_image_count: imgs.length,
-                            video_count: videos.length,
-                            video_error_count: videoErrors,
-                            dom_content_loaded_ms: dclMs,
-                            user_agent: navigator.userAgent || ''
-                        }
-                    };
-                })()"""
-            ) or {}
-            if isinstance(summary, dict):
-                obs["final_url"] = str(summary.get("final_url") or url)
-                obs["title"] = str(summary.get("title") or "")
-                obs["dir"] = str(summary.get("dir") or "")
-                obs["text"] = str(summary.get("text") or "")
-                obs["undefined_iframes"] = list(summary.get("undefined_iframes") or [])
-                obs["mobile_checks"] = dict(summary.get("mobile_checks") or {})
-                if obs["http_status"] == 0 and obs["final_url"]:
-                    obs["http_observed"] = False
-                    obs["http_status"] = 200
+            async def evaluate(script: str) -> Any:
+                return eval_js(script)
+
+            async def screenshot(layout: dict) -> bytes:
+                result = call_cdp("Page.captureScreenshot", {"format": "png"})
+                return base64.b64decode(result.get("data") or "")
+
+            asyncio.run(capture(obs, url, evaluate, screenshot, news=news))
 
             for sel in check_selectors:
                 obs["visible_selectors"][sel] = bool(
@@ -843,12 +777,6 @@ def visit_android_real_chrome(
                 if occluded:
                     obs["occluded_selectors"].append(sel)
 
-            shot_res = call_cdp("Page.captureScreenshot", {"format": "png"}, timeout=12.0)
-            shot_b64 = str(shot_res.get("data") or "")
-            if shot_b64:
-                obs["screenshot_png"] = base64.b64decode(shot_b64)
-            else:
-                obs["screenshot_png"] = _adb_screencap_png(serial)
     finally:
         if created_target_id:
             try:
@@ -874,7 +802,7 @@ def _visit_ios_via_remote_webdriver(
     base = device.remote_url.rstrip("/")
     obs: dict[str, Any] = {
         "final_url": url,
-        "http_status": 200,
+        "http_status": 0,
         "http_observed": False,
         "console_observed": False,
         "network_observed": False,
@@ -996,6 +924,7 @@ def visit_ios_real_safari(
     owner: str = "qa-agent",
     wait_selector: str = "",
     actions: list[dict[str, Any]] | None = None,
+    news: bool = False,
     timeout_seconds: int = 35,
 ) -> dict[str, Any]:
     """Drive real iPhone Safari via remote WebDriver or Windows USB pymobiledevice3 WebInspector."""
@@ -1007,133 +936,9 @@ def visit_ios_real_safari(
                 url, device=device, actions=actions, timeout_seconds=timeout_seconds
             )
 
-        # Windows USB direct path via pymobiledevice3 WebInspector (supports sync & v11+ async APIs)
-        try:
-            import asyncio
-            import inspect
-            from pymobiledevice3.lockdown import create_using_usbmux
-            from pymobiledevice3.services.webinspector import WebinspectorService
-        except Exception as exc:
-            raise RuntimeError(
-                "当前 Windows 环境尚未安装 pymobiledevice3，无法直连本机 USB iPhone Safari。"
-                "请在后端虚拟环境执行 `pip install pymobiledevice3`，并在 iPhone 开启「设置 → Safari 浏览器 → 高级 → 网页检查器」后重试。"
-                f"（底层原因: {exc}）"
-            ) from exc
+        from app.qa_agent.webkit_driver import visit
 
-        udid = device.serial_or_udid
-
-        async def _run_webinspector() -> dict[str, Any]:
-            maybe_ld = create_using_usbmux(serial=udid or None, autopair=False)
-            lockdown = await maybe_ld if inspect.isawaitable(maybe_ld) else maybe_ld
-            inspector = WebinspectorService(lockdown=lockdown)
-            await inspector.connect()
-            try:
-                safari = await inspector.open_app("com.apple.mobilesafari")
-                pages = await inspector.get_open_pages()
-                target_page = None
-                for app_pages in (pages or {}).values():
-                    if app_pages:
-                        target_page = app_pages[0]
-                        break
-                if target_page is None:
-                    raise RuntimeError(
-                        "iPhone Safari 未发现可调试标签页，请在 iPhone 上打开 Safari 并确认已开启「网页检查器」"
-                    )
-                session = await inspector.inspector_session(safari, target_page)
-                await session.navigate_to_url(url)
-                await asyncio.sleep(1.5)
-                for action in actions:
-                    act_type = str(action.get("type") or "")
-                    sel = str(action.get("selector") or "")
-                    if act_type == "wait_ms":
-                        await asyncio.sleep(max(0.1, int(action.get("ms") or 500) / 1000.0))
-                    elif act_type in {"click", "tap"} and sel:
-                        await session.runtime_evaluate(
-                            f"(() => {{ const el = document.querySelector({json.dumps(sel)}); if (el) el.click(); }})()"
-                        )
-                    elif act_type == "fill" and sel:
-                        val = str(action.get("value") or "")
-                        await session.runtime_evaluate(
-                            f"(() => {{ const el = document.querySelector({json.dumps(sel)}); "
-                            f"if (el) {{ el.value = {json.dumps(val)}; el.dispatchEvent(new Event('input', {{bubbles:true}})); }} }})()"
-                        )
-                    elif act_type == "scroll":
-                        dy = int(action.get("y") or action.get("delta_y") or 500)
-                        await session.runtime_evaluate(f"window.scrollBy(0, {dy})")
-
-                eval_js = (
-                    "JSON.stringify({"
-                    "final_url: location.href, "
-                    "title: document.title || '', "
-                    "dir: document.documentElement.getAttribute('dir') || '', "
-                    "text: ((document.body && document.body.innerText) || '').slice(0, 20000), "
-                    "vw: window.innerWidth || 0, vh: window.innerHeight || 0, "
-                    "sw: document.documentElement.scrollWidth || 0, "
-                    "dpr: window.devicePixelRatio || 1, "
-                    "ua: navigator.userAgent || ''"
-                    "})"
-                )
-                raw_eval = await session.runtime_evaluate(eval_js)
-                parsed = json.loads(raw_eval) if isinstance(raw_eval, str) and raw_eval.startswith("{") else {}
-                vw = int(parsed.get("vw") or 0)
-                sw = int(parsed.get("sw") or 0)
-                ios_png = b""
-                try:
-                    from pymobiledevice3.services.screenshot import ScreenshotService
-
-                    shot_svc = ScreenshotService(lockdown=lockdown)
-                    maybe_png = shot_svc.take_screenshot()
-                    raw_shot = await maybe_png if inspect.isawaitable(maybe_png) else maybe_png
-                    if isinstance(raw_shot, (bytes, bytearray)) and len(raw_shot) > 0:
-                        ios_png = bytes(raw_shot)
-                except Exception:
-                    ios_png = b""
-                return {
-                    "final_url": str(parsed.get("final_url") or url),
-                    "http_status": 200,
-                    "http_observed": False,
-                    "console_observed": False,
-                    "network_observed": False,
-                    "title": str(parsed.get("title") or ""),
-                    "dir": str(parsed.get("dir") or ""),
-                    "text": str(parsed.get("text") or ""),
-                    "console_errors": [],
-                    "failed_requests": [],
-                    "xhr_requests": [],
-                    "popups": [],
-                    "forbidden_popups": [],
-                    "undefined_iframes": [],
-                    "visible_selectors": {},
-                    "occluded_selectors": [],
-                    "interactive_dom_snapshot": [],
-                    "screenshot_png": ios_png,
-                    "mobile_checks": {
-                        "viewport_width": vw,
-                        "viewport_height": int(parsed.get("vh") or 0),
-                        "scroll_width": sw,
-                        "horizontal_overflow": sw > vw + 2 if vw else False,
-                        "overflow_px": max(0, sw - vw) if vw else 0,
-                        "device_pixel_ratio": parsed.get("dpr") or 1,
-                        "user_agent": str(parsed.get("ua") or ""),
-                    },
-                    "client_evidence": {
-                        "client_kind": "ios_real_safari",
-                        "real_device": True,
-                        "device_id": device.device_id,
-                        "device_model": device.model,
-                        "os_version": device.os_version,
-                        "browser_name": "Safari",
-                        "browser_version": device.browser_version,
-                        "connection_mode": "usb_webinspector",
-                    },
-                }
-            finally:
-                try:
-                    await inspector.close()
-                except Exception as exc:
-                    logging.getLogger(__name__).debug("Could not close iOS inspector: %s", type(exc).__name__)
-
-        return asyncio.run(_run_webinspector())
+        return asyncio.run(asyncio.wait_for(visit(url, device, actions, wait_selector, news), timeout_seconds))
     finally:
         device_lease_manager.release(device.device_id, owner=owner)
 
@@ -1206,6 +1011,7 @@ def visit_browser_on_client(
     headers: dict[str, str] | None = None,
     read_boundary: Any = None,
     read_api: str = "",
+    news: bool = False,
     timeout_seconds: int = 30,
 ) -> dict[str, Any]:
     """Unified client router: desktop Playwright Chromium, Android Real Chrome, or iPhone Real Safari."""
@@ -1251,7 +1057,7 @@ def visit_browser_on_client(
     if device.platform == "android":
         return visit_android_real_chrome(
             url,
-            device=device,
+            device=device, news=news,
             owner=owner,
             wait_selector=wait_selector,
             actions=actions,
@@ -1263,7 +1069,7 @@ def visit_browser_on_client(
         )
     return visit_ios_real_safari(
         url,
-        device=device,
+        device=device, news=news,
         owner=owner,
         wait_selector=wait_selector,
         actions=actions,

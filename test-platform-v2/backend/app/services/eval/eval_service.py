@@ -298,6 +298,8 @@ def update_eval_item(
     propose_kb_patch: bool = False,
 ) -> dict[str, Any]:
     eval_set = _locked_set(db, project_id, eval_set_id)
+    if eval_set.scope_profile == "mobile_h5":
+        raise ValueError("固定的双端验收集不能修改")
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止直接修改条目内容")
 
@@ -371,6 +373,8 @@ def add_human_eval_item(
     eval_set = _locked_set(db, project_id, eval_set_id)
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止新增条目")
+    if eval_set.scope_profile == "mobile_h5":
+        raise ValueError("固定的双端验收集不能增加条目")
     if dimension not in ALL_7_DIMENSIONS:
         raise ValueError(f"dimension 必须为 {ALL_7_DIMENSIONS} 之一")
 
@@ -427,7 +431,8 @@ def create_retest_draft(
     draft = EvalSet(
         project_id=project_id, pack_slug=source.pack_slug, version_task_id=source.version_task_id,
         title=f"复测 #{source.id} · {source.title}"[:240], target_version=source.target_version,
-        scope_profile=source.scope_profile, created_by=user_id, ambiguities_json=source.ambiguities_json,
+        scope_profile="lite" if patch and source.scope_profile == "mobile_h5" else source.scope_profile,
+        created_by=user_id, ambiguities_json=source.ambiguities_json,
         exclusions_json=source.exclusions_json, source_refs_json=json.dumps(refs, ensure_ascii=False),
     )
     db.add(draft)
@@ -465,10 +470,34 @@ def _launch(db: Session, es: EvalSet, it: EvalItem, client: str, user_id: int, a
     spec = _loads(it.executable_spec_json, {})
     oracle = _loads(it.oracle_json, {})
     if it.execution_mode == "mobile_probe":
+        from app.services.eval.mobile_h5 import business_checks, store_screenshots
+
+        path = spec.get("h5_route")
         visit = mobile_devices.visit_browser_on_client(
-            str(spec["url"]), client_target=client, owner=f"eval:{es.id}:{it.id}", timeout_seconds=25,
+            str(spec["url"]), client_target=client, owner=f"eval:{es.id}:{it.id}",
+            timeout_seconds=40, news=path == "/q/news",
         )
-        return {**evidence.probe_result(client, visit, oracle), "probe": True}
+        result = evidence.probe_result(client, visit, oracle)
+        if path:
+            extra, details = business_checks(visit, path, es.pack_slug)
+            shots = store_screenshots(es.project_id, es.id, visit)
+            needed = {"initial", "switched", "returned"} if path == "/q/news" else {"initial"}
+            extra.append(evidence.check("页面截图完整", True if set(shots) == needed else None, True))
+            result["assertions"].extend(extra)
+            result["outcome"] = evidence.aggregate([check["status"] for check in result["assertions"]])
+            layout = visit.get("mobile_checks") or {}
+            result["device"] = {
+                **details,
+                "screenshots": shots,
+                "pending_hosts": layout.get("pending_hosts"),
+                "model": (visit.get("client_evidence") or {}).get("device_model"),
+                "width": layout.get("viewport_width"),
+                "pending_images": layout.get("pending_visible_images"),
+                "errors": (visit.get("console_errors") or [])[:12],
+                "resources": (visit.get("failed_requests") or [])[:50],
+                "cancelled": visit.get("cancelled_requests"),
+            }
+        return {**result, "probe": True}
     target = "desktop_chromium" if client == "api" else client
     if it.execution_mode == "suite_step":
         run = qa_service.launch_suite_run(
@@ -530,6 +559,11 @@ def approve_and_dispatch_eval_set(
     if not 80 <= es.quality_score <= 100 or _loads(es.quality_breakdown_json, {}).get("missing_ac_ids"):
         raise ValueError("冻结要求质量分至少 80 且覆盖全部验收条件")
     extras = client_targets or ([client_override] if client_override else [])
+    if es.scope_profile == "mobile_h5":
+        from app.services.eval.mobile_h5 import validate_plan
+
+        validate_plan(es, items)
+        extras = []
     frozen = es.status == "approved_frozen"
     if frozen and (_compute_eval_set_hash(es, items) != es.eval_set_hash or any(
         _clients(it, extras) != _clients(it) for it in items if it.execution_mode != "manual_only"

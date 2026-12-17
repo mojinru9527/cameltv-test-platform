@@ -326,6 +326,10 @@ def generate_eval_set(
 ) -> EvalSet:
     """Generate a complete 7-dimension EvalSet with Layer-1 quality score and KB conflict patches."""
     profile = scope_profile.strip().lower() if scope_profile else "standard"
+    if profile == "mobile_h5":
+        from app.services.eval.mobile_h5 import create_plan
+
+        return create_plan(db, project_id, user_id, pack_slug, target_version, version_task_id)
     if profile not in SCOPE_PROFILE_DIMENSIONS:
         raise ValueError(f"scope_profile 必须为 {list(SCOPE_PROFILE_DIMENSIONS.keys())} 之一")
 

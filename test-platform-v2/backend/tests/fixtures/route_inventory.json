@@ -1,5 +1,5 @@
 {
-  "count": 472,
+  "count": 473,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -684,6 +684,10 @@
     {
       "path": "/api/v1/eval-sets/{eval_set_id}/retest",
       "method": "POST"
+    },
+    {
+      "path": "/api/v1/eval-sets/{eval_set_id}/screenshots/{digest}",
+      "method": "GET"
     },
     {
       "path": "/api/v1/eval-sets/{eval_set_id}/sync-runs",
