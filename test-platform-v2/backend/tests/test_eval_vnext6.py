@@ -1,5 +1,7 @@
 """VNext.6 fixed scenarios exercise production planning, collection and verdicts offline."""
 
+import asyncio
+from functools import wraps
 from pathlib import Path
 from types import SimpleNamespace
 import json
@@ -11,6 +13,16 @@ from app.services.eval.care_journey import Lab
 from app.services.eval.care_collectors import collect
 
 CASES = json.loads((Path(__file__).parent / "fixtures/vnext6.json").read_text("utf8"))
+
+
+def run_async(fn):
+    """Run asynchronous fixtures under the repository's standard pytest install."""
+
+    @wraps(fn)
+    def invoke(*args, **kwargs):
+        return asyncio.run(fn(*args, **kwargs))
+
+    return invoke
 
 
 def plan(text):
@@ -144,11 +156,10 @@ def test_passing_stale_proof_not_reusable():
     assert not verify()
 
 
-@pytest.mark.asyncio
+@run_async
 async def test_stale_snapshot_not_released_before_increment(monkeypatch):
     from unittest.mock import AsyncMock
     from app.services.eval import care_timing
-    import asyncio
 
     calls = []
 
@@ -198,7 +209,7 @@ async def test_stale_snapshot_not_released_before_increment(monkeypatch):
     assert calls[-1]["旧快照晚到"] and calls[-1]["顺序唯一"]
 
 
-@pytest.mark.asyncio
+@run_async
 @pytest.mark.parametrize(
     "client,approved,resume,idle",
     [
@@ -234,7 +245,7 @@ async def test_member_history_requires_idle_device_specific_consent(monkeypatch,
     assert lab.rows["MEM-01", client]["gap"] == "BLOCKED_RESOURCE"
 
 
-@pytest.mark.asyncio
+@run_async
 async def test_two_seats_cannot_share_an_account(monkeypatch):
     from app.services.eval.care_seats import seats
 
@@ -247,7 +258,7 @@ async def test_two_seats_cannot_share_an_account(monkeypatch):
     assert lab.rows["NEXT-01", care.WEB]["gap"] == "BLOCKED_RESOURCE"
 
 
-@pytest.mark.asyncio
+@run_async
 async def test_existing_member_is_not_a_guest(monkeypatch):
     from app.services.eval import care_identity
     from unittest.mock import AsyncMock
@@ -267,7 +278,7 @@ async def test_existing_member_is_not_a_guest(monkeypatch):
     assert report("MEM-01", client, dict(实机=True, 目标端=True, 工作台可追溯=True, 访客可追溯=True)) == "BLOCKED"
 
 
-@pytest.mark.asyncio
+@run_async
 async def test_shortcut_counts_question_bubbles_not_caption_or_bot():
     from playwright.async_api import async_playwright
     from app.services.eval.care_desktop import exercise
