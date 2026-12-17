@@ -36,6 +36,7 @@ class EvalSetGenerateIn(BaseModel):
 
 
 class EvalItemUpdateIn(BaseModel):
+    execution_mode: str | None = Field(default=None, pattern=r"^manual_only$")
     title: str | None = Field(default=None, max_length=240)
     priority: str | None = Field(default=None, pattern=r"^(P0|P1|P2)$")
     is_hard_gate: bool | None = None
@@ -168,6 +169,22 @@ def add_eval_item(
     return R.ok(res)
 
 
+@router.post("/eval-sets/{eval_set_id}/retest", response_model=R[dict], summary="基于已冻结定义新建复测草稿")
+def create_retest(
+    eval_set_id: int,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    try:
+        draft = eval_service.create_retest_draft(db, current.project_id or 0, eval_set_id, user_id=current.user.id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(draft)
+
+
 @router.post("/eval-sets/{eval_set_id}/approve-and-dispatch", response_model=R[dict], summary="批准冻结评测集并自动派发多端执行")
 def approve_and_dispatch(
     eval_set_id: int,
@@ -209,6 +226,7 @@ def record_outcome(
             current.project_id or 0,
             eval_set_id,
             item_id,
+            user_id=current.user.id,
             outcome=body.outcome,
             run_id=body.run_id,
             summary=body.summary,

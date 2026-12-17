@@ -51,6 +51,11 @@ jobs:
         working-directory: test-platform-v2/backend
         run: |
           pytest \
+            tests/test_eval_trust.py \
+            tests/test_eval_workbench.py \
+            tests/test_eval_knowledge_actions.py \
+            tests/test_p0_closed_loop_fixes.py \
+            tests/test_kb_vnext_and_mobile_devices.py \
             tests/test_qa_agent_engine.py \
             tests/test_qa_agent_v2.py \
             tests/test_qa_agent_v3.py \

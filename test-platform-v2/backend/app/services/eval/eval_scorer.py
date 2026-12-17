@@ -236,12 +236,12 @@ def score_release_readiness(
                 exp = datetime.fromisoformat(exp.replace("Z", "+00:00"))
             except Exception:
                 exp = None
-        if isinstance(exp, datetime):
-            exp_aware = exp if exp.tzinfo else exp.replace(tzinfo=UTC)
-            if exp_aware <= current_time:
-                if w.get("id") is not None:
-                    expired_waiver_ids.append(int(w["id"]))
-                continue
+        if isinstance(exp, datetime) and not exp.tzinfo:
+            exp = exp.replace(tzinfo=UTC)
+        if w.get("waiver_type") != "risk_waive" or not isinstance(exp, datetime) or exp <= current_time:
+            if w.get("id") is not None:
+                expired_waiver_ids.append(int(w["id"]))
+            continue
         if w.get("eval_item_id") is not None:
             active_waiver_by_item[int(w["eval_item_id"])] = w
 
@@ -268,13 +268,13 @@ def score_release_readiness(
         raw_outcome = str(it.get("execution_outcome") or "NOT_RUN")
         is_hard = bool(it.get("is_hard_gate")) or prio == "P0"
 
-        effective = raw_outcome
+        effective = raw_outcome if raw_outcome in counts else "BLOCKED"
         if raw_outcome in {"FAIL", "WAIVED_FAIL"}:
             has_valid_waiver = item_id in active_waiver_by_item
             if has_valid_waiver and not is_hard:
                 effective = "WAIVED_FAIL"
                 waived_codes.append(code)
-            elif raw_outcome == "WAIVED_FAIL" and not has_valid_waiver:
+            elif raw_outcome == "WAIVED_FAIL":
                 effective = "FAIL"
 
         counts[effective] = counts.get(effective, 0) + 1
@@ -295,8 +295,7 @@ def score_release_readiness(
             else:
                 unwaived_failures.append(f"{code} ({prio})")
         elif effective == "BLOCKED":
-            if item_id not in active_waiver_by_item:
-                blocked_codes.append(code)
+            blocked_codes.append(code)
 
         dim = str(it.get("dimension") or "")
         if dim == "client_ux" and effective in {"PASS", "FAIL", "WAIVED_FAIL"}:
@@ -314,7 +313,9 @@ def score_release_readiness(
     evid_score = 15.0 * (executed_auto / total_auto) if total_auto > 0 else 15.0
     release_score = round(min(100.0, func_score + ux_score + reg_score + evid_score), 1)
 
-    if hard_gate_failures or unwaived_failures:
+    if not active_items:
+        verdict = "PENDING"
+    elif hard_gate_failures or unwaived_failures:
         verdict = "NO_GO"
     elif blocked_codes:
         verdict = "BLOCKED"

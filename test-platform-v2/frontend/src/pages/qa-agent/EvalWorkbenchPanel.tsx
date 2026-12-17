@@ -21,6 +21,7 @@ import {
   addEvalItem,
   applyKnowledgePatch,
   approveAndDispatchEvalSet,
+  createRetest,
   generateEvalSet,
   getEvalSetDetail,
   listEvalSets,
@@ -67,6 +68,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   const [newPrio, setNewPrio] = useState<'P0' | 'P1' | 'P2'>('P1')
   const [newTitle, setNewTitle] = useState('')
   const [newOracle, setNewOracle] = useState('')
+  const [newChecks, setNewChecks] = useState('')
   const [newProposeKb, setNewProposeKb] = useState(true)
 
   const loadHistory = useCallback(async (selectFirst = false) => {
@@ -126,11 +128,26 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     }
   }
 
+  const handleRetest = async () => {
+    if (!active || dispatching) return
+    setDispatching(true)
+    try {
+      setActive(await createRetest(active.id))
+      setWaiveTarget(null)
+      await loadHistory()
+      toast.success('已复制为待审核的复测草稿，原始记录保留')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '创建复测草稿失败')
+    } finally {
+      setDispatching(false)
+    }
+  }
+
   const handleApproveAndDispatch = async () => {
     if (!active) return
     setDispatching(true)
     try {
-      const targets = selectedClients.length > 0 ? selectedClients : ['desktop_chromium']
+      const targets = active.status === 'approved_frozen' ? [] : selectedClients
       const updated = await approveAndDispatchEvalSet(active.id, {
         async_mode: true,
         client_override: targets.length === 1 && targets[0] !== 'desktop_chromium' ? targets[0] : undefined,
@@ -164,6 +181,11 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
       toast.error('请填写补充评测项的标题与客观预期 Oracle')
       return
     }
+    const checks = newChecks.split(/[,，；;]/).map((s) => s.trim()).filter(Boolean)
+    if (!manualOnly && !checks.length) {
+      toast.error('请填写自动检查条件，或选择仅人工执行')
+      return
+    }
     try {
       const updated = await addEvalItem(active.id, {
         dimension: newDim,
@@ -172,11 +194,13 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         target_clients: selectedClients,
         execution_mode: manualOnly ? 'manual_only' : 'react_agent',
         oracle_expected: newOracle.trim(),
+        oracle_checks: manualOnly ? [] : checks,
         propose_kb_patch: newProposeKb,
       })
       setActive(updated)
       setNewTitle('')
       setNewOracle('')
+      setNewChecks('')
       setManualOnly(false)
       setShowAddForm(false)
       toast.success('已补充评测项并重新计算评测集质量分')
@@ -211,7 +235,13 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   const handlePatchDecision = async (patchId: number, decision: 'apply' | 'reject') => {
     if (!active) return
     try {
-      await applyKnowledgePatch(patchId, decision)
+      const result = await applyKnowledgePatch(patchId, decision)
+      if (result.retest_eval_set_id) {
+        setActive(await getEvalSetDetail(result.retest_eval_set_id))
+        await loadHistory()
+        toast.success('新口径已获批，请审核复测草稿。原失败记录保留。')
+        return
+      }
       const refreshed = await getEvalSetDetail(active.id)
       setActive(refreshed)
       toast.success(decision === 'apply' ? '已将变更应用至知识库并完成版本切换' : '已拒绝该知识变更草案')
@@ -220,6 +250,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     }
   }
 
+  const qualityReady = active && active.quality_score >= 80 && !active.quality_breakdown?.missing_ac_ids?.length
   const activeItems = (active?.items || []).filter((it) => it.review_action !== 'deleted')
 
   return (
@@ -299,20 +330,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
               <div className="rounded-md border p-3 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold">① 评测集自身质量自检分（审核前门禁）</span>
-                  <Badge variant={active.quality_score >= 80 ? 'default' : 'destructive'}>
+                  <Badge variant={qualityReady ? 'default' : 'destructive'}>
                     {active.quality_score} / 100
                   </Badge>
                 </div>
+                {!qualityReady && <p className="text-xs text-destructive">质量分须达到 80 且覆盖全部验收点才能冻结。</p>}
                 {active.quality_breakdown?.deductions && active.quality_breakdown.deductions.length > 0 ? (
                   <div className="text-[11px] text-muted-foreground space-y-0.5">
                     {active.quality_breakdown.deductions.map((d, i) => (
                       <div key={i}>{d}</div>
                     ))}
                   </div>
-                ) : (
+                ) : qualityReady && (
                   <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                    5 维自检全部达标，可冻结派发
+                    质量自检达标
                   </div>
                 )}
               </div>
@@ -327,6 +359,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     )}
                   </div>
                 </div>
+                {active.release_breakdown?.baseline_error && <p className="text-xs text-destructive">{active.release_breakdown.baseline_error}</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   <span>
                     状态：{active.status} · 档位：{active.scope_profile} · 有效条目：{activeItems.length}
@@ -344,11 +377,16 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                         {syncingRuns ? '同步中...' : '同步执行状态'}
                       </Button>
                     )}
+                    {canExecute && ['running', 'completed', 'approved_frozen'].includes(active.status) && (
+                      <Button type="button" size="sm" variant="outline" disabled={dispatching} onClick={() => void handleRetest()}>
+                        新建复测草稿
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       size="sm"
                       onClick={() => void handleApproveAndDispatch()}
-                      disabled={dispatching || active.status === 'running'}
+                      disabled={!canExecute || dispatching || !qualityReady || !activeItems.length || !['in_review', 'approved_frozen'].includes(active.status)}
                     >
                       <Play className="h-3.5 w-3.5 mr-1" />
                       {dispatching ? '派发中...' : '批准冻结并自动多端执行'}
@@ -400,9 +438,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     aria-label="客观预期"
                     value={newOracle}
                     onChange={(e) => setNewOracle(e.target.value)}
-                    placeholder="可机判客观预期 Oracle（如：HTTP 200 且 dir=='rtl' 且 horizontal_overflow==false）"
+                    placeholder="预期结果，如页面无水平溢出、无破图"
                     className="flex-1 min-w-[240px] h-8 text-xs"
                   />
+                  {!manualOnly && (
+                    <Input aria-label="自动检查条件" value={newChecks} onChange={(e) => setNewChecks(e.target.value)}
+                      placeholder="检查条件，用逗号分隔，如 horizontal_overflow == false, broken_images == 0"
+                      className="flex-1 min-w-[240px] h-8 text-xs" />
+                  )}
                   <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <input type="checkbox" checked={manualOnly} onChange={(e) => setManualOnly(e.target.checked)} />
                     仅人工执行
@@ -445,15 +488,26 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                           移除并废止旧知识
                         </Button>
                       )}
-                      {(it.execution_outcome === 'FAIL' || it.execution_outcome === 'BLOCKED') && (
+                      {canExecute && active.status === 'in_review' && it.execution_mode !== 'manual_only' && (
+                        <Button type="button" size="sm" variant="outline" onClick={() => {
+                          void updateEvalItem(active.id, it.id, { execution_mode: 'manual_only', review_note: '审核转为人工核验' })
+                            .then(setActive).catch(() => toast.error('转人工失败，请刷新后重试'))
+                        }}>转人工核验</Button>
+                      )}
+                      {canExecute && it.execution_outcome === 'FAIL' && (
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           className="h-6 px-2 text-[11px]"
-                          onClick={() => setWaiveTarget(it)}
+                          onClick={() => {
+                            setWaiveType(it.is_hard_gate || it.priority === 'P0' ? 'update_spec' : 'risk_waive')
+                            setWaiveReason('')
+                            setWaiveApprover('')
+                            setWaiveTarget(it)
+                          }}
                         >
-                          豁免 / 改口径
+                          {it.is_hard_gate || it.priority === 'P0' ? '申请改口径' : '豁免 / 改口径'}
                         </Button>
                       )}
                     </div>
@@ -462,10 +516,12 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     {it.execution_mode === 'manual_only' && <Badge variant="outline">人工执行</Badge>}
                     预期 Oracle：{it.oracle?.expected || '-'} · 目标端：{it.target_clients.join(', ')}
                   </div>
+                  {!!it.oracle?.checks?.length && <p className="break-words">验收检查 · {it.oracle.checks.join('、')}</p>}
+                  <ExecutionEvidence item={it} />
                   {it.execution_mode === 'manual_only' && (
                     <ManualResult
                       item={it}
-                      editable={canExecute && ['running', 'completed', 'approved_frozen'].includes(active.status)
+                      editable={canExecute && ['running', 'completed'].includes(active.status)
                         && it.execution_outcome !== 'WAIVED_FAIL'}
                       onSaved={(updated) => {
                         setActive((current) => current?.id === updated.id ? updated : current)
@@ -479,7 +535,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
             </div>
 
             {/* Inline Waiver / Update Spec Box */}
-            {waiveTarget && (
+            {waiveTarget && waiveTarget.eval_set_id === active.id && (
               <div className="rounded-md border border-primary p-3 space-y-2 bg-muted/20 text-xs">
                 <div className="font-semibold">
                   处理未通过项 {waiveTarget.item_code}（{waiveTarget.priority}）：{waiveTarget.title}
@@ -490,17 +546,20 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="risk_waive">业务接受 · 风险豁免 (WAIVED_FAIL)</SelectItem>
+                      {!waiveTarget.is_hard_gate && waiveTarget.priority !== 'P0' && (
+                        <SelectItem value="risk_waive">业务接受 · 风险豁免 (WAIVED_FAIL)</SelectItem>
+                      )}
                       <SelectItem value="update_spec">需求改口径 · 更新知识库</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Input
+                  {waiveType === 'update_spec' && <p>变更仅生成待审草案。获批后需按新口径复测，原失败结论保留。</p>}
+                  {waiveType === 'risk_waive' && <Input
                     aria-label="确认人"
                     value={waiveApprover}
                     onChange={(e) => setWaiveApprover(e.target.value)}
                     placeholder="业务/研发确认人（P1 必填）"
                     className="w-[180px] h-8 text-xs"
-                  />
+                  />}
                   <Input
                     aria-label="豁免理由或新口径"
                     value={waiveReason}
@@ -566,6 +625,34 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   )
 }
 
+function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
+  const { records = [], history = [] } = item.execution_summary ?? {}
+  return (
+    <div className="space-y-1 break-words">
+      {records.map((row, index) => (
+        <details key={index} className="rounded border px-2 py-1">
+          <summary className="cursor-pointer">
+            {row.client} · {row.outcome ?? '待核验'} {row.reason} {row.run_id && ' · Run ' + row.run_id}
+          </summary>
+          {row.assertions?.map((check, i) => (
+            <p key={i} className="mt-1">
+              {check.status} · {check.check} · 预期 {String(check.expected)} · 实测 {check.actual == null ? '缺少证据' : String(check.actual)}
+            </p>
+          ))}
+        </details>
+      ))}
+      {!!history.length && (
+        <details>
+          <summary className="cursor-pointer">人工核验历史（{history.length}）</summary>
+          {history.map((entry, i) => (
+            <p key={i}>{entry.recorded_at && new Date(entry.recorded_at).toLocaleString()} · {entry.user_id ? '用户 #' + entry.user_id : '旧记录'} · {entry.outcome} · {entry.note}</p>
+          ))}
+        </details>
+      )}
+    </div>
+  )
+}
+
 function ManualResult({ item, editable, onSaved }: {
   item: EvalItemRecord
   editable: boolean
@@ -578,7 +665,7 @@ function ManualResult({ item, editable, onSaved }: {
   const savedNote = item.execution_summary?.note
 
   const save = async () => {
-    if (!outcome || saving) return
+    if (!outcome || !note.trim() || saving) return
     setSaving(true)
     try {
       const detail = await recordManualOutcome(item.eval_set_id, item.id, outcome, note.trim())
@@ -598,7 +685,7 @@ function ManualResult({ item, editable, onSaved }: {
       {editable && (open ? (
         <div className="flex flex-wrap gap-2 items-center">
           <div role="group" aria-label="人工执行结果" className="flex flex-wrap gap-1">
-            {([['PASS', '通过'], ['FAIL', '失败'], ['BLOCKED', '阻塞'], ['NOT_RUN', '未执行']] as const)
+            {([['PASS', '通过'], ['FAIL', '失败'], ['BLOCKED', '阻塞']] as const)
               .map(([value, label]) => (
                 <Button key={value} type="button" size="sm" disabled={saving} aria-pressed={outcome === value}
                   variant={outcome === value ? 'default' : 'outline'} onClick={() => setOutcome(value)}>
@@ -606,9 +693,9 @@ function ManualResult({ item, editable, onSaved }: {
                 </Button>
               ))}
           </div>
-          <Input aria-label="实测记录" placeholder="实际表现或证据链接" disabled={saving}
+          <Input aria-label="实测记录" required placeholder="实际表现或证据链接（必填）" disabled={saving}
             className="min-w-[160px] flex-1" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-          <Button type="button" size="sm" disabled={!outcome || saving} onClick={() => void save()}>
+          <Button type="button" size="sm" disabled={!outcome || !note.trim() || saving} onClick={() => void save()}>
             {saving ? '保存中…' : '保存结果'}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>取消</Button>
@@ -616,7 +703,7 @@ function ManualResult({ item, editable, onSaved }: {
       ) : (
         <Button type="button" size="sm" variant="outline" onClick={() => {
           setOutcome(null)
-          setNote(typeof savedNote === 'string' ? savedNote : '')
+          setNote('')
           setOpen(true)
         }}>回填人工结果</Button>
       ))}

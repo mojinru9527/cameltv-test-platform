@@ -986,6 +986,10 @@ def run_react_qa_session(
                         observation = {
                             "url": visit.get("final_url") or target_url,
                             "http_status": visit.get("http_status"),
+                            "http_observed": visit.get("http_observed", True),
+                            "console_observed": visit.get("console_observed", "console_errors" in visit),
+                            "network_observed": visit.get("network_observed", "failed_requests" in visit),
+                            "undefined_iframe_count": len(visit["undefined_iframes"]) if "undefined_iframes" in visit else None,
                             "title": visit.get("title"),
                             "actions_executed": len(safe_actions),
                             "console_error_count": len(visit.get("console_errors") or []),

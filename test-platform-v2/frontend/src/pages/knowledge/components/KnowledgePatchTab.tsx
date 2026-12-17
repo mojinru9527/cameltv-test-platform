@@ -33,8 +33,10 @@ export default function KnowledgePatchTab({ canManage }: { canManage: boolean })
     if (saving !== null) return
     setSaving(id)
     try {
-      await applyKnowledgePatch(id, decision)
-      toast.success(decision === 'apply' ? '知识变更已应用' : '已拒绝草案')
+      const result = await applyKnowledgePatch(id, decision)
+      toast.success(result.retest_eval_set_id
+        ? '新口径已应用，请到评测工作台审核复测草稿 #' + result.retest_eval_set_id
+        : decision === 'apply' ? '知识变更已应用' : '已拒绝草案')
       setRevision((n) => n + 1)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '审核失败，请刷新后重试')

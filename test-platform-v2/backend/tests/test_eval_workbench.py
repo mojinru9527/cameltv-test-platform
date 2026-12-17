@@ -84,6 +84,10 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
     )
     assert any(it["review_action"] == "added_by_human" for it in detail["items"])
 
+    # Exercise manual scoring without spoofing automatic results.
+    for row in detail["items"]:
+        eval_service.update_eval_item(db_session, 1, es.id, row["id"], execution_mode="manual_only")
+
     # 3. Approve & freeze (dry_run_dispatch=True to avoid live network in unit test)
     frozen = eval_service.approve_and_dispatch_eval_set(
         db_session, 1, es.id, user_id=1, dry_run_dispatch=True
@@ -95,12 +99,13 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
     with pytest.raises(ValueError, match="已冻结"):
         eval_service.update_eval_item(db_session, 1, es.id, frozen["items"][0]["id"], title="illegal edit")
 
+    eval_service.approve_and_dispatch_eval_set(db_session, 1, es.id, user_id=1)
     # 4. Record execution outcomes: all PASS except one P0 (hard gate) and one P1
     p0_item = next(it for it in frozen["items"] if it["priority"] == "P0")
     p1_item = next(it for it in frozen["items"] if it["priority"] == "P1")
     for it in frozen["items"]:
         outcome = "FAIL" if it["id"] in {p0_item["id"], p1_item["id"]} else "PASS"
-        eval_service.record_item_outcome(db_session, 1, es.id, it["id"], outcome=outcome)
+        eval_service.record_item_outcome(db_session, 1, es.id, it["id"], outcome=outcome, user_id=1, summary={"note": "实测记录"})
 
     after_fail = eval_service.get_eval_set_detail(db_session, 1, es.id)
     assert after_fail["release_verdict"] == "NO_GO"
@@ -112,7 +117,7 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
         )
 
     # Fix P0 -> now only P1 fails
-    eval_service.record_item_outcome(db_session, 1, es.id, p0_item["id"], outcome="PASS")
+    eval_service.record_item_outcome(db_session, 1, es.id, p0_item["id"], outcome="PASS", user_id=1, summary={"note": "修复后通过"})
 
     # Iron Rule: P1 waiver requires approver_name
     with pytest.raises(ValueError, match="approver_name"):
@@ -197,6 +202,11 @@ def test_auto_create_defect_on_waiver_and_sync_eval_set_runs(db_session):
     )
     db_session.add(run)
     p1_item.latest_run_id = run.id
+    p1_item.target_clients_json = '["desktop_chromium"]'
+    p1_item.execution_summary_json = (
+        '{"run_ids":["run-eval-sync-001"],"records":[{"client":"desktop_chromium","run_id":"run-eval-sync-001"}]}'
+    )
+    es.status = "running"
     db_session.flush()
 
     synced = eval_service.sync_eval_set_runs(db_session, 1, es.id)

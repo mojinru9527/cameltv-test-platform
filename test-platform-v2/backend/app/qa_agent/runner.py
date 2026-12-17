@@ -479,6 +479,13 @@ def _default_browser_visit(
                     .filter(s => s.includes('://undefined/') || s.startsWith('https://undefined'))"""
             ) or []
 
+            obs["mobile_checks"] = page.evaluate(
+                """() => ({
+                    horizontal_overflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+                    broken_image_count: Array.from(document.images).filter(i => i.complete && !i.naturalWidth).length,
+                    video_error_count: Array.from(document.querySelectorAll('video')).filter(v => v.error).length
+                })"""
+            ) or {}
             for sel in check_selectors:
                 try:
                     obs["visible_selectors"][sel] = page.locator(sel).first.is_visible(timeout=2000)
@@ -1521,6 +1528,12 @@ class DeclarativeScenarioRunner:
                 "policy_abort_errors": obs.get("policy_abort_errors", 0),
                 "pending_images_at_capture": obs.get("pending_images_at_capture", 0),
                 "client_target": client_target,
+                "http_observed": obs.get("http_observed", True),
+                "console_observed": obs.get("console_observed", "console_errors" in obs),
+                "network_observed": obs.get("network_observed", "failed_requests" in obs),
+                "console_error_count": len(obs.get("console_errors") or []),
+                "failed_request_count": len(obs.get("failed_requests") or []),
+                "undefined_iframe_count": len(obs["undefined_iframes"]) if "undefined_iframes" in obs else None,
                 "client_evidence": obs.get("client_evidence"),
                 "mobile_checks": obs.get("mobile_checks"),
             },

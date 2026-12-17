@@ -37,6 +37,8 @@ describe('评测与知识审核操作', () => {
     render(<EvalWorkbenchPanel packSlug="sports" selectedClients={[]} />)
     fireEvent.click(await screen.findByText('回填人工结果'))
     fireEvent.click(screen.getByText('失败'))
+    expect((screen.getByText('保存结果') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByText('未执行')).toBeNull()
     fireEvent.change(screen.getByLabelText('实测记录'), { target: { value: '比分未刷新' } })
     fireEvent.click(screen.getByText('保存结果'))
     expect(await screen.findByText('实测记录：比分未刷新')).toBeTruthy()
@@ -44,6 +46,38 @@ describe('评测与知识审核操作', () => {
     expect(api.post).toHaveBeenCalledWith('/eval-sets/3/items/7/outcome', {
       outcome: 'FAIL', summary: { note: '比分未刷新' },
     })
+  })
+
+  it.each([[15, []], [95, ['AC-20']]])('质量门禁阻止冻结和派发 %s', async (score, missing) => {
+    const detail = {
+      id: 4, title: '核验', status: 'in_review', release_verdict: 'PENDING', quality_score: score,
+      quality_breakdown: { missing_ac_ids: missing }, ambiguities: [], exclusions: [], knowledge_patches: [],
+      items: [{ id: 8, eval_set_id: 4, title: '栏目', execution_mode: 'react_agent', target_clients: [] }],
+    }
+    api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
+    render(<EvalWorkbenchPanel packSlug="sports" selectedClients={[]} />)
+    expect((await screen.findByText('批准冻结并自动多端执行') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('转人工核验')).toBeTruthy()
+    expect(screen.queryByText('回填人工结果')).toBeNull()
+  })
+
+  it('展示各端证据，P0 仅能提口径草案，复测不重复派发', async () => {
+    const detail = {
+      id: 4, title: '核验', status: 'completed', quality_score: 95, release_verdict: 'NO_GO',
+      ambiguities: [], exclusions: [], knowledge_patches: [],
+      items: [{ id: 8, eval_set_id: 4, title: '栏目', execution_mode: 'react_agent', target_clients: [],
+        priority: 'P0', execution_outcome: 'FAIL', execution_summary: { records: [{
+          client: 'android', outcome: 'BLOCKED', assertions: [{ check: '比对', status: 'BLOCKED', expected: true, actual: null }],
+        }] } }],
+    }
+    api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
+    render(<EvalWorkbenchPanel packSlug="sports" selectedClients={[]} />)
+    fireEvent.click(await screen.findByText('申请改口径'))
+    expect(screen.getByText(/原失败结论保留/)).toBeTruthy()
+    expect(screen.queryByLabelText('确认人')).toBeNull()
+    expect(screen.getByText(/缺少证据/)).toBeTruthy()
+    expect(screen.getByText('新建复测草稿')).toBeTruthy()
+    expect((screen.getByText('批准冻结并自动多端执行') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it.each([['应用变更', 'apply'], ['拒绝草案', 'reject']])('审核后刷新待处理列表：%s', async (label, decision) => {
