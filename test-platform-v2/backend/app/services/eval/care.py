@@ -8,11 +8,13 @@ from pathlib import Path
 
 from app.services.eval.change_sources import digest
 from app.services.eval.planning import CHANNELS
-from app.services.eval.care_scope import HISTORY, MEMBER, classify, gap, resolve
+from app.services.eval import care_contract
+from app.services.eval.care_scope import ALIASES, HISTORY, MEMBER, classify, gap, resolve
 
 WEB = CHANNELS[1]
 PORTAL = "https://camel-care-frontend-test5.elelive.cn/"
 CATALOG = json.loads(Path(__file__).with_name("care_reference.json").read_text("utf8"))
+EXPANSION = json.loads(Path(__file__).with_name("care_v5.json").read_text("utf8"))
 PROTOCOL = {
     "access": ("staff_login_ticket_ready", "guest_lazy_ready"),
     "queue": ("activate_handoff_waiting_push", "waiting_message", "waiting_restore"),
@@ -42,35 +44,15 @@ BLOCKERS = {
 # These require tooling which has no verified implementation in this runner.
 # Keep a traceable case and its denominator, without claiming automation.
 UNSUPPORTED = {
-    "AUTH-05",
-    "AUTH-06",
-    "AUTH-07",
-    "DESK-08",
-    "DESK-09",
-    "FLOW-04",
-    "FLOW-05",
-    "FLOW-06",
-    "HIST-01",
     "HOST-01",
     "HOST-02",
     "HOST-03",
     "HOST-06",
-    "IM-01",
-    "IM-05",
-    "IM-07",
     "LINK-01",
     "LINK-02",
     "LINK-03",
     "LINK-04",
     "LINK-06",
-    "NEXT-03",
-    "OPS-03",
-    "QUICK-03",
-    "UX-01",
-    "UX-03",
-    "UX-04",
-    "VIEW-05",
-    "MEM-08",
 }
 DESKTOP = {"AUTH-03", "MSG-01", "AUTH-09", "MSG-02", "OPEN-07", "VIEW-04"}
 
@@ -83,6 +65,9 @@ def plan(pack: str, text: str, clients: list, refs: dict):
     full = scope["full"]
     selected = set(scope["selected"])
     browsers = [c for c in clients if c in CHANNELS[1:]]
+    if scope["devices"]:
+        browsers = [c for c in browsers if c in scope["devices"]]
+    scope["browsers"] = browsers.copy()
     entries = []
     acs: list[dict] = []
     questions = []
@@ -106,6 +91,10 @@ def plan(pack: str, text: str, clients: list, refs: dict):
             )
         )
 
+    if scope["plan_only"]:
+        add("CARE-PLAN", "仅规划，请重新明确执行范围", "未授权实际执行", clients, "policy")
+    if set(scope["devices"]) - set(clients):
+        add("CARE-CLIENT", "指定终端不可用", "需要核对终端范围", clients, "review")
     if scope["invalid"]:
         add("CARE-ENV", "目标环境不匹配", "仅支持 Test5，须重新指定目标", clients, "policy")
     if scope["conflict"]:
@@ -133,7 +122,7 @@ def plan(pack: str, text: str, clients: list, refs: dict):
                 key,
                 dimension="state_machine",
             )
-    if scope["exchange"] and browsers:
+    if scope["exchange"] and browsers and not scope["draft_only"]:
         add(
             "CARE-E2E",
             "逐端转人工与双向送达",
@@ -145,6 +134,8 @@ def plan(pack: str, text: str, clients: list, refs: dict):
         add("CARE-HOST", "主站直达客服入口", "主站页面可用，点击入口加载独立客服窗口", browsers, "entry")
     if scope["member"]:
         for key, label in MEMBER.items():
+            if not full and selected & MEMBER.keys() and key not in selected:
+                continue
             add(
                 key,
                 label,
@@ -175,9 +166,11 @@ def plan(pack: str, text: str, clients: list, refs: dict):
             targets = ["api"]
         elif key in DESKTOP and (key not in {"AUTH-09", "OPEN-07"} or smoke):
             kind = "desktop"
+        if key == "AUTH-08" and smoke:
+            kind = "desktop"
         if key in BLOCKERS or key in {"OPS-04", "IM-06", "QUICK-04"}:
             kind = "dependency"
-        if key in {"IM-01", "MSG-04", "MSG-05", "HIST-02", "REST-01"}:
+        if key in {"MSG-04", "MSG-05", "HIST-02", "REST-01"}:
             targets = ["api"]
         add(
             key,
@@ -190,6 +183,17 @@ def plan(pack: str, text: str, clients: list, refs: dict):
             row["steps"],
             "compatibility_blast" if main else "security_invariant" if key.startswith("AUTH") else "contract",
         )
+    for key, (_, level, title, pre, action, expected) in EXPANSION.items():
+        if not scope["v5"] and key not in selected:
+            continue
+        linked = ALIASES.get(key) if key in care_contract.CHECKS else None
+        targets = [WEB]
+        add(key, title, expected, targets, "member" if linked else "dependency", level, pre, action)
+    planned = {i["source_trace"]["care_id"] for i in entries}
+    for key in sorted(set(scope["explicit"]) - planned):
+        if "REVIEW-" + key not in planned:
+            add("REVIEW-" + key, "未识别或范围冲突", key + " 未绑定到本轮可执行检查", clients, "review")
+            questions.append("请确认编号和终端 " + key)
     if (
         not full
         and not scope["member"]
@@ -197,7 +201,7 @@ def plan(pack: str, text: str, clients: list, refs: dict):
         and not (selected or smoke or re.search("默认机器人|访客|独立站", text))
     ):
         add("CARE-SCOPE", "补充验证范围", text, clients, "review", pre="无匹配场景，需核对验收目的")
-    if not full and re.search("工作台|归档|多标签|退出|受控|重连", text) and not (selected or smoke):
+    if not full and re.search("工作台|归档|多标签|退出|受控|重连", text) and not selected:
         add("CARE-DETAIL", "未绑定业务条件", text, clients, "review")
     for clause in scope["extra"]:
         questions.append("需要单独核验原文：" + clause[:160])
@@ -207,7 +211,7 @@ def plan(pack: str, text: str, clients: list, refs: dict):
     if not entries:
         raise ValueError("请指定客服测试范围")
     refs["care"] = {
-        "catalog_sha256": digest(CATALOG),
+        "catalog_sha256": digest([CATALOG, EXPANSION, care_contract.VERSION]),
         "scope": scope,
         "scope_digest": digest([scope, clients]),
         "capability_gaps": sorted(UNSUPPORTED.intersection(i["source_trace"]["care_id"] for i in entries)),
@@ -250,7 +254,7 @@ def validate(refs, items, extras):
         or not info.get("scope")
         or info.get("scope_digest") != digest([info["scope"], refs["requested_clients"]])
         or info["scope"]["smoke"] != info["smoke"]
-        or info.get("catalog_sha256") != digest(CATALOG)
+        or info.get("catalog_sha256") != digest([CATALOG, EXPANSION, care_contract.VERSION])
         or not set(extras) <= set(refs["requested_clients"])
     ):
         raise ValueError("客服基线或目标端已改变，请重新生成")
@@ -286,6 +290,17 @@ def result(client, checks, device=None, reason=None):
 
 
 def record(snapshot, item, client):
+    spec = json.loads(item.executable_spec_json)
+    key = spec["case"]
+    row = _observe(snapshot, item, client)
+    if row.get("outcome") == "PASS" and not care_contract.complete(
+        row, key, client, spec["care"], snapshot.get("batch"), snapshot.get("run")
+    ):
+        return gap(client, "CAPABILITY_GAP", "业务断言、执行批次或角色证据不完整，请复测")
+    return row
+
+
+def _observe(snapshot, item, client):
     from app.services.eval.evidence import check
 
     spec = json.loads(item.executable_spec_json)
@@ -307,6 +322,8 @@ def record(snapshot, item, client):
             if observed.get("outcome") == "PASS" and any(a.get("status") != "PASS" for a in observed["assertions"]):
                 return gap(client, "CAPABILITY_GAP", "断言与结论不一致")
             return classify(observed)
+        if key in EXPANSION:
+            return gap(client, "CAPABILITY_GAP", "增补计划已匹配，尚无该项完整业务断言与角色证据")
         if snapshot.get("journey_error"):
             return gap(client, "CAPABILITY_GAP", snapshot["journey_error"])
         if key in {"FLOW-09", "FLOW-10", "NEXT-01", "NEXT-02"}:

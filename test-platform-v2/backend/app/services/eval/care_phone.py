@@ -52,16 +52,21 @@ async def mobile(lab, client):
                 return value
 
             if target == ENTRY:
-                await asyncio.sleep(1.6)
+                await asyncio.sleep(3.5)
+                frame = getattr(evaluate, "support_frame", None)
                 opened = await js(
+                    "if([...document.querySelectorAll('iframe')].some(e=>e.offsetWidth&&e.offsetHeight))return true;"
                     "const b=buttons.find(e=>/online support|在线客服/i.test(e.innerText));"
                     "if(!b)return false;window.__careOriginSeen=false;"
                     "window.addEventListener('message',e=>{if(e.origin==='" + PORTAL.rstrip("/") + "'&&"
                     "[...document.querySelectorAll('iframe')].some(f=>f.contentWindow===e.source))"
-                    "window.__careOriginSeen=true});b.click();return true"
+                    "window.__careOriginSeen=true});return true"
                 )
+                if opened and not await js("return !!document.querySelector('iframe')"):
+                    tap = getattr(evaluate, "tap_support", None)
+                    opened = bool(tap and await tap())
                 if opened:
-                    for _ in range(10):
+                    for attempt in range(14):
                         await asyncio.sleep(0.75)
                         visible = await js(
                             "return [...document.querySelectorAll('iframe')].some(e=>"
@@ -71,11 +76,36 @@ async def mobile(lab, client):
                             "return !!window.__careOriginSeen||performance.getEntriesByType('resource')"
                             ".some(e=>e.name.startsWith('" + PORTAL + "support/'))"
                         )
+                        if frame and not (visible and verified):
+                            try:
+                                content = await frame(
+                                    "!!document.querySelector('textarea')&&document.visibilityState==='visible'"
+                                )
+                                if content is True:
+                                    visible = verified = True
+                            except Exception as exc:
+                                details["frame_error"] = type(exc).__name__
                         if visible and verified:
                             break
+                        if attempt == 6 and not visible and not verified and not obs.get("care_frame_http"):
+                            tap = getattr(evaluate, "tap_support", None)
+                            if tap and not await js("return !!document.querySelector('iframe')"):
+                                await tap()
                     facts["主站客服窗口可见"] = visible or None
                     facts["客服来源"] = verified or obs.get("care_frame_http") in (200, 304) or None
                     details["frame_http"] = obs.get("care_frame_http")
+                    if visible and facts["客服来源"] and lab.staff and lab.scope.get("member_write"):
+                        from app.services.eval.care_identity import member_phone
+
+                        await asyncio.sleep(2.2)
+                        await member_phone(
+                            lab,
+                            client,
+                            loop,
+                            evaluate,
+                            getattr(evaluate, "support_frame", None),
+                            obs.get("client_evidence", {}),
+                        )
                 return
             resumed = bool(obs.get("care", {}).get("resumed"))
             if resumed and not lab.scope.get("resume"):
@@ -119,6 +149,7 @@ async def mobile(lab, client):
             )
             if not re.fullmatch("[a-zA-Z0-9-]{8}", token):
                 raise ValueError("no acknowledgement")
+            details.update(conversation=token, messages=[tag, reply])
             lab.opened[tag] = token
             if not await js(
                 "const b=buttons.find(e=>" + HAND + ".test(e.innerText));if(!b)return false;b.click();return true"
@@ -164,7 +195,7 @@ async def mobile(lab, client):
                 target,
                 client_target=client,
                 owner=f"eval:{lab.es.id}:care",
-                timeout_seconds=75,
+                timeout_seconds=225 if target == ENTRY and lab.scope.get("member_write") else 75,
             )
             proof = observed.get("client_evidence", {})
             if facts:

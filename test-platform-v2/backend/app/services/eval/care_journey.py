@@ -74,11 +74,13 @@ class Lab:
         self.es = es
         self.spec = refs["care"]
         self.scope = self.spec["scope"]
-        self.clients = refs["requested_clients"]
+        self.clients = self.scope.get("browsers", refs["requested_clients"])
         self.rows = snapshot.setdefault("journey", {})
         self.snapshot = snapshot
         self.start = time.monotonic()
         self.tag = "QA5-" + secrets.token_hex(6)
+        snapshot["run"] = self.tag
+        snapshot["batch"] = getattr(es, "eval_set_hash", None)
         self.pair_tag = "QA5-B-" + secrets.token_hex(6)
         self.opened = {}
         self.events = []
@@ -95,7 +97,11 @@ class Lab:
             raise ValueError("missing observations")
         self.note(key)
         device = {"run": self.tag, "timeline": self.events[-8:], **(details or {})}
-        self.rows[key, client] = result(client, checks, device, reason)
+        from app.services.eval.care_contract import binding
+
+        device["binding"] = binding(key, client, self.tag, self.snapshot["batch"])
+        if self.rows.get((key, client), {}).get("outcome") != "FAIL":
+            self.rows[key, client] = result(client, checks, device, reason)
 
     def missing(self, keys, reason, category="CAPABILITY_GAP", client=WEB):
         for key in keys.split():
@@ -104,7 +110,7 @@ class Lab:
 
     async def attempt(self, keys, fn, client=WEB):
         try:
-            await fn()
+            await asyncio.wait_for(fn(), timeout=330 if len(keys.split()) > 10 or client != WEB else 85)
         except Exception as exc:
             self.note(issue(exc))
             self.missing(keys, issue(exc), client=client)
@@ -248,7 +254,12 @@ class Lab:
             try:
                 if user:
                     await self.login(user, pw)
-                if WEB in self.clients and user and self.scope["exchange"]:
+                if (
+                    WEB in self.clients
+                    and user
+                    and self.scope["exchange"]
+                    and ("CARE-E2E" in self.spec["journey"] or self.scope["full"])
+                ):
                     await self.attempt(
                         " ".join(
                             k for k in self.spec["journey"] if not k.startswith(("HOST", "MEM", "LINK", "CARE-HOST"))
@@ -260,10 +271,25 @@ class Lab:
                 for ctx in self.browser.contexts:
                     if self.staff and ctx != self.staff.context:
                         await ctx.close()
-                if user and self.scope["controlled"] and not self.opened:
+                if WEB in self.clients and user and not self.opened:
+                    from app.services.eval.care_retest import exercise
+
+                    await exercise(self, user, pw)
+                if (
+                    user
+                    and self.scope["controlled"]
+                    and not self.opened
+                    and set(self.spec["journey"]) & {"MSG-04", "MSG-05", "HIST-02", "REST-01"}
+                ):
                     from app.services.eval.care_pair import KEYS, paired
 
                     await self.attempt(KEYS, lambda: paired(self), "api")
+                if WEB in self.clients and user and not self.opened:
+                    from app.services.eval.care_seats import navigation, seats
+
+                    if "RBA-01" in self.spec["journey"]:
+                        await self.attempt("RBA-01", lambda: navigation(self))
+                    await seats(self)
                 if WEB in self.clients and self.scope["host"] and not self.opened:
                     await self.attempt(
                         "CARE-HOST " + " ".join(k for k in self.spec["journey"] if k.startswith("MEM")),

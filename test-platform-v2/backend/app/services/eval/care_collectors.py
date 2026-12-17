@@ -143,10 +143,10 @@ def collect(es, refs):
     from app.services.eval.care_journey import Lab, issue
     from app.services.eval.care_scope import gap
 
-    snapshot: dict = {"smoke": {}, "visits": {}, "desktop": {}}
+    snapshot: dict = {"batch": getattr(es, "eval_set_hash", None), "smoke": {}, "visits": {}, "desktop": {}}
     spec = refs["care"]
     scope = spec.get("scope")
-    if not scope or scope["invalid"]:
+    if not scope or scope["invalid"] or scope.get("plan_only"):
         return {**snapshot, "stop": "非 Test5 或旧版范围，请重新生成"}
     suffix = str(es.project_id)
     root = os.getenv("QA_CARE_ROOT_" + suffix, "")
@@ -155,7 +155,11 @@ def collect(es, refs):
     allowed = spec["smoke"] and scope["smoke"] and not scope["denied"]
     enabled = bool(es.project_id > 0 and allowed and root and user and password)
     marker = None
-    clients = [c for c in CHANNELS[1:] if c in refs["requested_clients"] and (c == WEB or scope["mobile"])]
+    clients = [
+        c
+        for c in CHANNELS[1:]
+        if c in scope.get("browsers", refs["requested_clients"]) and (c == WEB or scope["mobile"])
+    ]
     if not enabled:
         snapshot["reason"] = "未授权有状态操作或缺少项目 Test5 工具、测试坐席"
     lease = Path(tempfile.gettempdir()) / ("care-test5-" + hashlib.sha256(user.lower().encode()).hexdigest() + ".lock")
@@ -181,6 +185,10 @@ def collect(es, refs):
                 )
         if WEB in clients:
             keys = [k for k in spec["desktop"] if marker or k not in {"OPEN-07", "AUTH-09"}]
+            if marker and "AUTH-08" in keys:
+                keys.remove("AUTH-08")
+                if "AUTH-09" not in keys:
+                    keys.append("AUTH-09")
             if keys:
                 try:
                     asyncio.run(desktop(es, snapshot["desktop"], marker, user, password, keys))

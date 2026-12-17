@@ -145,6 +145,62 @@ async def visit(url: str, device: Any, actions: list[dict], wait_selector: str, 
 
         if await evaluate("document.visibilityState") != "visible":
             raise RuntimeError("目标 Safari 标签页未在前台")
+        if url == "https://camelive-g3-test5.elelive.cn/customer-service":
+            contexts = {}
+
+            def register(message):
+                info = message.get("params", {}).get("context", {})
+                if info.get("frameId") and info.get("id") is not None:
+                    contexts[info["frameId"]] = info["id"]
+
+            session.response_methods["Runtime.executionContextCreated"] = register
+
+            async def support_frame(script):
+                tree = (await send("Page.getResourceTree"))["frameTree"]
+                if tree["frame"]["url"] != url:
+                    return None
+                # Safari can omit cross-origin children from Page.getResourceTree.
+                # Check each page context before evaluating any visitor action.
+                valid = []
+                for context in list(contexts.values()):
+                    try:
+                        probe = await send(
+                            "Runtime.evaluate",
+                            expression="window!==top && "
+                            "location.origin==='https://camel-care-frontend-test5.elelive.cn' && "
+                            "location.pathname.startsWith('/support/')",
+                            contextId=context,
+                            returnByValue=True,
+                        )
+                        if probe.get("result", {}).get("value") is True:
+                            valid.append(context)
+                    except RuntimeError:
+                        continue
+                if len(set(valid)) != 1:
+                    return None
+                result = await send("Runtime.evaluate", expression=script, contextId=valid[0], returnByValue=True)
+                return result.get("result", {}).get("value")
+
+            async def tap_support():
+                response = await send(
+                    "Runtime.evaluate",
+                    expression="""(()=>{
+                      if(location.href!=='https://camelive-g3-test5.elelive.cn/customer-service'||
+                         document.visibilityState!=='visible'||document.querySelector('iframe'))return false;
+                      const items=[...document.querySelectorAll('button')].filter(e=>e.offsetWidth&&!e.disabled&&
+                        /^(online support|在线客服)$/i.test(e.innerText.trim()));
+                      if(items.length!==1)return false;
+                      items[0].click();return true;
+                    })()""",
+                    emulateUserGesture=True,
+                    returnByValue=True,
+                )
+                return response.get("result", {}).get("value") is True
+
+            evaluate.tap_support = tap_support  # type: ignore[attr-defined]
+            evaluate.support_frame = support_frame  # type: ignore[attr-defined]
+            await send("Runtime.enable")
+            await send("Page.enable")
         await send("Network.enable")
         await send("Console.enable")
         await asyncio.sleep(0.3)

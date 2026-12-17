@@ -19,8 +19,9 @@ async def queue(lab, page, tag, double=False):
     key = await prefix(page)
     if not re.fullmatch("[a-zA-Z0-9-]{8}", key) or tag not in await body(page):
         raise ValueError("guest")
-    lab.opened[tag] = key
     action = page.get_by_role("button", name=HAND).first
+    await action.wait_for()
+    lab.opened[tag] = key
     if double:
         await action.dblclick(delay=50)
     else:
@@ -69,7 +70,6 @@ async def dialogue(lab):
     first = x + " 比赛只有声音，没有画面"
     await send(a, first)
     if extended:
-        await lab.attempt("OPEN-06 VIEW-03", lambda: guest_menu(lab, a, x))
         await lab.attempt("VIEW-02", lambda: choose_language(lab, a, x))
         words = [
             "联系人工客服",
@@ -194,8 +194,7 @@ async def dialogue(lab):
             await lab.pick(x)
         await lab.attempt("QUICK-01 QUICK-02 DESK-07", lambda: desk_tools(lab, a, x))
         order = await concurrent(lab, a, x)
-        if lab.scope["controlled"]:
-            await lab.attempt("IM-02", lambda: recovery(lab, a, x))
+
         await lab.attempt("MSG-06 MSG-07 MSG-08 MSG-09 MSG-03 IM-04", lambda: boundary(lab, a, x))
         await lab.attempt("VIEW-01 VIEW-02 VIEW-03 VIEW-05 VIEW-06", lambda: languages(lab, a, x, reply))
         await lab.attempt("HIST-03 HIST-04 HIST-05 HIST-06 HIST-07 REST-07", lambda: history(lab, a, x))
@@ -215,7 +214,15 @@ async def dialogue(lab):
     await field(a).fill(draft)
     await lab.end(x)
     finished = not await active(a) and await a.get_by_role("button", name=HAND).first.is_visible()
-    lab.record("CARE-E2E", 等待=queued, 接入=joined, 双向送达=delivered, 重开=restored, 恢复机器人=finished)
+    lab.record(
+        "CARE-E2E",
+        details={"conversation": ax, "messages": [reply, ping]},
+        等待=queued,
+        接入=joined,
+        双向送达=delivered,
+        重开=restored,
+        恢复机器人=finished,
+    )
     if extended:
         lab.record("REST-04", 标识消失=finished, 未自动发送=draft not in await messages(a))
         saved = await field(a).input_value() == draft
@@ -607,27 +614,6 @@ async def desk_tools(lab, a, x):
             await box.fill("")
 
 
-async def recovery(lab, a, x):
-    series = [x + "-net" + str(i) for i in range(1, 4)]
-    await a.context.set_offline(True)
-    try:
-        await asyncio.sleep(1)
-        await lab.say(x, series[0])
-        await lab.say(x, series[1])
-    finally:
-        await a.context.set_offline(False)
-    await lab.say(x, series[2])
-    await asyncio.sleep(2.6)
-    lab.record(
-        "IM-02",
-        旧快照延迟已确认=None,
-        reason="已实测离线回复补齐，未取得延迟快照证据",
-        补历史与实时消息=ledger(await messages(a), series),
-        仍在接待=await active(a),
-        工作台顺序=ledger(await messages(lab.panel), series),
-    )
-
-
 async def concurrent(lab, a, x):
     visitors = [x + "-T" + str(i) for i in range(5)]
     replies = [x + "-U" + str(i) for i in range(5)]
@@ -639,34 +625,72 @@ async def concurrent(lab, a, x):
     return order if ledger(rows, visitors) and ledger(rows, replies) and ledger(staff, order) else []
 
 
-async def guest_menu(lab, a, x):
-    await field(a).fill(x + "-未发")
-    question = "怎么买 VIP？"
-    await button(a, question).first.click()
-    await asyncio.sleep(1.2)
-    lab.record(
-        "OPEN-06",
-        草稿不变=await field(a).input_value() == x + "-未发",
-        未误发=x + "-未发" not in await messages(a),
-        仍为机器人=not await active(a) and not await waiting(a),
-        问题一次=((await messages(a)).count(question), 1),
-    )
-    await field(a).fill("")
-    await a.locator("button:visible").first.click()
-    await a.locator("button:visible").filter(has_text="العربية").last.click()
-    await asyncio.sleep(0.4)
-    rtl = await field(a).evaluate("e=>getComputedStyle(e).direction==='rtl'||document.documentElement.dir==='rtl'")
-    await send(a, "كيف أشتري VIP؟")
-    received = "كيف أشتري VIP؟" in await body(a)
-    await a.locator("button:visible").first.click()
-    await a.locator("button:visible").filter(has_text="简体中文").last.click()
-    await asyncio.sleep(0.45)
-    lab.record(
-        "VIEW-03",
-        阿语方向=rtl,
-        切换前后原文=received and "كيف أشتري VIP؟" in await body(a),
-        仍为机器人=not await waiting(a),
-    )
+async def guest_menu(lab, x):
+    # A quick question can disappear after the first free-text message.
+    a = await guest(lab.browser)
+    try:
+        question = a.get_by_role("button", name=re.compile("买.*VIP|购买方式|如何购买|开通.*VIP", re.I)).first
+        await question.wait_for(timeout=3000)
+        label = (await question.inner_text()).strip()
+        title = "怎么买 VIP？" if label == "购买方式" else label
+        draft = x + "-未发"
+        await field(a).fill(draft)
+        await field(a).blur()
+        await asyncio.sleep(0.5)
+        if not await question.is_visible():
+            lab.missing("OPEN-06", "输入草稿后快捷提问入口隐藏，无法验证组合操作", "NEEDS_REVIEW")
+            return
+        await question.click()
+        await asyncio.sleep(1.2)
+        kept = await field(a).input_value() == draft
+        agent = await active(a) or await waiting(a)
+        count = (await messages(a)).count(title)
+        await send(a, title)
+        await asyncio.sleep(0.8)
+        lab.record(
+            "OPEN-06",
+            草稿不变=kept,
+            未误发=draft not in await messages(a),
+            仍为机器人=not agent and not await active(a) and not await waiting(a),
+            问题一次=(count, 1),
+            手输再次送达=((await messages(a)).count(title), 2),
+        )
+    finally:
+        await a.context.close()
+
+
+async def arabic(lab):
+    a = await guest(lab.browser)
+    try:
+        await a.set_viewport_size({"width": 320, "height": 700})
+        await a.locator("button:visible").first.click()
+        await a.locator("button:visible").filter(has_text="العربية").last.click()
+        await asyncio.sleep(0.4)
+        rtl = await field(a).evaluate("e=>getComputedStyle(e).direction==='rtl'||document.documentElement.dir==='rtl'")
+        visible = await a.locator("button:visible").evaluate_all(
+            "bs=>bs.length>0&&bs.every(b=>{const r=b.getBoundingClientRect();return r.left>=-1&&r.right<=321})"
+        )
+        text = "كيف أشتري VIP؟"
+        await send(a, text)
+        received = False
+        for _ in range(12):
+            if text in await messages(a):
+                received = True
+                break
+            await asyncio.sleep(0.25)
+        await a.locator("button:visible").first.click()
+        await a.locator("button:visible").filter(has_text="简体中文").last.click()
+        await asyncio.sleep(0.85)
+        lab.record(
+            "VIEW-03",
+            details={"before_switch": received},
+            阿语方向=rtl,
+            按钮未越界=visible,
+            切换前后原文=received and text in await messages(a),
+            仍为机器人=not await waiting(a) and not await active(a),
+        )
+    finally:
+        await a.context.close()
 
 
 async def choose_language(lab, a, x):

@@ -196,8 +196,12 @@ async def members(lab):
             details={"draft_retained": await field(f).input_value() == draft},
             reason="未发草稿是否保留待产品确认",
         )
-        lab.rows["MEM-10", WEB]["gap"] = "NEEDS_REVIEW"
+        if ("MEM-10", WEB) in lab.rows:
+            lab.rows["MEM-10", WEB]["gap"] = "NEEDS_REVIEW"
         await lab.attempt("MEM-03", lambda: profile(lab, home, who))
+        lab.record("MC-01", 匿名咨询=bot and sequence[0] in await messages(f) and not anonymous["logged"])
+        lab.record("MC-02", 排队后接入=waiting and merged and who["owner"])
+        lab.record("MC-03", 原坐席=who["owner"] and before["owner"] and who["logged"], 合并有序=merged)
         sequence.extend([tag + "-会员消息", tag + "-会员回复"])
         await send(f, sequence[-2])
         await lab.say(tag, sequence[-1])
@@ -205,6 +209,12 @@ async def members(lab):
             "MEM-04",
             原坐席持续接待=before["owner"] and who["owner"],
             双向交流=ledger(await messages(f), sequence) and ledger(await messages(lab.panel), sequence),
+        )
+        lab.record(
+            "MC-04",
+            续聊一次=who["owner"]
+            and ledger(await messages(f), sequence)
+            and ledger(await messages(lab.panel), sequence),
         )
         await ctx.set_offline(True)
         try:
@@ -219,6 +229,7 @@ async def members(lab):
         f = await open_chat(page)
         private = tag not in await body(f) and tag not in await field(f).input_value()
         lab.record("MEM-06", 退出关闭=closed, 匿名无旧正文草稿=private)
+        lab.record("MC-07", 退出隔离=private and closed)
         if not private or not closed:
             return
         other = lab.tag + "-N"
@@ -244,6 +255,7 @@ async def members(lab):
             旧会员和新访客合并=ledger(await messages(f), [*sequence, fresh]),
             无其他账号=other not in await body(f),
         )
+        lab.member_marker = fresh
         await lab.end(tag)
         await logout(home)
     finally:
@@ -267,7 +279,13 @@ async def profile(lab, home, who):
     await asyncio.sleep(1.4)
     text = await body(home)
     nick = who["nick"]
+    lab.record("MC-06", 头像加载=staff[1] and member[1], 头像一致=bool(staff[0]) and staff[0] == member[0])
     values = await home.locator("input[type=text]:visible").evaluate_all("es=>es.map(e=>e.value)")
+    lab.record(
+        "MC-05",
+        登录身份=who["logged"] and bool(who["uid"]) and who["uid"] in text,
+        昵称一致=bool(nick) and (nick in text or nick in values),
+    )
     lab.record(
         "MEM-03",
         已登录=who["logged"],

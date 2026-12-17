@@ -771,6 +771,11 @@ def record_item_outcome(
 
 
 def _verified_probe(item: EvalItem, row: dict, data: dict) -> bool:
+    if item.execution_mode=="care_evidence" and row.get("outcome")=="PASS":
+        from app.services.eval.care_contract import complete
+        spec=_loads(item.executable_spec_json,{})
+        if not complete(row,spec["case"],row["client"],spec["care"],data.get("verified_hash")):
+            return False
     payload = {k:v for k,v in row.items() if k != "proof"}
     return row.get("proof") == news_evidence.digest([data.get("verified_hash"), item.item_code, payload])
 

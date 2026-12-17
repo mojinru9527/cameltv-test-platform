@@ -242,7 +242,7 @@ def test_latest_care_scope_through_dispatch(db_session, monkeypatch):
     def collect(es, refs):
         calls.append(es.id)
         observed, trace = care_collectors.protocol(receipt(), 0)
-        return dict(smoke=observed, trace=trace, desktop={}, visits={})
+        return dict(smoke=observed, trace=trace, desktop={}, visits={},batch=es.eval_set_hash)
 
     monkeypatch.setattr(care_collectors, "collect", collect)
     es = eval_generator.generate_eval_set(db_session, 1, user_id=1, requirement_text=text)
