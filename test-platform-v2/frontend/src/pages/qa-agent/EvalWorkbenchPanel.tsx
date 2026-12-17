@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
 import {
   Badge,
@@ -23,6 +24,8 @@ import {
   generateEvalSet,
   getEvalSetDetail,
   listEvalSets,
+  recordManualOutcome,
+  type ManualOutcome,
   syncEvalSetRuns,
   updateEvalItem,
   waiveEvalItem,
@@ -44,6 +47,8 @@ function verdictVariant(verdict: string): 'default' | 'secondary' | 'destructive
 }
 
 export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props) {
+  const canExecute = useAuthStore((s) => s.hasPerm('mission:execute'))
+  const [manualOnly, setManualOnly] = useState(false)
   const [history, setHistory] = useState<EvalSetSummary[]>([])
   const [active, setActive] = useState<EvalSetDetail | null>(null)
   const [reqText, setReqText] = useState('')
@@ -165,12 +170,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         title: newTitle.trim(),
         priority: newPrio,
         target_clients: selectedClients,
+        execution_mode: manualOnly ? 'manual_only' : 'react_agent',
         oracle_expected: newOracle.trim(),
         propose_kb_patch: newProposeKb,
       })
       setActive(updated)
       setNewTitle('')
       setNewOracle('')
+      setManualOnly(false)
       setShowAddForm(false)
       toast.success('已补充评测项并重新计算评测集质量分')
     } catch (err) {
@@ -393,6 +400,10 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     className="flex-1 min-w-[240px] h-8 text-xs"
                   />
                   <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <input type="checkbox" checked={manualOnly} onChange={(e) => setManualOnly(e.target.checked)} />
+                    仅人工执行
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <input type="checkbox" checked={newProposeKb} onChange={(e) => setNewProposeKb(e.target.checked)} />
                     同步生成 KB 规则草案
                   </label>
@@ -444,8 +455,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </div>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
+                    {it.execution_mode === 'manual_only' && <Badge variant="outline">人工执行</Badge>}
                     预期 Oracle：{it.oracle?.expected || '-'} · 目标端：{it.target_clients.join(', ')}
                   </div>
+                  {it.execution_mode === 'manual_only' && (
+                    <ManualResult
+                      item={it}
+                      editable={canExecute && ['running', 'completed', 'approved_frozen'].includes(active.status)
+                        && it.execution_outcome !== 'WAIVED_FAIL'}
+                      onSaved={(updated) => {
+                        setActive((current) => current?.id === updated.id ? updated : current)
+                        setHistory((rows) => rows.map((row) => row.id === updated.id ? { ...row, ...updated } : row))
+                        setWaiveTarget(null)
+                      }}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -533,5 +557,63 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         )}
       </CardContent>
     </Card>
+  )
+}
+
+function ManualResult({ item, editable, onSaved }: {
+  item: EvalItemRecord
+  editable: boolean
+  onSaved: (updated: EvalSetDetail) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [outcome, setOutcome] = useState<ManualOutcome | null>(null)
+  const [note, setNote] = useState('')
+  const savedNote = item.execution_summary?.note
+
+  const save = async () => {
+    if (!outcome || saving) return
+    setSaving(true)
+    try {
+      const detail = await recordManualOutcome(item.eval_set_id, item.id, outcome, note.trim())
+      onSaved(detail)
+      setOpen(false)
+      toast.success(`已保存人工结果，放行结论为 ${detail.release_verdict}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存人工结果失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {typeof savedNote === 'string' && savedNote && <p className="break-words">实测记录：{savedNote}</p>}
+      {editable && (open ? (
+        <div className="flex flex-wrap gap-2 items-center">
+          <div role="group" aria-label="人工执行结果" className="flex flex-wrap gap-1">
+            {([['PASS', '通过'], ['FAIL', '失败'], ['BLOCKED', '阻塞'], ['NOT_RUN', '未执行']] as const)
+              .map(([value, label]) => (
+                <Button key={value} type="button" size="sm" disabled={saving} aria-pressed={outcome === value}
+                  variant={outcome === value ? 'default' : 'outline'} onClick={() => setOutcome(value)}>
+                  {label}
+                </Button>
+              ))}
+          </div>
+          <Input aria-label="实测记录" placeholder="实际表现或证据链接" disabled={saving}
+            className="min-w-[160px] flex-1" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Button type="button" size="sm" disabled={!outcome || saving} onClick={() => void save()}>
+            {saving ? '保存中…' : '保存结果'}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>取消</Button>
+        </div>
+      ) : (
+        <Button type="button" size="sm" variant="outline" onClick={() => {
+          setOutcome(null)
+          setNote(typeof savedNote === 'string' ? savedNote : '')
+          setOpen(true)
+        }}>回填人工结果</Button>
+      ))}
+    </div>
   )
 }

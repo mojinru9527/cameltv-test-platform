@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 import time
 from datetime import UTC, datetime
@@ -1126,8 +1127,8 @@ def run_react_qa_session(
             from app.services.knowledge.business_kb_service import sync_learned_facts_to_kb
 
             sync_learned_facts_to_kb(db, project_id, pack_slug=pack.slug, instruction=instruction, facts=learned_saved)
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).debug("Learned facts were saved but knowledge sync failed: %s", type(exc).__name__)
     if verdict == "FAIL":
         if not str(final_payload.get("summary") or "").strip():
             final_payload["summary"] = "核验未通过，存在失败步骤"

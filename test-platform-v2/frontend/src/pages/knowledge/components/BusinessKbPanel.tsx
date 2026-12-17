@@ -20,6 +20,7 @@ import {
   discoverPageToKnowledge,
   fetchBusinessKnowledgeCards,
   importXmindDirectoryToKnowledge,
+  uploadKnowledgeXmind,
   syncLanhuToKnowledge,
   syncPackToKnowledge,
   upsertBusinessKnowledgeCard,
@@ -45,7 +46,9 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
   const [syncingLanhu, setSyncingLanhu] = useState(false)
   const [importing, setImporting] = useState(false)
   const [discovering, setDiscovering] = useState(false)
-  const [xmindDir, setXmindDir] = useState('H:\\用例xmind\\XMind')
+  const [xmindDir, setXmindDir] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [uploadKey, setUploadKey] = useState(0)
   const [discoverUrl, setDiscoverUrl] = useState('https://camelive-g3-test5.elelive.cn/')
   const [discoverClient, setDiscoverClient] = useState<'desktop_chromium' | 'android_real_chrome'>('desktop_chromium')
 
@@ -93,6 +96,27 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
       toast.error(err instanceof Error ? err.message : '同步蓝湖页面规格失败')
     } finally {
       setSyncingLanhu(false)
+    }
+  }
+
+  const uploadXmind = async () => {
+    if (!file || importing) return
+    if (!file.name.toLowerCase().endsWith('.xmind') || file.size > 10 * 1024 * 1024 || !file.size) {
+      toast.error('请选择不超过 10 MB 的非空 .xmind 文件')
+      return
+    }
+    setImporting(true)
+    try {
+      const result = await uploadKnowledgeXmind(file)
+      if (result.deduplicated) toast.info('相同内容已在知识库中，已跳过')
+      else toast.success(`已导入 ${result.path_count} 条测试路径，生成 ${result.total_chunks} 个切片`)
+      setFile(null)
+      setUploadKey((n) => n + 1)
+      await loadCards()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'XMind 上传失败')
+    } finally {
+      setImporting(false)
     }
   }
 
@@ -217,17 +241,28 @@ export default function BusinessKbPanel({ canMaintain }: { canMaintain: boolean 
                   {syncingLanhu ? '同步中...' : '同步蓝湖页面规格'}
                 </Button>
               </div>
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">上传本机 XMind 文件（限 10 MB），按文件名和根主题筛选体育业务用例。</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input key={uploadKey} type="file" accept=".xmind" aria-label="选择 XMind 文件"
+                    className="min-w-0 flex-1 text-xs" disabled={importing}
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                  <Button type="button" size="sm" onClick={() => void uploadXmind()} disabled={!file || importing}>
+                    上传并导入
+                  </Button>
+                </div>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Input
                   value={xmindDir}
                   onChange={(e) => setXmindDir(e.target.value)}
-                  placeholder="本地 XMind 目录路径"
+                  aria-label="服务器 XMind 目录路径" placeholder="或输入服务器 XMind 目录路径"
                   className="h-8 text-xs flex-1 min-w-[180px]"
                 />
-                <Button type="button" size="sm" variant="outline" onClick={() => void handleImportXmind(true)} disabled={importing}>
+                <Button type="button" size="sm" variant="outline" onClick={() => void handleImportXmind(true)} disabled={importing || !xmindDir.trim()}>
                   预筛选
                 </Button>
-                <Button type="button" size="sm" variant="secondary" onClick={() => void handleImportXmind(false)} disabled={importing}>
+                <Button type="button" size="sm" variant="secondary" onClick={() => void handleImportXmind(false)} disabled={importing || !xmindDir.trim()}>
                   {importing ? '导入中...' : '筛选导入'}
                 </Button>
               </div>

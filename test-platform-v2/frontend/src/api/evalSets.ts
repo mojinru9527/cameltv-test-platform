@@ -142,6 +142,7 @@ export function addEvalItem(
     priority?: 'P0' | 'P1' | 'P2'
     preconditions?: string
     target_clients?: string[]
+    execution_mode?: 'manual_only' | 'react_agent'
     oracle_expected: string
     propose_kb_patch?: boolean
   },
@@ -166,6 +167,20 @@ export function waiveEvalItem(
   },
 ): Promise<EvalSetDetail> {
   return client.post(`/eval-sets/${evalSetId}/items/${itemId}/waive`, payload)
+}
+
+export type ManualOutcome = 'PASS' | 'FAIL' | 'BLOCKED' | 'NOT_RUN'
+
+export function recordManualOutcome(
+  setId: number, itemId: number, outcome: ManualOutcome, note: string,
+): Promise<EvalSetDetail> {
+  return client.post(`/eval-sets/${setId}/items/${itemId}/outcome`, { outcome, summary: { note } })
+}
+
+export function listKnowledgePatches(
+  status: string, signal: AbortSignal, beforeId?: number,
+): Promise<KnowledgePatchRecord[]> {
+  return client.get('/knowledge/patches', { params: { status, limit: 51, before_id: beforeId }, signal })
 }
 
 export function applyKnowledgePatch(

@@ -434,7 +434,7 @@ def approve_and_dispatch_eval_set(
                             item_run_ids.append(rid)
                         if not async_mode:
                             item_outcomes.append(str(run.get("outcome") or "BLOCKED"))
-                        rec = {"item_code": it.item_code, "run_id": rid, "client": chosen_client}
+                        rec: dict[str, Any] = {"item_code": it.item_code, "run_id": rid, "client": chosen_client}
                         item_client_records.append(rec)
                         dispatched_runs.append(rec)
                     elif it.execution_mode == "mobile_probe" and spec.get("url"):
@@ -542,9 +542,10 @@ def record_item_outcome(
         item.latest_run_id = run_id
     if summary is not None:
         item.execution_summary_json = json.dumps(summary, ensure_ascii=False)
-    eval_set.status = "completed"
     db.flush()
-    recompute_release_readiness(db, eval_set)
+    readiness = recompute_release_readiness(db, eval_set)
+    eval_set.status = "running" if readiness["counts"].get("NOT_RUN") else "completed"
+    db.flush()
     return serialize_eval_set_detail(db, eval_set)
 
 
@@ -654,7 +655,11 @@ def sync_eval_set_runs(
                     new_defect_patches += 1
 
     if run_ids and not still_running:
-        eval_set.status = "completed"
+        pending_manual = any(
+            it.execution_mode == "manual_only" and it.review_action != "deleted" and it.execution_outcome == "NOT_RUN"
+            for it in items
+        )
+        eval_set.status = "running" if pending_manual else "completed"
     db.flush()
     recompute_release_readiness(db, eval_set)
     detail = serialize_eval_set_detail(db, eval_set)
@@ -777,6 +782,7 @@ def list_knowledge_patches(
     status: str | None = None,
     eval_set_id: int | None = None,
     limit: int = 50,
+    before_id: int | None = None,
 ) -> list[dict[str, Any]]:
     stmt = (
         select(KnowledgePatch)
@@ -784,6 +790,8 @@ def list_knowledge_patches(
         .order_by(KnowledgePatch.id.desc())
         .limit(max(1, min(limit, 100)))
     )
+    if before_id is not None:
+        stmt = stmt.where(KnowledgePatch.id < before_id)
     if status:
         stmt = stmt.where(KnowledgePatch.status == status.strip().lower())
     if eval_set_id is not None:

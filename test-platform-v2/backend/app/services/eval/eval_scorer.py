@@ -314,12 +314,12 @@ def score_release_readiness(
     evid_score = 15.0 * (executed_auto / total_auto) if total_auto > 0 else 15.0
     release_score = round(min(100.0, func_score + ux_score + reg_score + evid_score), 1)
 
-    if executed_auto == 0 and total_auto > 0:
-        verdict = "PENDING"
-    elif hard_gate_failures or unwaived_failures:
+    if hard_gate_failures or unwaived_failures:
         verdict = "NO_GO"
     elif blocked_codes:
         verdict = "BLOCKED"
+    elif counts.get("NOT_RUN", 0):
+        verdict = "PENDING"
     elif waived_codes:
         verdict = "CONDITIONAL_GO"
     else:

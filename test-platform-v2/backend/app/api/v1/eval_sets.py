@@ -264,13 +264,14 @@ def waive_eval_item(
 def list_kb_patches(
     status: str | None = Query(default=None),
     eval_set_id: int | None = Query(default=None),
+    before_id: int | None = Query(default=None, ge=1),
     limit: int = Query(default=50, ge=1, le=100),
     current: CurrentUser = Depends(_kb_read),
     db: Session = Depends(get_db),
 ):
     return R.ok(
         eval_service.list_knowledge_patches(
-            db, current.project_id or 0, status=status, eval_set_id=eval_set_id, limit=limit
+            db, current.project_id or 0, status=status, eval_set_id=eval_set_id, limit=limit, before_id=before_id
         )
     )
 
@@ -292,8 +293,9 @@ def apply_kb_patch(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
-    if dec == "apply" and res.get("applied_source_id"):
+    kb_result = res.get("kb_result") or {}
+    if dec == "apply" and kb_result.get("source_id") and not kb_result.get("deduplicated"):
         from app.services.knowledge.vectorize import embed_pending_chunks_in_new_session
 
-        embed_pending_chunks_in_new_session(current.project_id or 0, source_id=res["applied_source_id"])
+        embed_pending_chunks_in_new_session(current.project_id or 0, source_id=kb_result["source_id"])
     return R.ok(res)

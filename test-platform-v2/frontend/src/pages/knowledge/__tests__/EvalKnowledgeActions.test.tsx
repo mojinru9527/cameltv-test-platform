@@ -1,0 +1,83 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import EvalWorkbenchPanel from '@/pages/qa-agent/EvalWorkbenchPanel'
+import BusinessKbPanel from '../components/BusinessKbPanel'
+import KnowledgePatchTab from '../components/KnowledgePatchTab'
+
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('@/api/client', () => ({ default: api }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => true }))
+
+describe('评测与知识审核操作', () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  it('仅人工项可回填，保存后刷新结论和备注', async () => {
+    const manual = {
+      id: 7, eval_set_id: 3, execution_mode: 'manual_only', item_code: 'EV-01',
+      title: '比分', execution_outcome: 'NOT_RUN', target_clients: [],
+    }
+    const detail = {
+      id: 3, title: '回归', status: 'running', release_verdict: 'BLOCKED',
+      items: [manual, { ...manual, id: 8, item_code: 'EV-02', execution_mode: 'react_agent' }],
+      ambiguities: [], exclusions: [], knowledge_patches: [],
+    }
+    api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
+    api.post.mockResolvedValueOnce({
+      ...detail, release_verdict: 'NO_GO',
+      items: [{ ...manual, execution_outcome: 'FAIL', execution_summary: { note: '比分未刷新' } }],
+    })
+    render(<EvalWorkbenchPanel packSlug="sports" selectedClients={[]} />)
+    fireEvent.click(await screen.findByText('回填人工结果'))
+    fireEvent.click(screen.getByText('失败'))
+    fireEvent.change(screen.getByLabelText('实测记录'), { target: { value: '比分未刷新' } })
+    fireEvent.click(screen.getByText('保存结果'))
+    expect(await screen.findByText('实测记录：比分未刷新')).toBeTruthy()
+    expect(screen.getByText('NO_GO')).toBeTruthy()
+    expect(api.post).toHaveBeenCalledWith('/eval-sets/3/items/7/outcome', {
+      outcome: 'FAIL', summary: { note: '比分未刷新' },
+    })
+  })
+
+  it.each([['应用变更', 'apply'], ['拒绝草案', 'reject']])('审核后刷新待处理列表：%s', async (label, decision) => {
+    api.get.mockResolvedValueOnce([{ id: 9, proposed_title: '赛事规则', status: 'pending' }]).mockResolvedValue([])
+    api.post.mockResolvedValue({})
+    render(<KnowledgePatchTab canManage />)
+    fireEvent.click(await screen.findByText('赛事规则'))
+    fireEvent.click(screen.getByText(label))
+    expect(await screen.findByText('当前没有符合条件的变更')).toBeTruthy()
+    expect(api.post).toHaveBeenCalledWith('/knowledge/patches/9/apply', { decision })
+  })
+
+  it('可以翻页查看旧草案，并在切换审核状态后从第一页开始', async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => ({ id: 60 - i, proposed_title: '草案' + i }))
+    api.get.mockResolvedValueOnce(rows).mockResolvedValueOnce(rows.slice(50)).mockResolvedValue([])
+    render(<KnowledgePatchTab canManage />)
+    fireEvent.click(await screen.findByText('下一页'))
+    expect(await screen.findByText('草案50')).toBeTruthy()
+    expect(api.get.mock.calls[1][1].params.before_id).toBe(11)
+    fireEvent.click(screen.getByText('已拒绝'))
+    expect(await screen.findByText('当前没有符合条件的变更')).toBeTruthy()
+    expect(api.get.mock.calls[2][1].params).toMatchObject({ status: 'rejected', before_id: undefined })
+  })
+
+  it('只读用户无法提交变更或上传', async () => {
+    api.get.mockResolvedValueOnce([{ id: 9, proposed_title: '赛事规则', status: 'pending' }])
+      .mockResolvedValue({ items: [] })
+    render(<><KnowledgePatchTab canManage={false} /><BusinessKbPanel canMaintain={false} /></>)
+    expect(await screen.findByText('赛事规则')).toBeTruthy()
+    expect(screen.queryByText('应用变更')).toBeNull()
+    expect(screen.queryByLabelText('选择 XMind 文件')).toBeNull()
+  })
+
+  it('用表单上传文件，成功后刷新业务卡片', async () => {
+    api.get.mockResolvedValue({ items: [] })
+    api.post.mockResolvedValue({ path_count: 2, total_chunks: 1 })
+    render(<BusinessKbPanel canMaintain />)
+    const file = new File(['cases'], '足球.xmind')
+    fireEvent.change(screen.getByLabelText('选择 XMind 文件'), { target: { files: [file] } })
+    fireEvent.click(screen.getByText('上传并导入'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+    expect(api.post.mock.calls[0][0]).toBe('/knowledge/import-xmind')
+    expect(api.post.mock.calls[0][1].get('file')).toBe(file)
+  })
+})
