@@ -104,6 +104,7 @@ async def desktop(es, receipts, marker, user, password, keys):
                                     check("刷新要求重新登录", details["refreshed"], True),
                                     check("返回未见旧正文", details["returned"], True),
                                 ],
+                                {"model": "Desktop Chromium", "source": "logout_probe"},
                             )
                         continue
                     context = await browser.new_context(locale="zh-CN", viewport={"width": 1366, "height": 880})
@@ -184,9 +185,15 @@ async def exercise(page, key):
     if key == "OPEN-07":
         question = "怎么买 VIP？"
         btn = page.get_by_role("button", name=question, exact=True)
+        if not await btn.first.is_visible():
+            btn = page.get_by_role("button", name="购买方式", exact=True)
 
         async def count():
-            return await page.get_by_text(question, exact=True).count()
+            # Count only sent chat bubbles. The shortcut itself can disappear or
+            # reappear as the composer receives focus.
+            return await page.locator("article.chat-end .chat-bubble").evaluate_all(
+                """(bs,q)=>bs.filter(b=> (b.querySelector("p")||b).innerText.trim()===q).length""", question
+            )
 
         start = await count()
         await btn.dblclick(delay=65)

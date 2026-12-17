@@ -58,10 +58,29 @@ SCOPE = (
     r"Camel|客服|系统|V3|全量|完整|评测|验收|访客端?|独立站?|主站|接入|悬浮窗|"
     r"Konfi|工作台|机器人|默认|人工接待|转人工|排队|双向|消息|IM|重连|恢复|归档|"
     r"坐席|退出|多标签|四端|接口|API|Web|Android|iOS|实机|真机|放行建议|"
-    r"给出|状态|结束|受控专项|专项|会员关联|历史合并|账号隔离|跨设备|断线|在线支持|直达入口|"
+    r"给出|状态|结束|受控专项|专项|换号|会员关联|历史合并|账号隔离|跨设备|断线|在线支持|直达入口|"
     r"对照基准|多角色|双访客|授权|执行|收发|不得重复|不能重复|不重复|不得丢失|不得丢失或重复|其他标签|不能再显示原消息|后|"
     r"只读|全链路))+"
 )
+
+
+PAIR = set("MSG-04 MSG-05 REST-01 HIST-02".split())
+FAULT = set("IM-01 IM-02 IM-05 IM-07 NEXT-03 FLOW-05 FLOW-06 UX-03".split())
+TARGETS = ("Web|桌面|网页|PC", "Android|安卓", "iOS|iPhone|苹果")
+CODE = r"(?<![A-Z0-9_])[A-Z][A-Z0-9_]*-\d+(?![A-Z0-9])"
+ALIASES = {
+    "MC-01": "MEM-01",
+    "MC-02": "MEM-01",
+    "MC-03": "MEM-02",
+    "MC-04": "MEM-04",
+    "MC-05": "MEM-03",
+    "MC-06": "MEM-03",
+    "MC-07": "MEM-06",
+    "MC-08": "MEM-07",
+    "MC-10": "MEM-08",
+    "MC-24": "MEM-05",
+    "MC-28": "MEM-10",
+}
 
 
 def resolve(text, clients):
@@ -70,12 +89,31 @@ def resolve(text, clients):
     def has(pattern):
         return bool(re.search(pattern, compact, re.I))
 
-    full = has("完整|全量|全部|V3|全链路|对照基准")
+    v5 = has(r"256条?|客服(?:系统)?V5|后台V5|V5评测")
+    full = v5 or has("完整|全量|全部|V3|全链路|对照基准")
+    explicit = set(re.findall(CODE, text.upper()))
+    devices = [c for c, pat in zip(CHANNELS[1:], TARGETS, strict=True) if has(pat)]
+    if has("四端"):
+        devices = list(CHANNELS[1:])
+    elif not devices and has("实机|手机|真机"):
+        devices = list(CHANNELS[2:])
+    plan_only = has("仅生成|只生成|先生成|仅规划|只规划|先列|先给方案|等我|另行确认|另行批准|暂缓执行|只出方案")
     member = has("会员关联|关联会员|会员身份|会员历史|登录会员|会员登录|访客登录|会员绑定|历史合并|换号|账号隔离")
+    member = member or v5 or any(k.startswith(("MEM-", "MC-")) for k in explicit) or has("会员跨端|会员头像")
     omit = has("不含主站|排除主站|不测主站|仅独立|只测独立")
     host = not omit and (full or member or has("主站|悬浮|Konfi|挂件|直播"))
     selected = {code for pat, words in SEMANTICS.items() if has(pat) for code in words.split()}
-    selected.update(re.findall(r"(?<![A-Z0-9])[A-Z]+-\d\d(?!\d)", text.upper()))
+    selected.update(explicit)
+    if has("多标签|多页退出"):
+        selected.add("AUTH-09")
+    if has("取消转接.*草稿|取消.*保留草稿"):
+        selected.add("UX-04")
+    if has("草稿丢失|草稿保留") and "UX-04" not in selected:
+        selected.add("DESK-05")
+    if has("受控专项") and not explicit:
+        selected.update(FAULT | PAIR)
+    if has("会员头像"):
+        selected.add("MEM-03")
     conflict = has(CONFLICT) or has("原生|native|App内") or (member and omit)
     invalid = has(ENV)
     if has("坐席退出|工作台退出|退出登录") and has("标签|窗口|旧正文"):
@@ -85,10 +123,12 @@ def resolve(text, clients):
     if has("双向") and has("不得重复|不能重复|不重复"):
         selected.add("MSG-06")
     negative = re.sub("不能再显示原消息|不得显示旧正文|不得重复|不重复|不能重复|不得丢失", "", compact)
+    negative = re.sub(r"取消转接|取消登记|(?:只测|仅测)(?=Android|安卓|iOS|iPhone|苹果|Web)", "", negative, flags=re.I)
     denied = (
-        invalid
+        plan_only
+        or invalid
         or conflict
-        or has(READ_ONLY)
+        or bool(re.search(READ_ONLY, negative, re.I))
         or bool(re.search(DENY, negative))
         or bool(re.search("不(?!含主站|丢失)|仅(?!有)|否定|禁止", negative))
         or re.search(
@@ -99,13 +139,54 @@ def resolve(text, clients):
         is not None
     )
     request = has("转人工|人工接待|双向|接手|排队|收发|申请人工")
+    request = request or bool(explicit and has("复测|执行")) or has("复测.*草稿丢失")
+    from app.services.eval.care import CATALOG, EXPANSION, PROTOCOL
+
+    known = {c["id"] for c in CATALOG["cases"] if c["scope_v3"]} | set(EXPANSION) | set(MEMBER)
+    known.update({"CARE-UI", "CARE-HOST", "CARE-E2E", *("CARE-" + k.upper() for k in PROTOCOL)})
+    denied = denied or bool(explicit - known) or bool(set(devices) - set(clients))
     smoke = request and not denied
-    extended = full and smoke and has("受控专项|对照基准|多角色|双访客")
+    selected.update(ALIASES[k] for k in explicit if k in ALIASES)
+    extended = smoke and (has("受控专项|对照基准|多角色|双访客") or bool(selected - {"CARE-CHAT", "AUTH-09"}))
+    controlled = smoke and (has("受控专项") or bool(explicit & (PAIR | FAULT)))
     requested_mobile = has("Android|安卓|iOS|苹果|四端|实机|手机") or (
         any(c in CHANNELS[2:] for c in clients) and len(clients) < 4
     )
+    from app.services.eval.care_contract import SPECIAL
+
+    isolated = (
+        bool(explicit)
+        and not full
+        and not has("双向|多角色|双访客|消息|收发|重连")
+        and all(
+            k in SPECIAL
+            or k in PAIR
+            or k.startswith(("MEM-", "MC-", "RBA-", "SEAT-"))
+            or k in {"NEXT-01", "NEXT-02", "OPEN-06", "OPEN-07", "VIEW-03", "VIEW-04"}
+            for k in explicit
+        )
+    )
+
+    draft_only = not full and "DESK-05" in selected and selected <= ({"DESK-05"} | PAIR | SPECIAL.keys())
+
+    def remainder(clause):
+        clause = re.sub(CODE, "", clause.upper(), flags=re.I)
+        clause = re.sub(r"\s+", "", clause)
+        clause = re.sub(
+            r"(?:只测|仅测)(?=Android|安卓|iOS|Web)|取消转接后草稿保留|会员头像|会员跨端|256条?|V5|评测计划|跨端",
+            "",
+            clause,
+            flags=re.I,
+        )
+        return clause and not re.fullmatch(SCOPE, clause, re.I)
+
     return dict(
         full=full,
+        v5=v5,
+        explicit=sorted(explicit),
+        draft_only=draft_only,
+        devices=devices,
+        plan_only=plan_only,
         member=member,
         host=host,
         omit=omit,
@@ -116,17 +197,14 @@ def resolve(text, clients):
         smoke=smoke,
         extended=extended,
         request=request,
-        exchange=smoke and (extended or has("双向|收发|重连|消息|多角色") or requested_mobile),
+        exchange=smoke and not isolated and (extended or has("双向|收发|重连|消息|多角色") or requested_mobile),
         mobile=requested_mobile,
         resume=smoke and has("允许沿用空闲测试访客复测"),
-        controlled=extended and has("受控专项"),
-        member_write=member and smoke and has("会员关联|会员登录|登录会员|切换账号|换号"),
-        extra=[
-            c
-            for c in clauses(text)
-            if not re.fullmatch(SCOPE, re.sub(r"\s+", "", c), re.I)
-            and not re.fullmatch(r"(?:复测|核验|验证)?[A-Z]+-\d\d", c)
-        ],
+        controlled=controlled,
+        member_write=member
+        and smoke
+        and (has("会员关联|会员登录|登录会员|切换账号|换号|会员跨端") or bool(set(MEMBER) & selected)),
+        extra=[c for c in clauses(text) if remainder(c)],
     )
 
 

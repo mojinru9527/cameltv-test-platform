@@ -758,6 +758,44 @@ def visit_android_real_chrome(
                 result = call_cdp("Page.captureScreenshot", {"format": "png"})
                 return base64.b64decode(result.get("data") or "")
 
+            async def tap_support():
+                point = eval_js("""(()=>{
+                  if(location.href!=='https://camelive-g3-test5.elelive.cn/customer-service'||
+                     document.visibilityState!=='visible'||document.querySelector('iframe'))return null;
+                  const targets=[...document.querySelectorAll('button')].filter(e=>e.offsetWidth&&!e.disabled&&
+                    /^(online support|在线客服)$/i.test(e.innerText.trim()));
+                  if(targets.length!==1)return null;
+                  const b=targets[0],r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+                  return b.contains(document.elementFromPoint(x,y))?{x,y}:null;
+                })()""")
+                if not point:
+                    return False
+                call_cdp("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+                call_cdp("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                return True
+
+            evaluate.tap_support = tap_support  # type: ignore[attr-defined]
+
+            async def support_frame(script: str):
+                # Only the visible Test5 embedded support document, never an arbitrary frame.
+                tree = call_cdp("Page.getFrameTree")["frameTree"]
+                if tree["frame"]["url"] != "https://camelive-g3-test5.elelive.cn/customer-service":
+                    return None
+                matches = [
+                    f["frame"]
+                    for f in tree.get("childFrames", [])
+                    if f["frame"]["url"].startswith("https://camel-care-frontend-test5.elelive.cn/support/")
+                ]
+                if len(matches) != 1:
+                    return None
+                context = call_cdp("Page.createIsolatedWorld", {"frameId": matches[0]["id"], "worldName": "care-test5"})
+                reply = call_cdp(
+                    "Runtime.evaluate",
+                    {"expression": script, "contextId": context["executionContextId"], "returnByValue": True},
+                )
+                return reply.get("result", {}).get("value")
+
+            evaluate.support_frame = support_frame  # type: ignore[attr-defined]
             asyncio.run(capture(obs, url, evaluate, screenshot, news=news))
 
             for sel in check_selectors:

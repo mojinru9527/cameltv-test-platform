@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.eval import care, care_scope, care_collectors
+from app.services.eval import care, care_scope, care_collectors, care_contract
 from app.services.eval.care_journey import Lab, ledger
 from app.services.eval.care_pair import aligned
 from app.services.eval.evidence import check
@@ -38,8 +38,12 @@ def test_fixed(row):
         refs, items = plan()
         assert code in items
         snapshot = {}
-        lab = Lab(None, refs, snapshot)
-        lab.record(code, 核对本轮=True)
+        lab = Lab(SimpleNamespace(eval_set_hash="current"), refs, snapshot)
+        lab.record(
+            code,
+            details={"conversation": lab.tag, "messages": [lab.tag + "-1", lab.tag + "-2"]},
+            **care_contract.CHECKS[code],
+        )
         assert care.record(snapshot, item(code), client)["outcome"] == expected
         lab.record(code, client=CHANNELS[2], 终端证据=None)
         assert care.record(snapshot, item(code), CHANNELS[2])["gap"] == "CAPABILITY_GAP"
@@ -62,8 +66,23 @@ def test_fixed(row):
         assert key in refs["care"]["history"] and key in items
         kind = items[key]["executable_spec"]["care"]
         for value, outcome in ((False, expected), (True, "PASS"), (None, "BLOCKED")):
-            observed = care.result(care.WEB, [check("本轮", value, True)])
-            snapshot = {"desktop": {key: observed}, "journey": {(key, care.WEB): observed}}
+            snapshot = {"desktop": {}}
+            lab = Lab(SimpleNamespace(eval_set_hash="current"), refs, snapshot)
+            required = care_contract.contract(key, care.WEB, {})
+            checks = [check(k, v, v) for k, v in required.items()]
+            if value is not True:
+                checks[0] = check(checks[0]["check"], value, True)
+            observed = care.result(
+                care.WEB,
+                checks,
+                {
+                    "run": lab.tag,
+                    "timeline": [key],
+                    "binding": care_contract.binding(key, care.WEB, lab.tag, "current"),
+                },
+            )
+            snapshot["desktop"][key] = observed
+            lab.rows[key, care.WEB] = observed
             assert care.record(snapshot, item(key, kind), care.WEB)["outcome"] == outcome
         assert care.record({"desktop": {}}, item(key, kind), care.WEB)["outcome"] == "BLOCKED"
     else:
@@ -80,7 +99,12 @@ def test_fixed(row):
         old = care.record(snapshot, item("CARE-E2E"), care.WEB)
         if key == "RETEST":
             new = {}
-            Lab(None, refs, new).record("CARE-E2E", 完整=True)
+            lab = Lab(SimpleNamespace(eval_set_hash="current"), refs, new)
+            lab.record(
+                "CARE-E2E",
+                details={"conversation": lab.tag, "messages": [lab.tag + "-1", lab.tag + "-2"]},
+                **care_contract.CHECKS["CARE-E2E"],
+            )
             assert care.record(new, item("CARE-E2E"), care.WEB)["outcome"] == expected
             assert old["outcome"] == "BLOCKED"
         else:
@@ -177,7 +201,9 @@ def test_test_guest_reuse_requires_explicit_opt_in():
 
 def test_known_gap_has_no_historical_pass():
     refs, _ = plan()
-    assert {"MEM-08", "LINK-01", "IM-01"} <= set(refs["care"]["capability_gaps"])
+    assert "LINK-01" in refs["care"]["capability_gaps"]
+    for key in ("IM-01", "MEM-08"):
+        assert care.record({}, item(key), care.WEB)["outcome"] == "BLOCKED"
     assert care.record({}, item("LINK-01"), care.WEB)["gap"] == "CAPABILITY_GAP"
     assert care.record({}, item("NEXT-01"), care.WEB)["gap"] == "BLOCKED_RESOURCE"
 
