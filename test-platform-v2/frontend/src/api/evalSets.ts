@@ -21,10 +21,12 @@ export interface EvalItemRecord {
   execution_outcome: string
   execution_summary: {
     note?: string
-    history?: Array<{ user_id?: number; recorded_at?: string; outcome: string; note?: string }>
+    history?: Array<{ client?: string; user_id?: number; recorded_at?: string; outcome: string; note?: string }>
     records?: Array<{
       client: string; run_id?: string; outcome?: string; reason?: string
+      business_outcome?: string; session_outcome?: string
       device?: {
+        requests?: Array<{ path: string; status?: number; query_sport: string; node: string; sha256?: string; observed_ms?: number }>
         screenshots?: Record<string, string>; pending_hosts?: string[]
         model?: string; width?: number; pending_images?: number; match_links?: number
         errors?: string[]; cancelled?: number; reference_error?: string
@@ -34,7 +36,7 @@ export interface EvalItemRecord {
           mixed: string[]; placeholders: string[]; aggregate_match: boolean
         }>
       }
-      assertions?: Array<{ check: string; expected: unknown; actual: unknown; status: string }>
+      assertions?: Array<{ phase?: string; check: string; expected: unknown; actual: unknown; status: string }>
     }>
   }
 }
@@ -75,7 +77,11 @@ export interface EvalSetDetail {
   status: string
   eval_set_hash: string
   quality_score: number
+  source_refs?: { generation?: string; required_stages?: string[] }
   quality_breakdown: {
+    automatic_coverage?: number
+    requirement_coverage?: number
+    manual_count?: number
     total_score?: number
     passed_threshold?: boolean
     missing_ac_ids?: string[]
@@ -87,6 +93,12 @@ export interface EvalSetDetail {
   release_score?: number | null
   release_verdict: string
   release_breakdown: {
+    coverage?: {
+      required: number; observed: number; verified: number
+      target_percent: number | null; evidence_percent: number | null
+      tested_pass_percent: number | null; unresolved: number
+    }
+    dimensions?: Record<string, { score: number | null; max: number }>
     release_score?: number
     release_verdict?: string
     baseline_error?: string
@@ -197,9 +209,9 @@ export function waiveEvalItem(
 export type ManualOutcome = 'PASS' | 'FAIL' | 'BLOCKED'
 
 export function recordManualOutcome(
-  setId: number, itemId: number, outcome: ManualOutcome, note: string,
+  setId: number, itemId: number, outcome: ManualOutcome, note: string, channel?: string,
 ): Promise<EvalSetDetail> {
-  return client.post(`/eval-sets/${setId}/items/${itemId}/outcome`, { outcome, summary: { note } })
+  return client.post(`/eval-sets/${setId}/items/${itemId}/outcome`, { outcome, summary: { note, ...(channel && { client: channel }) } })
 }
 
 export function listKnowledgePatches(

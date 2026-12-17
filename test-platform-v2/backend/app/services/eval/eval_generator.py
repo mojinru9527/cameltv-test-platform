@@ -17,6 +17,7 @@ from app.models.requirement import RequirementDocument
 from app.qa_agent.pack_loader import discover_packs
 from app.qa_agent.react_agent import load_pack_api_catalog
 from app.services import ai_client
+from app.services.eval import planning
 from app.services.eval.eval_scorer import (
     ALL_7_DIMENSIONS,
     DIMENSION_LABELS,
@@ -57,7 +58,7 @@ def extract_atomic_acs(requirement_text: str) -> list[dict[str, str]]:
     points: list[str] = []
     for line in requirement_text.splitlines():
         clean = re.sub(r"^(?:#{1,6}\s+|[-*•]+\s*|\d+[.、)）](?!\d)\s*)", "", line.strip())
-        points.extend(part.strip() for part in re.split(r"[。；;！!？]+", clean) if part.strip())
+        points.extend(part.strip() for part in re.split(r"[。；;！!？]+|[，,](?=\s*(?:切|再|返回|非会员|会员|未登录|禁止|不得|刷新|当|如果|否则|必须|登录|同时|并且|验证|所有))", clean) if part.strip())
     if len(points) > 300 or len(requirement_text) > 60000:
         raise ValueError("需求超过 300 个验收点或 60000 字，请按模块分批评测")
     return [{"id": f"AC-{i}", "text": text} for i, text in enumerate(points, 1)]
@@ -131,10 +132,17 @@ def _detect_kb_context_and_impact(
         logging.getLogger(__name__).debug("Knowledge search unavailable for evaluation: %s", type(exc).__name__)
 
     try:
+        seeds = select(KnowledgeEntity.id).where(
+            KnowledgeEntity.project_id == project_id,
+            KnowledgeEntity.review_status == "approved",
+            KnowledgeEntity.source_id.in_([h["source_id"] for h in kb_hits]),
+        )
         rels = list(
             db.scalars(
                 select(KnowledgeRelation)
-                .where(KnowledgeRelation.project_id == project_id)
+                .where(KnowledgeRelation.project_id == project_id, KnowledgeRelation.review_status == "approved",
+                       KnowledgeRelation.from_entity_id.in_(seeds) | KnowledgeRelation.to_entity_id.in_(seeds))
+                .order_by(KnowledgeRelation.id)
                 .limit(50)
             ).all()
         )
@@ -142,7 +150,9 @@ def _detect_kb_context_and_impact(
             ent_ids = {r.from_entity_id for r in rels} | {r.to_entity_id for r in rels}
             ents = list(
                 db.scalars(
-                    select(KnowledgeEntity).where(KnowledgeEntity.id.in_(ent_ids))
+                    select(KnowledgeEntity).where(KnowledgeEntity.id.in_(ent_ids),
+                        KnowledgeEntity.project_id == project_id, KnowledgeEntity.review_status == "approved")
+                    .order_by(KnowledgeEntity.id)
                 ).all()
             )
             impact_modules = [e.name for e in ents if e.entity_type in {"service", "page_spec", "api"}][:12]
@@ -171,8 +181,8 @@ def _build_deterministic_7dim_items(
             items.append(
                 {
                     "dimension": "contract",
-                    "priority": "P0" if ac["id"] == "AC-1" else "P1",
-                    "is_hard_gate": ac["id"] == "AC-1",
+                    "priority": planning.priority(ac["text"]),
+                    "is_hard_gate": planning.priority(ac["text"]) == "P0",
                     "title": f"[{ac['id']}] 正向闭环验证：{ac['text'][:80]}",
                     "source_trace": {"ac_ref": ac["id"], "kb_source_ids": kb_ids},
                     "preconditions": "测试环境（test）可用；公开只读或受控测试账号已就绪，执行后刷新回读确认持久化一致",
@@ -368,7 +378,10 @@ def generate_eval_set(
         pack_web_url = env_test.web_url if env_test else ""
 
     kb_hits, impact_modules = _detect_kb_context_and_impact(db, project_id, combined_req)
-    clients = target_clients or ["api", "desktop_chromium", "android_real_chrome", "ios_real_safari"]
+    clients = planning.targets(combined_req, target_clients)
+    bound = planning.news_plan(pack_slug, combined_req, clients)
+    source_refs["requested_clients"] = clients
+    source_refs["impact_modules"] = impact_modules
     clean_title = (title or source_refs.get("requirement_title") or acs[0]["text"][:48] or "新需求评测集").strip()
 
     raw_items, ambiguities = _build_deterministic_7dim_items(
@@ -382,7 +395,7 @@ def generate_eval_set(
     kb_conflicts: list[dict[str, Any]] = []
 
     used_model = False
-    if use_ai:
+    if use_ai and not bound:
         try:
             llm_payload = {
                 "title": clean_title,
@@ -419,7 +432,7 @@ def generate_eval_set(
                             "priority": str(row.get("priority") or "P1") if str(row.get("priority") or "") in {"P0", "P1", "P2"} else "P1",
                             "is_hard_gate": bool(row.get("is_hard_gate")) or str(row.get("priority")) == "P0",
                             "title": str(row.get("title") or "未命名评测项")[:220],
-                            "source_trace": {"ac_ref": row.get("ac_ref") or "", "kb_source_ids": [h["source_id"] for h in kb_hits[:2]]},
+                            "source_trace": {"model":True, "ac_ref": row.get("ac_ref") or "", "kb_source_ids": [h["source_id"] for h in kb_hits[:2]]},
                             "preconditions": str(row.get("preconditions") or "测试环境就绪"),
                             "target_clients": list(row.get("target_clients") or clients),
                             "execution_mode": str(row.get("execution_mode") or "react_agent"),
@@ -440,6 +453,15 @@ def generate_eval_set(
         except Exception as exc:
             logging.getLogger(__name__).debug("Using fallback evaluation after generation error: %s", type(exc).__name__)
 
+    if bound:
+        acs, raw_items, ambiguities = bound
+        exclusions = [{"dimension": dim, "reason":"本次仅核验明确的资讯验收规则，未测维度不计分"}
+                      for dim in ALL_7_DIMENSIONS if not any(it["dimension"] == dim for it in raw_items)]
+        source_refs["required_stages"] = [a["phase"] for a in acs if a.get("phase")]
+        source_refs["requested_clients"] = raw_items[0]["target_clients"]
+    else:
+        planning.normalize(raw_items,acs,clients,ambiguities)
+
     for idx, it in enumerate(raw_items, start=1):
         it["item_code"] = f"EV-{idx:03d}"
 
@@ -452,7 +474,7 @@ def generate_eval_set(
     )
 
     # Auto-remediation pass when Layer-1 quality score < 80 (design §4.2)
-    if not quality["passed_threshold"] or quality["missing_ac_ids"]:
+    if not bound and (not quality["passed_threshold"] or quality["missing_ac_ids"]):
         ac_map = {a["id"]: a["text"] for a in acs}
         kb_ids = [h["source_id"] for h in kb_hits[:3]]
         # 1. Fill missing ACs
@@ -497,6 +519,8 @@ def generate_eval_set(
 
         for idx, it in enumerate(raw_items, start=1):
             it["item_code"] = f"EV-{idx:03d}"
+        planning.normalize([it for it in raw_items if it["execution_mode"] != "manual_only"],acs,clients,ambiguities)
+        ambiguities = list(dict.fromkeys(ambiguities))
         quality = score_eval_set_quality(
             raw_items,
             ac_ids=[a["id"] for a in acs],
@@ -513,7 +537,7 @@ def generate_eval_set(
             KnowledgeSource.project_id == project_id, KnowledgeSource.id.in_([hit["source_id"] for hit in kb_hits]),
         ).order_by(KnowledgeSource.id))
     ]
-    source_refs["generation"] = "model" if used_model else "rules"
+    source_refs["generation"] = "business_rules" if bound else ("model" if used_model else "rules")
     eval_set = EvalSet(
         project_id=project_id,
         version_task_id=version_task_id,

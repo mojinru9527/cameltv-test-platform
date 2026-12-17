@@ -196,7 +196,36 @@ def score_eval_set_quality(
         deductions.append("缺少业务不变量/安全权限红线评测项")
 
     total = round(min(100.0, max(0.0, req_score + hist_score + exec_score + oracle_score + multi_sec_score)), 1)
+    from app.services.eval.evidence import supported_checks
+    from app.services.eval.rules import RULES
+
+    unsupported = []
+    for it in active_items:
+        mode = it.get("execution_mode")
+        if not mode or mode == "manual_only":
+            continue
+        checks = _loads(it.get("oracle_json") or it.get("oracle"), {}).get("checks") or []
+        if mode == "news_evidence":
+            spec = _loads(it.get("executable_spec_json") or it.get("executable_spec"), {})
+            valid = spec.get("stage") in {"initial","switched","returned","titles"} and checks and all(
+                isinstance(name,str) and name in RULES for name in checks)
+        else:
+            valid = supported_checks(checks)
+        if not valid:
+            unsupported.append(it.get("item_code"))
+    if unsupported:
+        deductions.append("自动检查未绑定采集能力，请补充或转人工核验")
+        total = min(total, 79.0)
+    manual = [it for it in active_items if it.get("execution_mode") == "manual_only"]
+    planned = len(active_items)
+    if manual:
+        deductions.append(f"{len(manual)} 项需人工取证，未计为自动覆盖")
+        total = min(total, 85.0)
     return {
+        "unsupported": unsupported,
+        "automatic_coverage": round(100 * (planned-len(manual)-len(unsupported)) / planned, 1) if planned else 0,
+        "manual_count": len(manual),
+        "requirement_coverage": round(100*(len(ac_ids)-len(missing_acs))/len(ac_ids),1) if ac_ids else None,
         "total_score": total,
         "passed_threshold": total >= 80.0,
         "threshold": 80.0,
@@ -257,8 +286,8 @@ def score_release_readiness(
     ux_total = 0
     reg_pass = 0
     reg_total = 0
-    executed_auto = 0
-    total_auto = 0
+    targets = measured = covered = 0
+    evidence_items = 0
 
     for it in active_items:
         item_id = int(it.get("id") or 0)
@@ -279,10 +308,32 @@ def score_release_readiness(
 
         counts[effective] = counts.get(effective, 0) + 1
 
-        if it.get("execution_mode") != "manual_only":
-            total_auto += 1
-            if effective != "NOT_RUN":
-                executed_auto += 1
+        summary = it.get("execution_summary") or {}
+        manual = it.get("execution_mode") == "manual_only"
+        required = it.get("target_clients") or ["desktop_chromium"]
+        records = summary.get("records", [])
+        if manual:
+            targets += len(required)
+            latest = {h.get("client"): h for h in summary.get("history", []) if h.get("client") in required}
+            covered += len(latest)
+            complete = sum(bool(h.get("note")) and h.get("outcome") in {"PASS","FAIL"} for h in latest.values())
+            measured += complete
+            evidence_items += int(complete == len(required))
+        else:
+            targets += len(required)
+            complete = 0
+            for client in required:
+                matches = [r for r in records if r.get("client") == client]
+                if len(matches)!=1:
+                    continue
+                row = matches[0]
+                if row.get("assertions") or row.get("run_id"):
+                    covered += 1
+                if (row.get("outcome") in {"PASS","FAIL"} and (row.get("assertions") or row.get("run_id"))
+                        and not any(a.get("status")=="BLOCKED" for a in row.get("assertions",[]))):
+                    complete += 1
+            measured += complete
+            evidence_items += int(complete == len(required) and effective in {"PASS","FAIL","WAIVED_FAIL"})
 
         if effective in {"PASS", "FAIL", "WAIVED_FAIL"}:
             weighted_total += w_val
@@ -308,9 +359,9 @@ def score_release_readiness(
                 reg_pass += 1
 
     func_score = 40.0 * (weighted_pass / weighted_total) if weighted_total > 0 else 0.0
-    ux_score = 25.0 * (ux_pass / ux_total) if ux_total > 0 else (25.0 if weighted_total > 0 else 0.0)
-    reg_score = 20.0 * (reg_pass / reg_total) if reg_total > 0 else (20.0 if weighted_total > 0 else 0.0)
-    evid_score = 15.0 * (executed_auto / total_auto) if total_auto > 0 else 15.0
+    ux_score = 25.0 * ux_pass / ux_total if ux_total else 0.0
+    reg_score = 20.0 * reg_pass / reg_total if reg_total else 0.0
+    evid_score = 15.0 * measured / targets if targets else 0.0
     release_score = round(min(100.0, func_score + ux_score + reg_score + evid_score), 1)
 
     if not active_items:
@@ -321,12 +372,21 @@ def score_release_readiness(
         verdict = "BLOCKED"
     elif counts.get("NOT_RUN", 0):
         verdict = "PENDING"
+    elif measured != targets or evidence_items != len(active_items):
+        verdict = "BLOCKED"
     elif waived_codes:
         verdict = "CONDITIONAL_GO"
     else:
-        verdict = "GO" if release_score >= 80.0 else "CONDITIONAL_GO"
+        verdict = "GO"
 
     return {
+        "coverage": {
+            "required":targets, "observed":covered, "verified":measured,
+            "target_percent":round(100*covered/targets,1) if targets else None,
+            "evidence_percent":round(100*measured/targets,1) if targets else None,
+            "tested_pass_percent":round(100*counts["PASS"]/sum(counts[k] for k in ("PASS","FAIL","WAIVED_FAIL")),1) if weighted_total else None,
+            "unresolved":counts["FAIL"]+counts["BLOCKED"]+counts["NOT_RUN"]+counts["WAIVED_FAIL"],
+        },
         "release_score": release_score,
         "release_verdict": verdict,
         "hard_gate_failures": hard_gate_failures,
@@ -337,8 +397,8 @@ def score_release_readiness(
         "counts": counts,
         "dimensions": {
             "functional_correctness": {"score": round(func_score, 1), "max": 40.0},
-            "mobile_ux_compatibility": {"score": round(ux_score, 1), "max": 25.0},
-            "regression_stability": {"score": round(reg_score, 1), "max": 20.0},
+            "mobile_ux_compatibility": {"score": round(ux_score, 1) if ux_total else None, "max": 25.0},
+            "regression_stability": {"score": round(reg_score, 1) if reg_total else None, "max": 20.0},
             "evidence_completeness": {"score": round(evid_score, 1), "max": 15.0},
         },
     }

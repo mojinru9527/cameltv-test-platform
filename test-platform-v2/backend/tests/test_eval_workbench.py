@@ -105,7 +105,8 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
     p1_item = next(it for it in frozen["items"] if it["priority"] == "P1")
     for it in frozen["items"]:
         outcome = "FAIL" if it["id"] in {p0_item["id"], p1_item["id"]} else "PASS"
-        eval_service.record_item_outcome(db_session, 1, es.id, it["id"], outcome=outcome, user_id=1, summary={"note": "实测记录"})
+        for client in it["target_clients"]:
+            eval_service.record_item_outcome(db_session, 1, es.id, it["id"], outcome=outcome, user_id=1, summary={"note": "实测记录", "client":client})
 
     after_fail = eval_service.get_eval_set_detail(db_session, 1, es.id)
     assert after_fail["release_verdict"] == "NO_GO"
@@ -117,7 +118,8 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
         )
 
     # Fix P0 -> now only P1 fails
-    eval_service.record_item_outcome(db_session, 1, es.id, p0_item["id"], outcome="PASS", user_id=1, summary={"note": "修复后通过"})
+    for client in p0_item["target_clients"]:
+        eval_service.record_item_outcome(db_session, 1, es.id, p0_item["id"], outcome="PASS", user_id=1, summary={"note": "修复后通过", "client":client})
 
     # Iron Rule: P1 waiver requires approver_name
     with pytest.raises(ValueError, match="approver_name"):
@@ -179,7 +181,7 @@ def test_auto_create_defect_on_waiver_and_sync_eval_set_runs(db_session):
         use_ai=False,
     )
     items = list(db_session.query(EvalItem).filter(EvalItem.eval_set_id == es.id).all())
-    p1_item = next(it for it in items if it.priority == "P1")
+    p1_item = next(it for it in items if it.priority == "P1" and it.execution_mode == "mobile_probe")
 
     # Simulate a completed failed QaAgentRun bound to p1_item
     run = QaAgentRun(

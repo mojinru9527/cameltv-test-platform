@@ -56,7 +56,7 @@ def run(db, rid, project=1, status="COMPLETED"):
                 "outcome": "PASS",
                 "detail": {
                     "action": "inspect_live_page",
-                    "observation": {"http_status": 200, "console_error_count": 0},
+                    "observation": {"http_status": 200, "console_error_count": 0, "mobile_checks":{"horizontal_overflow":False}},
                 },
             }
         ],
@@ -103,7 +103,7 @@ def test_quality_and_precondition_gate(db_session):
 def test_every_target_must_report(db_session, monkeypatch, fault):
     es, item = sample(
         db_session,
-        oracle_json='{"checks":["no_console_errors"]}',
+        oracle_json='{"checks":["no_console_errors","horizontal_overflow == false"]}',
         target_clients_json='["desktop_chromium","android:demo"]',
     )
     calls = []
@@ -227,8 +227,9 @@ def test_api_manual_history(client, auth_headers, db_session):
 
 @pytest.mark.parametrize("list_first", [True, False])
 def test_expired_on_read(db_session, list_first):
-    es, it = sample(db_session, execution_outcome="FAIL", priority="P1")
-    es.status = "completed"
+    es, it = sample(db_session, "manual_only", priority="P1")
+    dispatch(db_session, es)
+    ev.record_item_outcome(db_session, 1, es.id, it.id, user_id=1, outcome="FAIL", summary={"note":"出现篮球稿"})
     data = ev.waive_eval_item(db_session, 1, es.id, it.id, user_id=1, business_reason="接受", approver_name="PM")
     assert data["release_verdict"] == "CONDITIONAL_GO"
     db_session.get(EvalWaiver, data["waivers"][0]["id"]).expires_at = datetime.now(UTC) - timedelta(hours=1)
@@ -242,7 +243,7 @@ def test_expired_on_read(db_session, list_first):
 def test_all_devices_with_verified_data_pass_then_unavailable_blocks(db_session, monkeypatch):
     es, item = sample(
         db_session,
-        oracle_json='{"checks":["no_console_errors"]}',
+        oracle_json='{"checks":["no_console_errors","horizontal_overflow == false"]}',
         target_clients_json='["desktop_chromium","android:demo"]',
     )
 

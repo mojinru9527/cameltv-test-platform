@@ -155,6 +155,7 @@ READ_PAGE = r"""(() => {
      matches:[...document.links].filter(a=>a.origin===location.origin &&
        a.pathname.startsWith(sport==='basketball'?'/basketball/game/':'/football/match-')).length},
    news:{path:location.pathname,locale:document.documentElement.lang,sport,ids,
+         titles:links.map(a=>(a.querySelector('.news-items-title,h3,h2')?.innerText||'').trim().slice(0,500)),
          placeholders:ids.filter((id,i)=>/this is title/i.test(links[i].innerText))}});
 })()"""
 

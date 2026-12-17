@@ -70,6 +70,20 @@ _ALIASES = {
 }
 
 
+def supported_checks(checks: Any) -> bool:
+    if not isinstance(checks, list) or not checks:
+        return False
+    has_layout = False
+    for raw in checks:
+        expr = re.sub(r"\s+", "", str(raw).lower())
+        expr = _ALIASES.get(expr, expr)
+        if re.fullmatch(r"(?:horizontal_overflow|viewport_cover|nav_visible)==(?:true|false)|(?:broken_images|video_errors|missing_stylesheets|undefined_iframes)==\d+",expr):
+            has_layout = True
+        elif not re.fullmatch(r"(?:http_status|console_errors|failed_requests)==\d+|status_not_5xx",expr):
+            return False
+    return has_layout
+
+
 def compare(oracle: dict, observations: list[dict], assertions: list[dict], *, suite: str = "") -> list[Check]:
     """Use only measured numbers/flags and exact, successful runner assertions."""
     checks = oracle.get("checks") or oracle.get("assertions") or []
@@ -81,7 +95,7 @@ def compare(oracle: dict, observations: list[dict], assertions: list[dict], *, s
         name = str(raw).strip()
         normalized = re.sub(r"\s+", "", name.lower())
         expr = _ALIASES.get(normalized, normalized)
-        if expr not in {"http_status==200", "status_not_5xx"}:
+        if not re.fullmatch(r"(?:http_status|failed_requests|console_errors)==\d+|status_not_5xx",expr):
             only_health = False
         match = re.fullmatch(r"([a-z_]+)==(true|false|\d{1,5})", expr)
         if match:
