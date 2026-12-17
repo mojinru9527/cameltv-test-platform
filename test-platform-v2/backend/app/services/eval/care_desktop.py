@@ -38,6 +38,8 @@ async def logout_probe(browser, marker, user, password):
         message = history.get_by_text(tag + " W 排队留言", exact=False).first
         await message.wait_for()
         await page.bring_to_front()
+        await page.goto(PORTAL + "staff/history/", wait_until="domcontentloaded")
+        await button.wait_for()
         await button.click()
         await pwd.wait_for()
         await history.bring_to_front()
@@ -49,12 +51,32 @@ async def logout_probe(browser, marker, user, password):
                 cleared = round((time.monotonic() - start) * 1000)
                 break
             await asyncio.sleep(0.2)
+        # Refresh the second tab. Use the signing-out tab for browser back.
+        await history.reload(wait_until="domcontentloaded")
+        await history.locator("input[type=password]").wait_for()
+        refreshed = not await message.is_visible()
+        await page.bring_to_front()
+        await page.go_back(wait_until="domcontentloaded")
+        returned = None
+        for _ in range(25):
+            if await page.locator("article:visible").count() or await page.get_by_text(tag, exact=False).count():
+                returned = False
+                break
+            if await page.locator("input[type=password]").is_visible():
+                returned = True
+                break
+            await asyncio.sleep(0.2)
         return [
             check("退出后另一标签首帧仍可读本次留言", visible, False),
             check("旧正文已隐藏", cleared is not None, True),
             # A clean screen alone does not prove that actions are denied.
             check("服务端拒绝旧身份读写仍需独立证据", None, True),
-        ], {"first_clear_ms": cleared, "classification": "页面可见性，不推断服务端授权"}
+        ], {
+            "refreshed": refreshed,
+            "returned": returned,
+            "first_clear_ms": cleared,
+            "classification": "页面可见性，不推断服务端授权",
+        }
     finally:
         try:
             if await button.is_visible():
@@ -76,6 +98,13 @@ async def desktop(es, receipts, marker, user, password, keys):
                         if marker:
                             checks, details = await logout_probe(browser, marker, user, password)
                             receipts[key] = result(WEB, checks, details)
+                            receipts["AUTH-08"] = result(
+                                WEB,
+                                [
+                                    check("刷新要求重新登录", details["refreshed"], True),
+                                    check("返回未见旧正文", details["returned"], True),
+                                ],
+                            )
                         continue
                     context = await browser.new_context(locale="zh-CN", viewport={"width": 1366, "height": 880})
                     try:
@@ -86,12 +115,16 @@ async def desktop(es, receipts, marker, user, password, keys):
                         if not page.url.startswith(PORTAL):
                             raise ValueError("目标站点变化")
                         await page.wait_for_timeout(650)
+                        if key == "OPEN-07":
+                            await page.set_viewport_size({"width": 390, "height": 844})
                         checks = await exercise(page, key)
                         if key == "OPEN-07":
                             for attempt in range(2, 5):
                                 # Repeat in a new visitor context. Keep any intermittent failure.
                                 await context.close()
-                                context = await browser.new_context(locale="zh-CN")
+                                context = await browser.new_context(
+                                    locale="zh-CN", viewport={"width": 390 if attempt == 2 else 1280, "height": 844}
+                                )
                                 page = await context.new_page()
                                 page.set_default_timeout(7000)
                                 await page.goto(PORTAL, wait_until="domcontentloaded")
@@ -156,7 +189,7 @@ async def exercise(page, key):
             return await page.get_by_text(question, exact=True).count()
 
         start = await count()
-        await btn.dblclick(delay=45)
+        await btn.dblclick(delay=65)
         await page.wait_for_timeout(1600)
         after = await count()
         checks = [check("双击新增问题次数", after - start if after > start else None, 1)]
@@ -194,5 +227,10 @@ async def exercise(page, key):
                   (r.left < -1||r.right>innerWidth+1||b.scrollWidth>b.clientWidth+2)
             }).length""")
             checks.append(check(f"{lang} {width}px 越界控件数", overflow, 0))
-    checks.append(check("入口点击与投递需独立业务验证", None, True))
+            if not overflow:
+                visible = await page.evaluate("""() =>
+                   [...document.querySelectorAll('.transcript, .chat-bubble,textarea')]
+                   .filter(e=>e.clientWidth>0).every(e=>e.scrollWidth<=e.clientWidth+2)
+                   &&document.documentElement.scrollWidth<=innerWidth+1""")
+                checks.append(check(f"{lang} {width}px 正文布局", visible, True))
     return checks

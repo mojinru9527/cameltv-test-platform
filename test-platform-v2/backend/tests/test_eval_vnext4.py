@@ -174,15 +174,14 @@ def support(case):
         refs = {}
         _, items, _ = care.plan(PACK, case, CHANNELS, refs)
         if "主站" in case:
+            assert len([i for i in items if i["executable_spec"]["care"] == "host"]) == 12
             assert (
-                len(
-                    [
-                        i
-                        for i in items
-                        if i["executable_spec"]["care"] == "blocked" and i["preconditions"] == care.HOST_GAP
-                    ]
-                )
-                == 12
+                care.record(
+                    {},
+                    type("Item", (), {"executable_spec_json": json.dumps({"care": "host", "case": "HOST-01"})})(),
+                    care.WEB,
+                )["outcome"]
+                == "BLOCKED"
             )
             return "blocked"
         return "on" if refs["care"]["smoke"] else "off"
@@ -251,8 +250,8 @@ def test_latest_care_scope_through_dispatch(db_session, monkeypatch):
     assert not calls and not draft["ambiguities"]
     refs = draft["source_refs"]["care"]
     assert len(refs["excluded"]) == 9 and len(refs["rules"]) == 8
-    assert len({i["source_trace"]["care_id"] for i in draft["items"]}) == 116
-    assert draft["quality_breakdown"]["blocked_dependencies"] == 23
+    assert len({i["source_trace"]["care_id"] for i in draft["items"]}) == 118
+    assert draft["quality_breakdown"]["blocked_dependencies"] == len(care.BLOCKERS) + 3
     first = dispatch(db_session, es)
     assert first["release_verdict"] == "BLOCKED"
     assert first["release_breakdown"]["coverage"]["observed"] == 5
@@ -313,7 +312,7 @@ def test_site_matrix_keeps_admin_confirmation(db_session, monkeypatch, wrong):
         calls.append(headers["node"])
         values = {r["key"]: r["value1"] for r in json["queryList"]}
         row = dict(news_id="test", nodes=["another"] if wrong else [headers["node"]], **values)
-        return sites.httpx.Response(200, json=dict(status=200, data=dict(records=[row], total=1,current=1,size=15)))
+        return sites.httpx.Response(200, json=dict(status=200, data=dict(records=[row], total=1, current=1, size=15)))
 
     monkeypatch.setattr(sites.httpx.Client, "post", reply)
     es = eval_generator.generate_eval_set(

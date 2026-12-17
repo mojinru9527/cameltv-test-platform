@@ -115,7 +115,7 @@ describe('评测与知识审核操作', () => {
   it('批准前明确客服单会话写入范围与阻塞来源', async () => {
     const detail = {
       id: 10, title: '客服验收', status: 'in_review', quality_score: 85, release_verdict: 'PENDING',
-      source_refs: { care: { smoke: true, rules: [{ id: 'K01', topic: '人工入口', rule: '默认机器人' }] },
+      source_refs: { care: { smoke: true, scope: { extended: true, mobile: true, exchange: true, member_write: true }, rules: [{ id: 'K01', topic: '人工入口', rule: '默认机器人' }] },
         source_clauses: ['验收客服系统并转人工'] },
       quality_breakdown: { blocked_dependencies: 23 },
       items: [], ambiguities: [], exclusions: [], knowledge_patches: [],
@@ -123,6 +123,8 @@ describe('评测与知识审核操作', () => {
     api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
     render(<EvalWorkbenchPanel packSlug="cameltv-sports" selectedClients={[]} />)
     expect(await screen.findByText(/专用测试坐席/)).toBeTruthy()
+    expect(screen.getByText(/实机会在独立测试页发送消息/)).toBeTruthy()
+    expect(screen.getByText(/两个 Test5 测试会员/)).toBeTruthy()
     expect(screen.getByText(/前置条件受阻 23 项/)).toBeTruthy()
     expect(screen.getByText(/K01 · 人工入口/)).toBeTruthy()
     expect(screen.getByText(/验收客服系统并转人工/)).toBeTruthy()

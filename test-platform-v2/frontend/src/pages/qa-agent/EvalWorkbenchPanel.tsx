@@ -405,7 +405,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
             </details>}
             {active.source_refs?.care && <section className="rounded-md border p-3 text-xs space-y-2">
               <strong>客服 V3 · Test5</strong>
-              <p>{active.source_refs.care.smoke ? '批准后将使用专用测试坐席创建单个访客会话，发送测试消息、结束接待并退出。' : '未启用人工接待单会话检查。'} 独立站结果不能证明主站已接入。</p>
+              <p>{active.source_refs.care.smoke ? '批准后将使用专用测试坐席创建访客会话，发送测试消息、结束接待并退出。' : '未启用人工接待单会话检查。'} 独立站结果不能证明主站已接入。</p>
+              {active.source_refs.care.scope?.exchange && <p>执行双向对话和恢复检查。{active.source_refs.care.scope.extended && '含多访客、跨标签、草稿切换和历史翻页。受控专项最多三人同时排队。'}{active.source_refs.care.scope.mobile && '实机会在独立测试页发送消息。'}</p>}
+              {active.source_refs.care.scope?.resume && <p>已允许沿用空闲测试访客。排队、接待中或有草稿时停止，保留旧记录。</p>}
+              {active.source_refs.care.scope?.member_write && <p>使用两个 Test5 测试会员验证登录、退出、换号和历史合并。</p>}
+              {!!active.source_refs.care.capability_gaps?.length && <details>
+                <summary>Agent 暂不能独立执行 {active.source_refs.care.capability_gaps.length} 项</summary>
+                <p>{active.source_refs.care.capability_gaps.join(' · ')}</p>
+              </details>}
               <p>前置条件受阻 {active.quality_breakdown.blocked_dependencies} 项，历史结果不计入本次取证。</p>
               <details><summary>查看评审口径和适用范围</summary>
                 {active.source_refs.care.rules.map(r => <p key={r.id}>{r.id} · {r.topic} · {r.rule} {r.boundary}</p>)}
@@ -720,6 +727,11 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
 const channelNames: Record<string, string> = { api: 'API', desktop_chromium: 'Web', android_real_chrome: 'Android', ios_real_safari: 'iOS' }
 const percent = (value?: number | null) => value == null ? '未测' : value + '%'
 
+const gapLabels: Record<string, string> = {
+  BLOCKED_ENV: '环境阻塞', BLOCKED_RESOURCE: '资源不足', BLOCKED_PERMISSION: '未获授权',
+  CAPABILITY_GAP: 'Agent 能力不足', NEEDS_REVIEW: '待人工确认',
+}
+
 function Coverage({ detail }: { detail: EvalSetDetail }) {
   const coverage = detail.release_breakdown.coverage
   if (!coverage) return null
@@ -728,6 +740,8 @@ function Coverage({ detail }: { detail: EvalSetDetail }) {
   return (
     <div className="space-y-2 text-xs">
       <p>目标覆盖 {percent(coverage.target_percent)} · 有效证据 {coverage.verified}/{coverage.required}（{percent(coverage.evidence_percent)}） · 已测通过率 {percent(coverage.tested_pass_percent)} · 未解决 {coverage.unresolved} 项</p>
+      {coverage.p0 && <p>P0 证据完整 {coverage.p0.verified}/{coverage.p0.required} 个目标 · 失败 {coverage.p0.failed_items} 项</p>}
+      {coverage.gaps && <p>{Object.entries(coverage.gaps).map(([k, n]) => (gapLabels[k] ?? k) + ' ' + n).join(' · ')}</p>}
       {coverage.automatic_verified != null && <p>自动实测 {coverage.automatic_verified} · 人工记录 {coverage.human_verified}</p>}
       <p className="text-muted-foreground">未测维度不计分。人工项单独记录，业务判断和浏览器会话异常共同影响放行。</p>
       {detail.release_breakdown.dimensions && <p>
@@ -790,7 +804,7 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
       {records.map((row, index) => (
         <details id={'eval-' + item.id + '-' + row.client} key={index} className="rounded border px-2 py-1">
           <summary className="cursor-pointer">
-            {row.client} · {row.outcome ?? '待核验'} {row.reason} {row.run_id && ' · Run ' + row.run_id}
+            {row.client} · {row.outcome ?? '待核验'} {row.gap && (gapLabels[row.gap] ?? row.gap)} {row.reason} {row.run_id && ' · Run ' + row.run_id}
           </summary>
           {row.device && (
             <div className="my-2 space-y-1.5 text-xs">
