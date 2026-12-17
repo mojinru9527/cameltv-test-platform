@@ -23,6 +23,7 @@ import VersionKnowledgeTab from './components/VersionKnowledgeTab'
 import ImpactTab from './components/ImpactTab'
 import CaptureDialog from './components/CaptureDialog'
 import AgentOraclePanel from './components/AgentOraclePanel'
+import KnowledgePatchTab from './components/KnowledgePatchTab'
 import BusinessKbPanel from './components/BusinessKbPanel'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useAuthStore } from '@/stores/auth'
@@ -42,6 +43,7 @@ type KnowledgeTabDef = { value: string; label: string; icon: LucideIcon }
 const KNOWLEDGE_TAB_DEFS: KnowledgeTabDef[] = [
   { value: 'impact', label: '影响面', icon: Target },
   { value: 'project', label: '项目知识', icon: FolderOpen },
+  { value: 'patches', label: '知识变更审核', icon: Layers },
   { value: 'versionrecords', label: '版本记录', icon: Calendar },
   { value: 'reuse', label: '复用建议', icon: Layers },
   { value: 'search', label: '检索', icon: Search },
@@ -68,8 +70,10 @@ export default function KnowledgePage() {
   // (Batch 260 / B3-5) 普通用户只读 3 Tab，默认落在「影响面」（09 §2.4 的知识主线）；
   // 维护 Tab 需知识维护权限（专家/管理员）。
   const hasPerm = useAuthStore((s) => s.hasPerm)
+  const canManage = useAuthStore((s) => s.hasPerm('knowledge:manage'))
+  const projectId = useAuthStore((s) => s.currentProjectId)
   const canMaintainKnowledge =
-    hasPerm('*') || hasPerm('knowledge:manage') || hasPerm('knowledge:approve') ||
+    canManage || hasPerm('knowledge:approve') ||
     hasPerm('wiki:manage') || hasPerm('wiki:approve')
   const allowedTabs = useMemo(
     () => visibleKnowledgeTabs(canMaintainKnowledge),
@@ -155,9 +159,14 @@ export default function KnowledgePage() {
           <ImpactTab />
         </TabsContent>
         <TabsContent value="project" className={cn('mt-4 space-y-4', tab !== 'project' && 'hidden')} forceMount={visitedTabs.has('project') ? true : undefined}>
-          <BusinessKbPanel canMaintain={canMaintainKnowledge} />
+          <BusinessKbPanel key={projectId} canMaintain={canManage} />
           <ProjectTab />
         </TabsContent>
+        {tab === 'patches' && (
+          <TabsContent value="patches" className="mt-4">
+            <KnowledgePatchTab key={projectId} canManage={canManage} />
+          </TabsContent>
+        )}
         <TabsContent value="versionrecords" className={cn('mt-4', tab !== 'versionrecords' && 'hidden')} forceMount={visitedTabs.has('versionrecords') ? true : undefined}>
           <VersionKnowledgeTab mode="records" />
         </TabsContent>

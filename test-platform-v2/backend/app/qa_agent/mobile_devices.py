@@ -13,19 +13,20 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import re
 import socket
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
 
 import httpx
 
-from app.qa_agent.risk_policy import normalize_origin
 
 ClientKind = str  # "desktop_chromium" | "android_real_chrome" | "ios_real_safari"
 
@@ -520,8 +521,8 @@ def _adb_screencap_png(serial: str) -> bytes:
         )
         if proc.returncode == 0 and proc.stdout.startswith(b"\x89PNG"):
             return proc.stdout
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger(__name__).debug("Android screenshot unavailable: %s", type(exc).__name__)
     return b""
 
 
@@ -852,8 +853,8 @@ def visit_android_real_chrome(
             try:
                 with httpx.Client(trust_env=False, timeout=3.0) as http_cli:
                     http_cli.get(f"{cdp_base}/json/close/{created_target_id}")
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).debug("Could not close browser target: %s", type(exc).__name__)
         if forwarded:
             _run_cmd(["adb", "-s", serial, "forward", "--remove", f"tcp:{local_port}"], timeout=5)
         device_lease_manager.release(device.device_id, owner=owner)
@@ -979,8 +980,8 @@ def _visit_ios_via_remote_webdriver(
         finally:
             try:
                 cli.delete(f"{base}/session/{session_id}")
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).debug("Could not close device session: %s", type(exc).__name__)
     return obs
 
 
@@ -1122,8 +1123,8 @@ def visit_ios_real_safari(
             finally:
                 try:
                     await inspector.close()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logging.getLogger(__name__).debug("Could not close iOS inspector: %s", type(exc).__name__)
 
         return asyncio.run(_run_webinspector())
     finally:

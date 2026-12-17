@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import os
 import re
 import time
@@ -429,8 +430,8 @@ def _default_browser_visit(
                     obs["xhr_requests"].append(
                         {"url": resp.url[:240], "status": resp.status, "method": getattr(resp.request, "method", "GET"), "type": rtype}
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger(__name__).debug("Could not capture XHR response metadata: %s", type(exc).__name__)
 
         page.on("response", _on_response)
 

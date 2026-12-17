@@ -1988,6 +1988,7 @@ def launch_agent_task(
         user_id=user_id,
         packs_root=packs_root,
         environment=environment,
+        client_target=client_target,
         artifacts_root=artifacts_root,
         http_client_factory=http_client_factory,
         browser_visitor=browser_visitor,

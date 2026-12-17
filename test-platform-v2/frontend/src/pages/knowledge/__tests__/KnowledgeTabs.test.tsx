@@ -78,6 +78,7 @@ describe('知识中心 tab 收敛（batch-260 / B3-5：3 入口 = 影响面/项�
     expect(screen.getAllByRole('tab')).toHaveLength(3)
     // 专家/维护 Tab 不再出现（平台研发随本批移入专家区）
     expect(screen.queryByRole('tab', { name: /平台研发/ })).toBeNull()
+    expect(screen.queryByRole('tab', { name: /知识变更审核/ })).toBeNull()
     expect(screen.queryByRole('tab', { name: /概览/ })).toBeNull()
     expect(screen.queryByRole('tab', { name: /AI 审核台/ })).toBeNull()
     expect(screen.queryByRole('tab', { name: /图谱/ })).toBeNull()
@@ -105,7 +106,7 @@ describe('知识中心 tab 收敛（batch-260 / B3-5：3 入口 = 影响面/项�
     authStub.hasPerm = () => true
     renderPage()
     expect(screen.getByTestId('tab-overview')).toBeVisible()
-    for (const name of [/影响面/, /项目知识/, /检索/, /知识源/, /版本记录/, /复用建议/, /Wiki 知识库/, /概览/]) {
+    for (const name of [/影响面/, /项目知识/, /知识变更审核/, /检索/, /知识源/, /版本记录/, /复用建议/, /Wiki 知识库/, /概览/]) {
       expect(screen.getByRole('tab', { name })).toBeTruthy()
     }
     // 平台简化批次：已删除的 AI 子能力 Tab 不再出现

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
 import {
   Badge,
@@ -23,6 +24,8 @@ import {
   generateEvalSet,
   getEvalSetDetail,
   listEvalSets,
+  recordManualOutcome,
+  type ManualOutcome,
   syncEvalSetRuns,
   updateEvalItem,
   waiveEvalItem,
@@ -44,6 +47,8 @@ function verdictVariant(verdict: string): 'default' | 'secondary' | 'destructive
 }
 
 export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props) {
+  const canExecute = useAuthStore((s) => s.hasPerm('mission:execute'))
+  const [manualOnly, setManualOnly] = useState(false)
   const [history, setHistory] = useState<EvalSetSummary[]>([])
   const [active, setActive] = useState<EvalSetDetail | null>(null)
   const [reqText, setReqText] = useState('')
@@ -64,21 +69,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   const [newOracle, setNewOracle] = useState('')
   const [newProposeKb, setNewProposeKb] = useState(true)
 
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (selectFirst = false) => {
     try {
       const list = await listEvalSets(15)
       setHistory(list)
-      if (!active && list.length > 0) {
+      if (selectFirst && list.length > 0) {
         const detail = await getEvalSetDetail(list[0].id)
         setActive(detail)
       }
     } catch {
       // ignore if user lacks permission
     }
-  }, [active])
+  }, [])
 
   useEffect(() => {
-    void loadHistory()
+    void loadHistory(true)
   }, [loadHistory])
 
   const handleGenerate = async () => {
@@ -125,9 +130,11 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     if (!active) return
     setDispatching(true)
     try {
+      const targets = selectedClients.length > 0 ? selectedClients : ['desktop_chromium']
       const updated = await approveAndDispatchEvalSet(active.id, {
         async_mode: true,
-        client_override: selectedClients[0] !== 'desktop_chromium' ? selectedClients[0] : undefined,
+        client_override: targets.length === 1 && targets[0] !== 'desktop_chromium' ? targets[0] : undefined,
+        client_targets: targets,
       })
       setActive(updated)
       toast.success(`评测集 #${updated.id} 已批准冻结并自动派发多端执行`)
@@ -163,12 +170,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         title: newTitle.trim(),
         priority: newPrio,
         target_clients: selectedClients,
+        execution_mode: manualOnly ? 'manual_only' : 'react_agent',
         oracle_expected: newOracle.trim(),
         propose_kb_patch: newProposeKb,
       })
       setActive(updated)
       setNewTitle('')
       setNewOracle('')
+      setManualOnly(false)
       setShowAddForm(false)
       toast.success('已补充评测项并重新计算评测集质量分')
     } catch (err) {
@@ -237,19 +246,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         <div className="rounded-md border p-3 space-y-2.5 bg-muted/10">
           <div className="flex flex-wrap gap-2">
             <Input
+              aria-label="需求描述"
               value={reqText}
               onChange={(e) => setReqText(e.target.value)}
               placeholder="粘贴新需求要点或自然语言测试需求（支持多条需求拆解）..."
               className="flex-1 min-w-[240px] h-9 text-xs"
             />
             <Input
+              aria-label="目标版本号"
               value={targetVersion}
               onChange={(e) => setTargetVersion(e.target.value)}
               placeholder="目标版本号"
               className="w-[110px] h-9 text-xs"
             />
             <Select value={scopeProfile} onValueChange={(v) => setScopeProfile(v as typeof scopeProfile)}>
-              <SelectTrigger className="w-[140px] h-9 text-xs">
+              <SelectTrigger aria-label="评测范围" className="w-[140px] h-9 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -353,7 +364,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                 <div className="font-semibold">人工补充遗漏评测项（可同步沉淀进知识库）</div>
                 <div className="flex flex-wrap gap-2">
                   <Select value={newDim} onValueChange={setNewDim}>
-                    <SelectTrigger className="w-[170px] h-8 text-xs">
+                    <SelectTrigger aria-label="风险维度" className="w-[170px] h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -367,7 +378,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </SelectContent>
                   </Select>
                   <Select value={newPrio} onValueChange={(v) => setNewPrio(v as typeof newPrio)}>
-                    <SelectTrigger className="w-[80px] h-8 text-xs">
+                    <SelectTrigger aria-label="优先级" className="w-[80px] h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -377,6 +388,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </SelectContent>
                   </Select>
                   <Input
+                    aria-label="评测项标题"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder="评测项标题（如：阿语 RTL 下比分牌不反转）"
@@ -385,11 +397,16 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
+                    aria-label="客观预期"
                     value={newOracle}
                     onChange={(e) => setNewOracle(e.target.value)}
                     placeholder="可机判客观预期 Oracle（如：HTTP 200 且 dir=='rtl' 且 horizontal_overflow==false）"
                     className="flex-1 min-w-[240px] h-8 text-xs"
                   />
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <input type="checkbox" checked={manualOnly} onChange={(e) => setManualOnly(e.target.checked)} />
+                    仅人工执行
+                  </label>
                   <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <input type="checkbox" checked={newProposeKb} onChange={(e) => setNewProposeKb(e.target.checked)} />
                     同步生成 KB 规则草案
@@ -442,8 +459,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </div>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
+                    {it.execution_mode === 'manual_only' && <Badge variant="outline">人工执行</Badge>}
                     预期 Oracle：{it.oracle?.expected || '-'} · 目标端：{it.target_clients.join(', ')}
                   </div>
+                  {it.execution_mode === 'manual_only' && (
+                    <ManualResult
+                      item={it}
+                      editable={canExecute && ['running', 'completed', 'approved_frozen'].includes(active.status)
+                        && it.execution_outcome !== 'WAIVED_FAIL'}
+                      onSaved={(updated) => {
+                        setActive((current) => current?.id === updated.id ? updated : current)
+                        setHistory((rows) => rows.map((row) => row.id === updated.id ? { ...row, ...updated } : row))
+                        setWaiveTarget(null)
+                      }}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -456,7 +486,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Select value={waiveType} onValueChange={(v) => setWaiveType(v as typeof waiveType)}>
-                    <SelectTrigger className="w-[190px] h-8 text-xs">
+                    <SelectTrigger aria-label="豁免类型" className="w-[190px] h-8 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -465,12 +495,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     </SelectContent>
                   </Select>
                   <Input
+                    aria-label="确认人"
                     value={waiveApprover}
                     onChange={(e) => setWaiveApprover(e.target.value)}
                     placeholder="业务/研发确认人（P1 必填）"
                     className="w-[180px] h-8 text-xs"
                   />
                   <Input
+                    aria-label="豁免理由或新口径"
                     value={waiveReason}
                     onChange={(e) => setWaiveReason(e.target.value)}
                     placeholder="填写业务可接受理由或新口径说明..."
@@ -531,5 +563,63 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
         )}
       </CardContent>
     </Card>
+  )
+}
+
+function ManualResult({ item, editable, onSaved }: {
+  item: EvalItemRecord
+  editable: boolean
+  onSaved: (updated: EvalSetDetail) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [outcome, setOutcome] = useState<ManualOutcome | null>(null)
+  const [note, setNote] = useState('')
+  const savedNote = item.execution_summary?.note
+
+  const save = async () => {
+    if (!outcome || saving) return
+    setSaving(true)
+    try {
+      const detail = await recordManualOutcome(item.eval_set_id, item.id, outcome, note.trim())
+      onSaved(detail)
+      setOpen(false)
+      toast.success(`已保存人工结果，放行结论为 ${detail.release_verdict}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存人工结果失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {typeof savedNote === 'string' && savedNote && <p className="break-words">实测记录：{savedNote}</p>}
+      {editable && (open ? (
+        <div className="flex flex-wrap gap-2 items-center">
+          <div role="group" aria-label="人工执行结果" className="flex flex-wrap gap-1">
+            {([['PASS', '通过'], ['FAIL', '失败'], ['BLOCKED', '阻塞'], ['NOT_RUN', '未执行']] as const)
+              .map(([value, label]) => (
+                <Button key={value} type="button" size="sm" disabled={saving} aria-pressed={outcome === value}
+                  variant={outcome === value ? 'default' : 'outline'} onClick={() => setOutcome(value)}>
+                  {label}
+                </Button>
+              ))}
+          </div>
+          <Input aria-label="实测记录" placeholder="实际表现或证据链接" disabled={saving}
+            className="min-w-[160px] flex-1" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Button type="button" size="sm" disabled={!outcome || saving} onClick={() => void save()}>
+            {saving ? '保存中…' : '保存结果'}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>取消</Button>
+        </div>
+      ) : (
+        <Button type="button" size="sm" variant="outline" onClick={() => {
+          setOutcome(null)
+          setNote(typeof savedNote === 'string' ? savedNote : '')
+          setOpen(true)
+        }}>回填人工结果</Button>
+      ))}
+    </div>
   )
 }

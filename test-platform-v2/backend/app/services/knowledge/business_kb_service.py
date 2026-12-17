@@ -13,19 +13,19 @@ import json
 import logging
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.knowledge import KnowledgeChunk, KnowledgeEntity, KnowledgeRelation, KnowledgeSource
+from app.models.knowledge import KnowledgeEntity, KnowledgeRelation, KnowledgeSource
 from app.services.knowledge import chunk_service
 from app.services.knowledge.sanitize import sanitize
 from app.services.knowledge.source_service import record_source
-from app.services.knowledge.vectorize import embed_pending_chunks_in_new_session
 
 logger = logging.getLogger("knowledge.business_kb")
 
@@ -77,12 +77,14 @@ DEFAULT_XMIND_EXCLUDE_KEYWORDS = (
 def _extract_xmind_topics_from_json(node: dict[str, Any], prefix: list[str], out: list[str], max_lines: int) -> None:
     if len(out) >= max_lines:
         return
+    if len(prefix) > 100:
+        raise ValueError("XMind 主题嵌套过深")
     title = str(node.get("title") or "").strip().replace("\n", " ")
     path = [*prefix, title] if title else prefix
     children = ((node.get("children") or {}).get("attached")) or []
     if not children:
         if path:
-            out.append(" -> ".join(path))
+            out.append(" -> ".join(path)[:4000])
         return
     for child in children:
         if isinstance(child, dict):
@@ -94,6 +96,8 @@ def _extract_xmind_topics_from_json(node: dict[str, Any], prefix: list[str], out
 def _extract_xmind_topics_from_xml(elem: ET.Element, prefix: list[str], out: list[str], max_lines: int) -> None:
     if len(out) >= max_lines:
         return
+    if len(prefix) > 100:
+        raise ValueError("XMind 主题嵌套过深")
     title_el = elem.find("{*}title")
     title = (title_el.text or "").strip().replace("\n", " ") if title_el is not None else ""
     path = [*prefix, title] if title else prefix
@@ -103,7 +107,7 @@ def _extract_xmind_topics_from_xml(elem: ET.Element, prefix: list[str], out: lis
             child_topics.extend(topics_el.findall("{*}topic"))
     if not child_topics:
         if path:
-            out.append(" -> ".join(path))
+            out.append(" -> ".join(path)[:4000])
         return
     for child in child_topics:
         _extract_xmind_topics_from_xml(child, path, out, max_lines)
@@ -111,12 +115,16 @@ def _extract_xmind_topics_from_xml(elem: ET.Element, prefix: list[str], out: lis
             break
 
 
-def parse_xmind_file(file_path: Path, *, max_lines: int = 350) -> dict[str, Any]:
+def parse_xmind_file(file_path: Path, *, max_lines: int = 350, stream: BinaryIO | None = None) -> dict[str, Any]:
     """Parse an .xmind file (Zen content.json or legacy content.xml) into structured test paths."""
     root_title = file_path.stem
     lines: list[str] = []
-    with zipfile.ZipFile(file_path) as zf:
+    with zipfile.ZipFile(stream if stream is not None else file_path) as zf:
         names = set(zf.namelist())
+        if stream is not None:
+            for entry in ("content.json", "content.xml"):
+                if entry in names and zf.getinfo(entry).file_size > 8 * 1024 * 1024:
+                    raise ValueError("XMind 解压后内容过大")
         if "content.json" in names:
             sheets = json.loads(zf.read("content.json").decode("utf-8", errors="ignore"))
             if isinstance(sheets, list):
@@ -270,6 +278,60 @@ def _record_business_source(
     return src
 
 
+def _store_xmind(
+    db: Session, project_id: int, xfile: Path, parsed: dict[str, Any], *, source_ref: str
+) -> tuple[int | None, int]:
+    raw_md = sanitize(
+        f"# XMind 业务测试点：{xfile.stem}\n"
+        f"根主题：{parsed['root_title']}\n"
+        f"测试路径数：{parsed['path_count']}\n\n"
+        + "\n".join(f"- {ln}" for ln in parsed["lines"])
+    )
+    src = _record_business_source(
+        db,
+        project_id=project_id,
+        source_type="xmind_case",
+        title=f"XMind 用例知识：{xfile.stem}",
+        source_ref=source_ref,
+        raw_content=raw_md[:20000],
+        para_category="resource",
+        metadata={"file_name": xfile.name, "root_title": parsed["root_title"], "path_count": parsed["path_count"]},
+        module_name=xfile.stem,
+    )
+    if src is not None:
+        parts = chunk_service.slice_text(raw_md)
+        chunks = [
+            {"chunk_type": "xmind_case", "title": f"{xfile.stem} #{idx + 1}", "content": part, "tags": ["xmind", xfile.stem]}
+            for idx, part in enumerate(parts)
+        ]
+        chunk_service.make_chunks(db, src, chunks)
+        return src.id, len(chunks)
+    return None, 0
+
+
+def import_xmind_upload(
+    db: Session, project_id: int, filename: str, stream: BinaryIO
+) -> dict[str, Any]:
+    # Only use the basename as display metadata. Never extract or write user paths.
+    name = Path(filename.replace("\\", "/")).name.strip()
+    xfile = Path(name)
+    if xfile.suffix.lower() != ".xmind" or len(name) > 160:
+        raise ValueError("请选择文件名不超过 160 个字符的 .xmind 文件")
+    try:
+        parsed = parse_xmind_file(xfile, stream=stream)
+    except (zipfile.BadZipFile, ET.ParseError, ValueError, RuntimeError, AttributeError,
+            TypeError, OSError, EOFError, zlib.error) as exc:
+        raise ValueError("无法解析 XMind，请检查文件是否损坏、加密或内容过大") from exc
+    if not parsed["path_count"]:
+        raise ValueError("XMind 文件中没有可导入的测试路径")
+    ok, reason = is_xmind_relevant(name, parsed["root_title"])
+    if not ok:
+        raise ValueError(f"未通过业务筛选：{reason}")
+    source_id, count = _store_xmind(db, project_id, xfile, parsed, source_ref=f"upload:{name}")
+    return {"file_name": name, "source_id": source_id, "path_count": parsed["path_count"],
+            "total_chunks": count, "deduplicated": source_id is None}
+
+
 def import_xmind_directory(
     db: Session,
     project_id: int,
@@ -316,36 +378,13 @@ def import_xmind_directory(
         matched.append(item_summary)
 
         if not dry_run:
-            raw_md = sanitize(
-                f"# XMind 业务测试点：{xfile.stem}\n"
-                f"根主题：{parsed['root_title']}\n"
-                f"测试路径数：{parsed['path_count']}\n\n"
-                + "\n".join(f"- {ln}" for ln in parsed["lines"])
-            )
-            src = _record_business_source(
-                db,
-                project_id=project_id,
-                source_type="xmind_case",
-                title=f"XMind 用例知识：{xfile.stem}",
-                source_ref=str(xfile),
-                raw_content=raw_md[:20000],
-                para_category="resource",
-                metadata={"file_name": xfile.name, "root_title": parsed["root_title"], "path_count": parsed["path_count"]},
-                module_name=xfile.stem,
-            )
-            if src is not None:
-                parts = chunk_service.slice_text(raw_md)
-                chunks = [
-                    {"chunk_type": "xmind_case", "title": f"{xfile.stem} #{idx + 1}", "content": part, "tags": ["xmind", xfile.stem]}
-                    for idx, part in enumerate(parts)
-                ]
-                chunk_service.make_chunks(db, src, chunks)
+            source_id, count = _store_xmind(db, project_id, xfile, parsed, source_ref=str(xfile))
+            if source_id is not None:
                 imported_sources += 1
-                total_chunks += len(chunks)
+                total_chunks += count
 
     if not dry_run and imported_sources > 0:
         db.flush()
-        embed_pending_chunks_in_new_session(project_id)
 
     return {
         "directory": str(root),
@@ -383,12 +422,25 @@ def upsert_business_card(
     meta["card_type"] = ctype
     meta["tags"] = list(tags or [])
 
+    source_ref = f"business-card://{ctype}/{clean_title}"
+    prev_sources = list(
+        db.scalars(
+            select(KnowledgeSource).where(
+                KnowledgeSource.project_id == project_id,
+                KnowledgeSource.source_type == ctype,
+                KnowledgeSource.source_ref == source_ref,
+                KnowledgeSource.is_deleted.is_(False),
+                KnowledgeSource.status.notin_(("superseded", "deprecated")),
+            )
+        ).all()
+    )
+
     src = _record_business_source(
         db,
         project_id=project_id,
         source_type=ctype,
         title=clean_title,
-        source_ref=f"business-card://{ctype}/{clean_title}",
+        source_ref=source_ref,
         raw_content=clean_content[:20000],
         para_category="area" if ctype in {"page_spec", "user_journey"} else "resource",
         metadata=meta,
@@ -396,6 +448,9 @@ def upsert_business_card(
     )
     chunks_created = 0
     if src is not None:
+        for old_src in prev_sources:
+            if old_src.id != src.id:
+                old_src.status = "superseded"
         parts = chunk_service.slice_text(clean_content)
         chunks = [
             {"chunk_type": ctype, "title": f"{clean_title} #{i + 1}", "content": part, "tags": list(tags or [ctype])}
@@ -431,7 +486,6 @@ def upsert_business_card(
             entity.metadata_json = json.dumps(meta, ensure_ascii=False)
             entity.updated_at = datetime.now()
         db.flush()
-        embed_pending_chunks_in_new_session(project_id, source_id=src.id)
 
     return {
         "source_id": src.id if src else None,
@@ -457,6 +511,7 @@ def list_business_cards(
         .where(
             KnowledgeSource.project_id == project_id,
             KnowledgeSource.is_deleted.is_(False),
+            KnowledgeSource.status.notin_(("superseded", "deprecated")),
             KnowledgeSource.source_type.in_(tracked_types),
         )
         .order_by(KnowledgeSource.updated_at.desc(), KnowledgeSource.id.desc())
@@ -470,6 +525,7 @@ def list_business_cards(
         .where(
             KnowledgeSource.project_id == project_id,
             KnowledgeSource.is_deleted.is_(False),
+            KnowledgeSource.status.notin_(("superseded", "deprecated")),
             KnowledgeSource.source_type.in_(tracked_types),
         )
         .group_by(KnowledgeSource.source_type)
@@ -484,7 +540,7 @@ def list_business_cards(
         "business_rule_or_pack": (counts.get("business_rule", 0) + counts.get("pack_doc", 0)) > 0,
         "api_or_xmind": (counts.get("api_catalog", 0) + counts.get("xmind_case", 0)) > 0,
     }
-    readiness_score = int(round(sum(1 for ok in pillars.values() if ok) / len(pillars) * 100))
+    readiness_score = round(sum(pillars.values()) / len(pillars) * 100)
 
     items = []
     for r in rows:
@@ -686,7 +742,6 @@ def sync_pack_to_knowledge_base(
 
     if synced_sources > 0 or relations_created > 0:
         db.flush()
-        embed_pending_chunks_in_new_session(project_id)
 
     return {
         "pack_slug": pack.slug,
@@ -735,7 +790,6 @@ def sync_learned_facts_to_kb(
     ]
     chunk_service.make_chunks(db, src, chunks)
     db.flush()
-    embed_pending_chunks_in_new_session(project_id, source_id=src.id)
     return len(clean)
 
 
@@ -923,6 +977,5 @@ def sync_lanhu_pages_to_kb(
 
     if synced > 0:
         db.flush()
-        embed_pending_chunks_in_new_session(project_id)
 
     return {"scanned_pages": len(pages), "synced_sources": synced, "total_chunks": total_chunks}

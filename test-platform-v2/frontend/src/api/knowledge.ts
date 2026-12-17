@@ -138,6 +138,16 @@ export async function syncPackToKnowledge(packSlug = 'cameltv-sports'): Promise<
   return api.post('/knowledge/sync-pack', { pack_slug: packSlug })
 }
 
+export function uploadKnowledgeXmind(file: File): Promise<{
+  path_count: number
+  total_chunks: number
+  deduplicated: boolean
+}> {
+  const data = new FormData()
+  data.append('file', file)
+  return api.post('/knowledge/import-xmind', data)
+}
+
 export async function importXmindDirectoryToKnowledge(body: {
   directory_path: string
   dry_run?: boolean

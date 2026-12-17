@@ -1,5 +1,5 @@
 {
-  "count": 470,
+  "count": 471,
   "routes": [
     {
       "path": "/api/v1/ai-config/providers",
@@ -795,6 +795,10 @@
     },
     {
       "path": "/api/v1/knowledge/discover-page",
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/knowledge/import-xmind",
       "method": "POST"
     },
     {

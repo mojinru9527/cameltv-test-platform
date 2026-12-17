@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 
@@ -126,8 +127,8 @@ def _detect_kb_context_and_impact(
                     "score": round(h.score, 4),
                 }
             )
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger(__name__).debug("Knowledge search unavailable for evaluation: %s", type(exc).__name__)
 
     try:
         rels = list(
@@ -145,8 +146,8 @@ def _detect_kb_context_and_impact(
                 ).all()
             )
             impact_modules = [e.name for e in ents if e.entity_type in {"service", "page_spec", "api"}][:12]
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger(__name__).debug("Knowledge relation lookup unavailable: %s", type(exc).__name__)
     return kb_hits, impact_modules
 
 
@@ -425,8 +426,8 @@ def generate_eval_set(
                 ambiguities = [str(a) for a in parsed["ambiguities"][:10] if str(a).strip()]
             if isinstance(parsed.get("kb_conflicts"), list):
                 kb_conflicts = [c for c in parsed["kb_conflicts"][:6] if isinstance(c, dict)]
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).debug("Using fallback evaluation after generation error: %s", type(exc).__name__)
 
     for idx, it in enumerate(raw_items, start=1):
         it["item_code"] = f"EV-{idx:03d}"

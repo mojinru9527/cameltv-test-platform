@@ -154,7 +154,7 @@ def _make_snippet(content: str, terms: list[str]) -> str:
     return f"{prefix}{content[start:end]}{suffix}"
 
 
-def _hydrate(db: Session, ranked: list[tuple[int, float]], query: str, *, exclude_superseded: bool = False) -> list[SearchHit]:
+def _hydrate(db: Session, ranked: list[tuple[int, float]], query: str, *, exclude_superseded: bool = True) -> list[SearchHit]:
     if not ranked:
         return []
     ids = [cid for cid, _ in ranked]
@@ -195,7 +195,7 @@ def hybrid_search(
     top_k: int = 8,
     chunk_type: str | None = None,
     mode: str = "hybrid",
-    exclude_superseded: bool = False,
+    exclude_superseded: bool = True,
 ) -> list[SearchHit]:
     """检索入口。query 先脱敏（避免把敏感串带入检索日志/嵌入）。"""
     query = sanitize((query or "").strip())

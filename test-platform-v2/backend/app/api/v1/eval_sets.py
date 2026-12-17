@@ -63,6 +63,7 @@ class EvalItemAddIn(BaseModel):
 class EvalApproveDispatchIn(BaseModel):
     async_mode: bool = True
     client_override: str | None = Field(default=None, max_length=80)
+    client_targets: list[str] | None = None
     dry_run_dispatch: bool = False
 
 
@@ -183,6 +184,7 @@ def approve_and_dispatch(
             user_id=current.user.id,
             async_mode=req.async_mode,
             client_override=req.client_override,
+            client_targets=req.client_targets,
             dry_run_dispatch=req.dry_run_dispatch,
         )
     except LookupError as exc:
@@ -262,13 +264,14 @@ def waive_eval_item(
 def list_kb_patches(
     status: str | None = Query(default=None),
     eval_set_id: int | None = Query(default=None),
+    before_id: int | None = Query(default=None, ge=1),
     limit: int = Query(default=50, ge=1, le=100),
     current: CurrentUser = Depends(_kb_read),
     db: Session = Depends(get_db),
 ):
     return R.ok(
         eval_service.list_knowledge_patches(
-            db, current.project_id or 0, status=status, eval_set_id=eval_set_id, limit=limit
+            db, current.project_id or 0, status=status, eval_set_id=eval_set_id, limit=limit, before_id=before_id
         )
     )
 
@@ -290,4 +293,9 @@ def apply_kb_patch(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
+    kb_result = res.get("kb_result") or {}
+    if dec == "apply" and kb_result.get("source_id") and not kb_result.get("deduplicated"):
+        from app.services.knowledge.vectorize import embed_pending_chunks_in_new_session
+
+        embed_pending_chunks_in_new_session(current.project_id or 0, source_id=kb_result["source_id"])
     return R.ok(res)
