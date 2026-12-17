@@ -12,6 +12,25 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => true }))
 describe('评测与知识审核操作', () => {
   beforeEach(() => vi.resetAllMocks())
 
+  it('客服专项展示授权范围、复核焦点与边界证据', async () => {
+    const detail = {
+      id: 31, title: '客服复测', status: 'running', release_verdict: 'NO_GO',
+      items: [{ id: 7, title: '账号字符边界', execution_mode: 'care_evidence', item_code: 'EV-01',
+        target_clients: ['desktop_chromium'], source_trace: { care_id: 'ACC-03' },
+        execution_summary: { records: [{ client: 'desktop_chromium', outcome: 'FAIL',
+          device: { attempted: 65, retained: 64, warning: false } }] } }],
+      ambiguities: [], exclusions: [], knowledge_patches: [], quality_breakdown: { blocked_dependencies: 0 },
+      source_refs: { care: { smoke: true, scope: { activity: 'forms' }, rules: [],
+        readiness: { 'ACC-03': { requires: '独立工作台' } }, regression_focus: { 'ACC-03': '超限明示' } } },
+    }
+    api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
+    render(<EvalWorkbenchPanel packSlug="cameltv-sports" selectedClients={[]} />)
+    expect(await screen.findByText(/不发起人工咨询/)).toBeTruthy()
+    expect(screen.getByText(/ACC-03 · 超限明示/)).toBeTruthy()
+    expect(screen.getByText(/执行条件 · 独立工作台/)).toBeTruthy()
+    expect(screen.getByText(/输入 65 字 · 保留 64 字/)).toBeTruthy()
+  })
+
   it('展示策略依据、缺失输入与新增回归范围，向生成入口提交完整 SHA', async () => {
     const detail = {
       id: 3, title: '资讯', status: 'in_review', quality_score: 85, release_verdict: 'PENDING',

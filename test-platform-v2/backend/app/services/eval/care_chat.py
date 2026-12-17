@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import re
 from app.services.eval.care import PORTAL, WEB
-from app.services.eval.care_journey import HAND, body, button, field, guest, ledger, messages, prefix, send
+from app.services.eval.care_journey import HAND, body, button, field, guest, ledger, messages, prefix, send, settled
 
 
 async def waiting(page):
@@ -16,7 +16,11 @@ async def active(page):
 
 
 async def queue(lab, page, tag, double=False):
-    key = await prefix(page)
+    for _ in range(16):
+        key = await prefix(page)
+        if key and tag in await body(page):
+            break
+        await asyncio.sleep(0.25)
     if not re.fullmatch("[a-zA-Z0-9-]{8}", key) or tag not in await body(page):
         raise ValueError("guest")
     action = page.get_by_role("button", name=HAND).first
@@ -46,13 +50,28 @@ async def archive(lab, key):
         await asyncio.sleep(0.6)
         for _ in range(4):
             more = page.get_by_role("button", name=re.compile("更早|加载更多|查看更多")).first
-            if not await more.is_visible():
+            if not await more.is_visible() or not await more.is_enabled():
                 break
-            await more.click()
+            before = await page.locator("article").count()
+            await more.click(timeout=2200)
+            await asyncio.sleep(0.45)
+            if await page.locator("article").count() <= before:
+                break
             await asyncio.sleep(0.55)
         return await messages(page)
     finally:
         await page.close()
+
+
+async def safe_archive(lab, key, cases):
+    from app.services.eval.care_journey import issue
+
+    try:
+        return await archive(lab, key)
+    except Exception as exc:
+        lab.note(issue(exc))
+        lab.missing(cases, "归档未取得：" + issue(exc))
+        return None
 
 
 async def queue_counts(lab):
@@ -70,6 +89,7 @@ async def dialogue(lab):
     first = x + " 比赛只有声音，没有画面"
     await send(a, first)
     if extended:
+        await settled(lambda: messages(a), first)
         await lab.attempt("VIEW-02", lambda: choose_language(lab, a, x))
         words = [
             "联系人工客服",
@@ -80,6 +100,7 @@ async def dialogue(lab):
         ]
         for word in words:
             await send(a, word)
+            await settled(lambda: messages(a), word)
         other = await guest(lab.browser, a.context)
         b = await guest(lab.browser)
         lab.record("OPEN-01", 同访客恢复=first in await body(other), 访客隔离=x not in await body(b))
@@ -227,8 +248,8 @@ async def dialogue(lab):
         lab.record("REST-04", 标识消失=finished, 未自动发送=draft not in await messages(a))
         saved = await field(a).input_value() == draft
         await send(a, draft)
-        archived = await archive(lab, ax)
-        partial = len(archived) in (20, 30, 50) and one not in archived
+        archived = await safe_archive(lab, ax, "IM-03 FLOW-01 REST-05")
+        partial = not archived or one not in archived
         lab.record(
             "IM-03",
             双向十条顺序隔离=len(order) == 10,
@@ -247,7 +268,13 @@ async def dialogue(lab):
         await lab.attempt(
             "OPS-01 OPS-02 OPEN-02 REST-05",
             lambda: proactive(
-                lab, a, x, ax, by, robot and queued, saved and in_bot and draft not in archived and draft_ok
+                lab,
+                a,
+                x,
+                ax,
+                by,
+                robot and queued,
+                (saved and in_bot and draft not in archived and draft_ok) if not partial else None,
             ),
         )
 
@@ -311,7 +338,10 @@ async def dual(lab, a, b, x, y, by, counts):
         更新隔离=separate and y + "-update" in await lab.panel.inner_text(),
     )
     await lab.end(y)
-    history_b = await archive(lab, by)
+    history_b = await safe_archive(lab, by, "DESK-04 REST-03")
+    if history_b is None:
+        await lab.pick(x)
+        return
     lab.record(
         "DESK-04",
         草稿隔离=clean,
@@ -460,7 +490,10 @@ async def languages(lab, a, x, reply):
 async def history(lab, a, x):
     # One paced, bounded transcript. Never retry an ambiguous submission.
     for i in range(34):
-        await lab.say(x, x + f"-历史{i:02}")
+        word = x + f"-历史{i:02}"
+        await lab.say(x, word)
+        if word not in await messages(a):
+            await settled(lambda: messages(a), word)
     await reload(a)
     more = button(a, "查看更早的消息").first
     await more.wait_for(state="attached")
@@ -696,7 +729,7 @@ async def arabic(lab):
 async def choose_language(lab, a, x):
     draft = x + "-访客切换"
     await field(a).fill(draft)
-    before = await messages(a)
+    before = [t for t in await messages(a) if x in t]
     labels = []
     preserved = []
     for lang in (
@@ -715,7 +748,7 @@ async def choose_language(lab, a, x):
         await asyncio.sleep(0.3)
         current = await messages(a)
         preserved.append(
-            len(current) == len(before) and await field(a).input_value() == draft and any(x in t for t in current)
+            bool(before) and [t for t in current if x in t] == before and await field(a).input_value() == draft
         )
         labels.append(
             await a.locator("button:visible").evaluate_all(

@@ -50,7 +50,10 @@ CHECKS.update(
         )
     }
 )
-VERSION = digest([CHECKS, ALIASES, 6])
+TRANSLATION = json.loads(Path(__file__).with_name("care_translation.json").read_text("utf8"))
+MATRIX = json.loads(Path(__file__).with_name("care_matrix.json").read_text("utf8"))
+CHECKS.update({k: dict.fromkeys(v.split(), True) for k, v in MATRIX.items()})
+VERSION = digest([CHECKS, ALIASES, TRANSLATION, 7])
 
 
 def contract(key, client, device):
@@ -102,6 +105,10 @@ def binding(key, client, run, batch):
     }
 
 
+def review_digest(device):
+    return digest({k: v for k, v in device.items() if k != "language_review"})
+
+
 def complete(row, key, client, kind, batch, run=None):
     device = row.get("device") or {}
     if row.get("client") != client or not device or not batch:
@@ -114,6 +121,30 @@ def complete(row, key, client, kind, batch, run=None):
             return False
         if client in CHANNELS[2:] and not device.get("model"):
             return False
+        if key in TRANSLATION["plan"]:
+            review = device.get("language_review") or {}
+            if (
+                review.get("binding") != device["binding"]
+                or review.get("evidence_sha256") != review_digest(device)
+                or not review.get("reviewer")
+                or review.get("approved") is not True
+            ):
+                return False
+        if key in TRANSLATION["pairs"]:
+            proof = device.get("translation") or {}
+            code, role, _, _, _, _, _ = TRANSLATION["pairs"][key]
+            label = TRANSLATION["plan"][key][2].split(" · ")[0]
+            if (
+                proof.get("language") != code
+                or proof.get("member") is not ("会员" in role)
+                or not proof.get("incoming")
+                or not proof.get("preview")
+                or proof.get("conflicts")
+                or len(proof.get("turns", [])) != len(TRANSLATION["followups"].get(key, []))
+                or proof.get("targets") != [label]
+                or any(type(proof.get(k)) is not int or proof[k] != 1 for k in ("delivered", "reloaded"))
+            ):
+                return False
         if key in PAIR and not (device.get("trace") and device.get("messages")):
             return False
         if key == "CARE-E2E":

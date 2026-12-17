@@ -6,6 +6,7 @@ import json
 import os
 import re
 from pathlib import Path
+from app.services.eval.care_matrix import assess
 from app.services.eval.care import PORTAL, WEB
 from app.services.eval.care_scope import ENTRY, HOME, MEMBER
 from app.services.eval.care_journey import HAND, body, field, ledger, messages, send
@@ -139,6 +140,11 @@ async def members(lab):
         if not lab.scope["member_write"] or not lab.staff:
             lab.missing(" ".join(MEMBER), "未启用会员写入或坐席", "BLOCKED_PERMISSION")
             return
+        if lab.scope.get("explicit") and not (
+            set(lab.spec["journey"])
+            & (set(MEMBER) | {"MC-17", "MC-22", "MC-24", "MC-29", "INB-03", "INB-04", "INB-07"})
+        ):
+            return
         accounts = fixtures(lab.es.project_id)
         if not accounts:
             lab.missing(" ".join(MEMBER), "需要项目内两个独立 Test5 会员", "BLOCKED_RESOURCE")
@@ -198,7 +204,16 @@ async def members(lab):
         )
         if ("MEM-10", WEB) in lab.rows:
             lab.rows["MEM-10", WEB]["gap"] = "NEEDS_REVIEW"
-        await lab.attempt("MEM-03", lambda: profile(lab, home, who))
+        await lab.attempt("MEM-03 MC-05 MC-06 INB-03 INB-04", lambda: profile(lab, home, who))
+        if "MC-22" in lab.spec["journey"]:
+            same = tag + "-repeat"
+            await send(f, same)
+            await send(f, same)
+            lab.record(
+                "MC-22",
+                主动同文两次=(await messages(f)).count(same) == 2,
+                双方各两条=(await messages(lab.panel)).count(same) == 2,
+            )
         lab.record("MC-01", 匿名咨询=bot and sequence[0] in await messages(f) and not anonymous["logged"])
         lab.record("MC-02", 排队后接入=waiting and merged and who["owner"])
         lab.record("MC-03", 原坐席=who["owner"] and before["owner"] and who["logged"], 合并有序=merged)
@@ -224,6 +239,9 @@ async def members(lab):
         await page.reload(wait_until="domcontentloaded")
         f = await open_chat(page)
         lab.record("MEM-09", 重开消息完整=ledger(await messages(f), sequence))
+        if "MC-29" in lab.spec["journey"]:
+            await lab.attempt("MC-29", lambda: draft_switch(lab, tag))
+            await lab.pick(tag)
         await logout(home)
         closed = not frame(page)
         f = await open_chat(page)
@@ -238,6 +256,27 @@ async def members(lab):
         f = await open_chat(page)
         safe = other in await body(f) and tag not in await body(f) and tag not in await field(f).input_value()
         lab.record("MEM-07", 换号后无原账号内容=safe)
+        if "MC-08" in lab.spec["journey"]:
+            assess(
+                lab,
+                "MC-08",
+                dict(
+                    本人可见=other in await body(f),
+                    无旧正文=tag not in await body(f),
+                    无旧摘要草稿=tag not in await field(f).input_value() and tag not in await body(page),
+                ),
+                reason="未获得独立未读计数",
+            )
+        if "INB-07" in lab.spec["journey"]:
+            late = tag + "-late"
+            await lab.say(tag, late)
+            await asyncio.sleep(0.8)
+            assess(
+                lab,
+                "INB-07",
+                dict(迟到回复归原人=late in await messages(lab.panel), 换号无正文=late not in await body(f)),
+                reason="换号后的头像与摘要尚待验证",
+            )
         await logout(home)
         f = await open_chat(page)
         cleared = tag not in await body(f) and other not in await body(f)
@@ -255,8 +294,27 @@ async def members(lab):
             旧会员和新访客合并=ledger(await messages(f), [*sequence, fresh]),
             无其他账号=other not in await body(f),
         )
+        lab.record(
+            "MC-17",
+            退出为空=cleared,
+            重登本人=ledger(await messages(f), [*sequence, fresh]),
+            他人隔离=other not in await body(f),
+        )
         lab.member_marker = fresh
         await lab.end(tag)
+        if "MC-24" in lab.spec["journey"]:
+            await logout(home)
+            f = await open_chat(page)
+            last = tag + "-after"
+            await send(f, last)
+            await login(home, accounts[0])
+            f = await open_chat(page)
+            order = [*sequence, fresh, last]
+            merged_again = ledger(await messages(f), order)
+            await page.reload(wait_until="domcontentloaded")
+            f = await open_chat(page)
+            lab.record("MC-24", 已结历史合并=merged_again, 重开唯一=ledger(await messages(f), order))
+            lab.member_marker = last
         await logout(home)
     finally:
         tag = lab.tag + "-M"
@@ -279,12 +337,32 @@ async def profile(lab, home, who):
     await asyncio.sleep(1.4)
     text = await body(home)
     nick = who["nick"]
+    assess(
+        lab,
+        "INB-04",
+        dict(有效头像=bool(member[0]) and member[1] and staff[1] and staff[0] == member[0]),
+        reason="未确认加载失败及匿名占位回退",
+    )
     lab.record("MC-06", 头像加载=staff[1] and member[1], 头像一致=bool(staff[0]) and staff[0] == member[0])
     values = await home.locator("input[type=text]:visible").evaluate_all("es=>es.map(e=>e.value)")
     lab.record(
         "MC-05",
         登录身份=who["logged"] and bool(who["uid"]) and who["uid"] in text,
         昵称一致=bool(nick) and (nick in text or nick in values),
+    )
+    assess(
+        lab,
+        "INB-03",
+        dict(
+            当前身份=who["logged"]
+            and bool(who["uid"])
+            and who["uid"] in text
+            and bool(nick)
+            and (nick in text or nick in values),
+            头像对应=bool(staff[0]) and staff[0] == member[0] and staff[1] and member[1],
+            归属一致=who["owner"],
+        ),
+        reason="切换迟到与匿名清空需独立观测",
     )
     lab.record(
         "MEM-03",
@@ -294,3 +372,30 @@ async def profile(lab, home, who):
         头像加载=staff[1] and member[1],
         头像一致=bool(staff[0]) and staff[0] == member[0],
     )
+
+
+async def draft_switch(lab, tag):
+    from app.services.eval.care_journey import guest
+    from app.services.eval.care_chat import queue
+
+    chat = await guest(lab.browser)
+    second = lab.tag + "-draft"
+    try:
+        await send(chat, second)
+        await queue(lab, chat, second)
+        await lab.guard(tag)
+        draft = tag + "-staff-draft"
+        await field(lab.panel).fill(draft)
+        await lab.pick(second)
+        await lab.take(second)
+        isolated = not await field(lab.panel).input_value() and draft not in await body(chat)
+        await lab.pick(tag)
+        restored = await field(lab.panel).input_value() == draft
+        notice = bool(re.search("放弃草稿|确认丢弃", await body(lab.staff)))
+        lab.record("MC-29", 不串草稿=isolated, 保留或明确放弃=restored or notice)
+        await field(lab.panel).fill("")
+    finally:
+        if second in lab.opened:
+            await lab.pick(second)
+            await lab.end(second)
+        await chat.context.close()

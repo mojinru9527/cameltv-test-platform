@@ -83,15 +83,36 @@ ALIASES = {
 }
 
 
+def normalize_titles(text):
+    """Consume a whole catalog title only inside an explicit retest clause."""
+    from app.services.eval.care import CATALOG, EXPANSION, TRANSLATIONS
+
+    labels = {c["name"]: c["id"] for c in CATALOG["cases"]}
+    labels.update({row[2]: key for key, row in {**EXPANSION, **TRANSLATIONS}.items()})
+    for title, key in sorted(labels.items(), key=lambda it: -len(it[0])):
+        if title in text:
+            text = re.sub(
+                r"(复测|回归|执行|验收)\s*[「《]?" + re.escape(title) + r"[」》]?(?=$|[。；;，,、\s])",
+                r"\1 " + key,
+                text,
+            )
+    return text
+
+
 def resolve(text, clients):
+    text = normalize_titles(text)
     compact = re.sub(r"\s+", "", text)
 
     def has(pattern):
         return bool(re.search(pattern, compact, re.I))
 
-    v5 = has(r"256条?|客服(?:系统)?V5|后台V5|V5评测")
+    translation = has(r"双向翻译|翻译评测")
+    v52 = has(r"288条?|V5\.2")
+    v5 = v52 or has(r"256条?|客服(?:系统)?V5|后台V5|V5评测")
     full = v5 or has("完整|全量|全部|V3|全链路|对照基准")
     explicit = set(re.findall(CODE, text.upper()))
+    if explicit:
+        full = v5 = v52 = False
     devices = [c for c, pat in zip(CHANNELS[1:], TARGETS, strict=True) if has(pat)]
     if has("四端"):
         devices = list(CHANNELS[1:])
@@ -99,10 +120,19 @@ def resolve(text, clients):
         devices = list(CHANNELS[2:])
     plan_only = has("仅生成|只生成|先生成|仅规划|只规划|先列|先给方案|等我|另行确认|另行批准|暂缓执行|只出方案")
     member = has("会员关联|关联会员|会员身份|会员历史|登录会员|会员登录|访客登录|会员绑定|历史合并|换号|账号隔离")
-    member = member or v5 or any(k.startswith(("MEM-", "MC-")) for k in explicit) or has("会员跨端|会员头像")
+    member = (
+        member
+        or bool(explicit & {"INB-03", "INB-04", "INB-07", "SEAT-14"})
+        or v5
+        or any(k.startswith(("MEM-", "MC-")) for k in explicit)
+        or has("会员跨端|会员头像")
+    )
     omit = has("不含主站|排除主站|不测主站|仅独立|只测独立")
     host = not omit and (full or member or has("主站|悬浮|Konfi|挂件|直播"))
     selected = {code for pat, words in SEMANTICS.items() if has(pat) for code in words.split()}
+    if translation and not explicit:
+        selected.update(f"TR-{i:02}" for i in range(1, 33))
+        selected.discard("CARE-CHAT")
     selected.update(explicit)
     if has("多标签|多页退出"):
         selected.add("AUTH-09")
@@ -138,11 +168,11 @@ def resolve(text, clients):
         )
         is not None
     )
-    request = has("转人工|人工接待|双向|接手|排队|收发|申请人工")
-    request = request or bool(explicit and has("复测|执行")) or has("复测.*草稿丢失")
-    from app.services.eval.care import CATALOG, EXPANSION, PROTOCOL
+    request = has("转人工|人工接待|双向|接手|排队|收发|申请人工") or (v52 and has("验收|复测|回归|执行"))
+    request = request or bool(explicit and has("复测|执行|验收|回归")) or has("复测.*草稿丢失")
+    from app.services.eval.care import CATALOG, EXPANSION, PROTOCOL, TRANSLATIONS
 
-    known = {c["id"] for c in CATALOG["cases"] if c["scope_v3"]} | set(EXPANSION) | set(MEMBER)
+    known = {c["id"] for c in CATALOG["cases"] if c["scope_v3"]} | set(EXPANSION) | set(MEMBER) | set(TRANSLATIONS)
     known.update({"CARE-UI", "CARE-HOST", "CARE-E2E", *("CARE-" + k.upper() for k in PROTOCOL)})
     denied = denied or bool(explicit - known) or bool(set(devices) - set(clients))
     smoke = request and not denied
@@ -154,16 +184,27 @@ def resolve(text, clients):
     )
     from app.services.eval.care_contract import SPECIAL
 
+    standalone = bool(explicit) and all(
+        k in EXPANSION or k in TRANSLATIONS or k in {"NEXT-01", "NEXT-02", "NEXT-06", "NEXT-04", "NEXT-08", "FLOW-10"}
+        for k in explicit
+    )
+    from app.services.eval.care_matrix import ROUTED
+
+    plan_gap = standalone and not bool(explicit & ROUTED)
     isolated = (
-        bool(explicit)
-        and not full
-        and not has("双向|多角色|双访客|消息|收发|重连")
-        and all(
-            k in SPECIAL
-            or k in PAIR
-            or k.startswith(("MEM-", "MC-", "RBA-", "SEAT-"))
-            or k in {"NEXT-01", "NEXT-02", "OPEN-06", "OPEN-07", "VIEW-03", "VIEW-04"}
-            for k in explicit
+        standalone
+        or (translation and not full)
+        or (
+            bool(explicit)
+            and not full
+            and not has("双向|多角色|双访客|消息|收发|重连")
+            and all(
+                k in SPECIAL
+                or k in PAIR
+                or k.startswith(("MEM-", "MC-", "RBA-", "SEAT-"))
+                or k in {"NEXT-01", "NEXT-02", "OPEN-06", "OPEN-07", "VIEW-03", "VIEW-04"}
+                for k in explicit
+            )
         )
     )
 
@@ -173,7 +214,7 @@ def resolve(text, clients):
         clause = re.sub(CODE, "", clause.upper(), flags=re.I)
         clause = re.sub(r"\s+", "", clause)
         clause = re.sub(
-            r"(?:只测|仅测)(?=Android|安卓|iOS|Web)|取消转接后草稿保留|会员头像|会员跨端|256条?|V5|评测计划|跨端",
+            r"(?:只测|仅测)(?=Android|安卓|iOS|Web)|取消转接后草稿保留|会员头像|会员跨端|双向翻译|翻译评测|288条?|256条?|V5\.2|V5|评测计划|跨端",
             "",
             clause,
             flags=re.I,
@@ -183,6 +224,9 @@ def resolve(text, clients):
     return dict(
         full=full,
         v5=v5,
+        v52=v52,
+        plan_gap=plan_gap,
+        standalone=standalone or (translation and not full and not explicit),
         explicit=sorted(explicit),
         draft_only=draft_only,
         devices=devices,
@@ -203,7 +247,12 @@ def resolve(text, clients):
         controlled=controlled,
         member_write=member
         and smoke
-        and (has("会员关联|会员登录|登录会员|切换账号|换号|会员跨端") or bool(set(MEMBER) & selected)),
+        and (
+            has("会员关联|会员登录|登录会员|切换账号|换号|会员跨端")
+            or bool(set(MEMBER) & selected)
+            or bool(explicit & {"INB-03", "INB-04", "INB-07", "SEAT-14"})
+            or any(k.startswith("MC-") for k in explicit)
+        ),
         extra=[c for c in clauses(text) if remainder(c)],
     )
 

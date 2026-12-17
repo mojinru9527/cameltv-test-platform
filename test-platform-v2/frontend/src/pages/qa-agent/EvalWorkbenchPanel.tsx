@@ -404,8 +404,18 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
               {active.source_refs.source_clauses.map((text, i) => <p key={i}>{i + 1}. {text}</p>)}
             </details>}
             {active.source_refs?.care && <section className="rounded-md border p-3 text-xs space-y-2">
-              <strong>客服 V3 · Test5</strong>
-              <p>{active.source_refs.care.smoke ? '批准后将使用专用测试坐席创建访客会话，发送测试消息、结束接待并退出。' : '未启用人工接待单会话检查。'} 独立站结果不能证明主站已接入。</p>
+              <strong>客服 {active.source_refs.care.scope?.v52 ? 'V5.2' : active.source_refs.care.scope?.v5 ? 'V5' : '专项'} · Test5</strong>
+              <p>{!active.source_refs.care.smoke || active.source_refs.care.scope?.activity === 'none'
+                ? '本轮不创建人工接待会话。'
+                : active.source_refs.care.scope?.activity === 'forms'
+                  ? '仅登录测试工作台并检查页面，不提交运营配置或新账号，不发起人工咨询。'
+                  : '批准后可能使用专用测试坐席创建访客会话、收发测试消息并结束接待。'} 独立站结果不能证明主站已接入。</p>
+              {active.source_refs.care.scope?.activity === 'translation' && <p>翻译专项会按用例使用独立访客或测试会员。核对来信、目标语、预览和实收，待语言复核的结果不计通过。</p>}
+              {active.source_refs.care.regression_focus && Object.keys(active.source_refs.care.regression_focus).length > 0 && (
+                <details><summary>漏检与冲突复核 · {Object.keys(active.source_refs.care.regression_focus).length} 项</summary>
+                  {Object.entries(active.source_refs.care.regression_focus).map(([id, focus]) => <p key={id}>{id} · {focus}</p>)}
+                </details>
+              )}
               {active.source_refs.care.scope?.exchange && <p>执行双向对话和恢复检查。{active.source_refs.care.scope.extended && '含多访客、跨标签、草稿切换和历史翻页。受控专项最多三人同时排队。'}{active.source_refs.care.scope.mobile && '实机会在独立测试页发送消息。'}</p>}
               {active.source_refs.care.scope?.resume && <p>已允许沿用空闲测试访客。排队、接待中或有草稿时停止，保留旧记录。</p>}
               {active.source_refs.care.scope?.member_write && <p>使用两个 Test5 测试会员验证登录、退出、换号和历史合并。</p>}
@@ -616,6 +626,9 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                   </div>
                   {it.source_trace?.care_id != null && <p>{it.preconditions} · {String(it.executable_spec?.instruction ?? '')}</p>}
                   {!!it.oracle?.checks?.length && <p className="break-words">验收检查 · {it.oracle.checks.join('、')}</p>}
+                  {it.source_trace?.care_id != null && active.source_refs?.care?.readiness?.[String(it.source_trace.care_id)] && (
+                    <p className="break-words">执行条件 · {active.source_refs.care.readiness[String(it.source_trace.care_id)].requires}</p>
+                  )}
                   <ExecutionEvidence item={it} />
                   {it.execution_mode === 'manual_only' && (
                     <ManualResult
@@ -809,6 +822,15 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
           {row.device && (
             <div className="my-2 space-y-1.5 text-xs">
               {row.business_outcome && <p>业务 {row.business_outcome} {row.session_outcome && ' · 会话 ' + row.session_outcome}</p>}
+              {row.device.attempted != null && <p>输入 {row.device.attempted} 字 · 保留 {row.device.retained} 字 · {row.device.warning ? '已提示' : '未观察到超限提示'}</p>}
+              {row.device.translation && (
+                <div className="space-y-1 rounded bg-muted/40 p-2">
+                  <p>{row.device.translation.member ? '会员手选' : '访客自动识别'} · 目标 {row.device.translation.language} · 识别结果 {row.device.translation.targets.join('、') || '未确认'}</p>
+                  <p>来信中译 · <bdi>{row.device.translation.incoming}</bdi></p>
+                  <p>回复预览 · <bdi>{row.device.translation.preview}</bdi></p>
+                  <p>实收匹配 {row.device.translation.delivered ?? '未取证'} · 刷新后匹配 {row.device.translation.reloaded ?? '未取证'}</p>
+                </div>
+              )}
               {row.device.requests?.map((r, n) => <p className="break-all" key={n}>{r.path} · {r.node} · {r.query_sport} · HTTP {r.status ?? '未取证'} · SHA-256 {r.sha256 ?? '缺失'}</p>)}
               {!row.device.requests && <p>{row.device.model} · 宽度 {row.device.width ?? '未知'} px · 可见区待加载图片 {row.device.pending_images ?? '未知'} · 已取消请求 {row.device.cancelled ?? '未知'}</p>}
               {row.diagnosis && <p>诊断 · {row.diagnosis.category} · {row.diagnosis.reason}</p>}

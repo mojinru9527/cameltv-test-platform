@@ -148,6 +148,8 @@ def collect(es, refs):
     scope = spec.get("scope")
     if not scope or scope["invalid"] or scope.get("plan_only"):
         return {**snapshot, "stop": "非 Test5 或旧版范围，请重新生成"}
+    if scope.get("plan_gap"):
+        return snapshot
     suffix = str(es.project_id)
     root = os.getenv("QA_CARE_ROOT_" + suffix, "")
     user = os.getenv("QA_CARE_USER_" + suffix, "")
@@ -171,12 +173,14 @@ def collect(es, refs):
                 with lease.open("x") as handle:
                     acquired = True
                     handle.write(f"{es.project_id}/{es.id}")
-                marker = smoke(Path(root), user, password, snapshot)
+                marker = True if scope.get("standalone") else smoke(Path(root), user, password, snapshot)
             except FileExistsError:
                 snapshot["reason"] = "专用坐席已占用或上次清理待核验"
             except Exception as exc:
                 snapshot["reason"] = f"单会话不完整，需核对清理 ({type(exc).__name__})"
         for client in clients:
+            if scope.get("standalone"):
+                continue
             try:
                 snapshot["visits"][client] = visit(client, es, scope.get("resume", False))
             except Exception as exc:

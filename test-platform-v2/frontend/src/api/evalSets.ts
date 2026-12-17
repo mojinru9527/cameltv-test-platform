@@ -27,6 +27,8 @@ export interface EvalItemRecord {
       diagnosis?: { category: string; reason: string; draft?: { title: string; steps: string[] } }
       business_outcome?: string; session_outcome?: string
       device?: {
+        translation?: { language: string; member: boolean; targets: string[]; incoming: string; preview: string; delivered?: number; reloaded?: number }
+        attempted?: number; retained?: number; warning?: boolean
         requests?: Array<{ path: string; status?: number; query_sport: string; node: string; sha256?: string; observed_ms?: number }>
         screenshots?: Record<string, string>; pending_hosts?: string[]
         model?: string; width?: number; pending_images?: number; match_links?: number
@@ -80,7 +82,10 @@ export interface EvalSetDetail {
   quality_score: number
   source_refs?: {
     source_clauses?: string[]
-    care?: { smoke: boolean; capability_gaps?: string[]; scope?: { extended: boolean; resume?: boolean; exchange: boolean; member_write: boolean; mobile: boolean }; rules: { id: string; topic: string; rule: string; boundary: string }[] }
+    care?: { smoke: boolean; capability_gaps?: string[]
+      readiness?: Record<string, { category?: string; requires: string }>
+      regression_focus?: Record<string, string>
+      scope?: { v52?: boolean; v5?: boolean; activity?: 'none' | 'forms' | 'translation' | 'journey'; extended: boolean; resume?: boolean; exchange: boolean; member_write: boolean; mobile: boolean }; rules: { id: string; topic: string; rule: string; boundary: string }[] }
     generation?: string
     required_stages?: string[]
     strategy?: {

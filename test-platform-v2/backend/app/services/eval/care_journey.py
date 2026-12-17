@@ -90,7 +90,7 @@ class Lab:
         self.events.append(f"{round(time.monotonic() - self.start, 2)}s {text}")
 
     def record(self, key, *, client=WEB, details=None, reason="", **facts):
-        if key not in self.spec["journey"]:
+        if key not in self.spec["journey"] or client not in self.spec.get("targets", {}).get(key, [client]):
             return
         checks = [check(k, v[0], v[1]) if isinstance(v, tuple) else check(k, v, True) for k, v in facts.items()]
         if not checks:
@@ -100,12 +100,16 @@ class Lab:
         from app.services.eval.care_contract import binding
 
         device["binding"] = binding(key, client, self.tag, self.snapshot["batch"])
-        if self.rows.get((key, client), {}).get("outcome") != "FAIL":
-            self.rows[key, client] = result(client, checks, device, reason)
+        prior = self.rows.get((key, client), {})
+        if prior.get("outcome") != "FAIL":
+            row = result(client, checks, device, reason)
+            if prior.get("reason") and row["outcome"] == "BLOCKED" and not reason:
+                row.update(reason=prior["reason"], gap=prior.get("gap", "CAPABILITY_GAP"))
+            self.rows[key, client] = row
 
     def missing(self, keys, reason, category="CAPABILITY_GAP", client=WEB):
         for key in keys.split():
-            if key in self.spec["journey"]:
+            if key in self.spec["journey"] and client in self.spec.get("targets", {}).get(key, [client]):
                 self.rows.setdefault((key, client), gap(client, category, reason))
 
     async def attempt(self, keys, fn, client=WEB):
@@ -129,7 +133,7 @@ class Lab:
         if not page.url.startswith(PORTAL + "staff/"):
             raise ValueError("origin")
         account = page.locator("input").first
-        if self.scope["extended"]:
+        if self.scope["extended"] and not self.scope.get("standalone"):
             await page.locator("button[type=submit]").first.click()
             await asyncio.sleep(0.2)
             flags = await page.locator("input").evaluate_all(
@@ -261,9 +265,9 @@ class Lab:
                     and ("CARE-E2E" in self.spec["journey"] or self.scope["full"])
                 ):
                     await self.attempt(
-                        " ".join(
-                            k for k in self.spec["journey"] if not k.startswith(("HOST", "MEM", "LINK", "CARE-HOST"))
-                        ),
+                        "CARE-E2E OPEN-01 OPEN-03 OPEN-04 OPEN-05 WAIT-01 WAIT-02 WAIT-03 WAIT-04 WAIT-05 WAIT-06 "
+                        "WAIT-08 FLOW-01 FLOW-02 FLOW-03 REST-02 REST-03 REST-04 REST-06 DESK-03 DESK-04 DESK-05 "
+                        "DESK-06 IM-03 OPS-01 OPS-02 OPEN-02 REST-05",
                         lambda: dialogue(self),
                     )
                 if self.opened:
@@ -275,6 +279,10 @@ class Lab:
                     from app.services.eval.care_retest import exercise
 
                     await exercise(self, user, pw)
+                    if self.scope["smoke"] and not self.opened and not self.snapshot.get("unsafe"):
+                        from app.services.eval.care_admin import forms
+
+                        await forms(self)
                 if (
                     user
                     and self.scope["controlled"]
@@ -290,7 +298,11 @@ class Lab:
                     if "RBA-01" in self.spec["journey"]:
                         await self.attempt("RBA-01", lambda: navigation(self))
                     await seats(self)
-                if WEB in self.clients and self.scope["host"] and not self.opened:
+                if WEB in self.clients and self.scope["host"] and not self.opened and not self.snapshot.get("unsafe"):
+                    from app.services.eval.care_host_checks import host
+
+                    if user and self.scope["member_write"]:
+                        await host(self, pwlib)
                     await self.attempt(
                         "CARE-HOST " + " ".join(k for k in self.spec["journey"] if k.startswith("MEM")),
                         lambda: members(self),
@@ -298,8 +310,35 @@ class Lab:
                 if self.opened and not self.snapshot.get("unsafe"):
                     await self.finish_guests()
                 for client in CHANNELS[2:]:
-                    if client in self.clients and self.scope["mobile"] and not self.opened:
+                    if (
+                        client in self.clients
+                        and self.scope["mobile"]
+                        and not self.opened
+                        and not self.snapshot.get("unsafe")
+                    ):
                         await self.attempt("CARE-E2E CARE-HOST", lambda c=client: mobile(self, c), client)
+                if (
+                    WEB in self.clients
+                    and user
+                    and self.scope["smoke"]
+                    and not self.opened
+                    and not self.snapshot.get("unsafe")
+                ):
+                    from app.services.eval.care_translate import translations
+
+                    await translations(self)
             finally:
                 await self.cleanup()
                 await self.browser.close()
+
+
+async def settled(read, expected, limit=12):
+    """Observe delivery across render ticks without retrying a send."""
+    last = None
+    for _ in range(limit):
+        current = await read()
+        if current is not None and expected in current and current == last:
+            return current
+        last = current
+        await asyncio.sleep(0.35)
+    return last

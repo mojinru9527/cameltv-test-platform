@@ -8,7 +8,58 @@ from app.services.eval.care_chat import queue, active
 from app.services.eval.care import PORTAL
 from app.services.eval.care_retest import DIALOG
 
-KEYS = "NEXT-01 NEXT-02 SEAT-04"
+MEMBERS = {"SEAT-14", "MC-14", "MC-16", "MC-23"}
+KEYS = "NEXT-01 NEXT-02 SEAT-04 ARC-03 RBA-02 RBA-04 TR-23 " + " ".join(sorted(MEMBERS))
+
+
+async def history(lab, key, tag, winner, recipient):
+    from app.services.eval.care_journey import ledger
+
+    page = await lab.staff.context.new_page()
+    page.set_default_timeout(6500)
+    try:
+        await page.goto(PORTAL + "staff/history/", wait_until="domcontentloaded")
+        rows = page.locator("tbody tr").filter(has_text=key)
+        await rows.first.wait_for()
+        count = await rows.count()
+        ender = recipient or winner
+        ended = ender.lower() in (await rows.first.inner_text()).lower()
+        await rows.first.get_by_text("查看记录").click()
+        await page.locator("article").first.wait_for()
+        await asyncio.sleep(0.65)
+        words = await messages(page)
+        if tag + "-winner" not in words:
+            raise ValueError("unbound archive")
+        if recipient:
+            authors = []
+            for suffix, name in [("-winner", winner), ("-next", recipient)]:
+                line = page.locator("article").filter(has_text=tag + suffix).first
+                authors.append(name.lower() in (await line.inner_text()).lower())
+            lab.record(
+                "ARC-03",
+                结束人正确=ended,
+                双作者可追溯=all(authors),
+                原文顺序=ledger(words, [tag + "-winner", tag + "-during", tag + "-next"]),
+                单轮=count == 1,
+                details={"authors_matched": authors, "archive_rows": count},
+            )
+        return count == 1 and words.count(tag + "-winner") == 1
+    finally:
+        await page.close()
+
+
+async def can_reply(role):
+    box = field(role.panel)
+    return await box.is_visible() and await box.is_editable()
+
+
+async def mine(role, key):
+    tab = role.staff.get_by_text(re.compile(r"^我的(?:接待)?\s*\d*$")).first
+    await tab.click()
+    await asyncio.sleep(0.5)
+    return await role.staff.get_by_text(key, exact=True).evaluate_all(
+        "es=>es.filter(e=>!e.closest('.agent-chat,aside.user-info')).length"
+    )
 
 
 async def seats(lab):
@@ -32,6 +83,22 @@ async def seats(lab):
             actors.append(role)
             await role.login(name, pwd)
         a, b = actors
+        menus = [await r.staff.locator("aside.staff-sidebar a:visible").all_inner_texts() for r in actors]
+        lab.record(
+            "RBA-02",
+            四菜单可用=all(
+                all(any(k in t for t in menu) for k in ("在线访客", "会话", "已结束会话", "数据统计")) for menu in menus
+            ),
+            无管理入口=not any(k in t for menu in menus for t in menu for k in ("账号管理", "运营设置")),
+        )
+        if chosen & MEMBERS and lab.scope.get("member_write"):
+            from app.services.eval.care_host_checks import paired_members
+
+            await lab.attempt(" ".join(sorted(MEMBERS)), lambda: paired_members(lab, a, b))
+        if "TR-23" in chosen and not lab.snapshot.get("unsafe") and not (a.opened or b.opened):
+            await lab.attempt("TR-23", lambda: delayed_translation(lab, a, b, accounts[1][0]))
+        if chosen <= (MEMBERS | {"RBA-02", "TR-23"}) or lab.snapshot.get("unsafe") or a.opened or b.opened:
+            return
         x = lab.tag + "-seats"
         visitor = await guest(lab.browser)
         await send(visitor, x)
@@ -43,25 +110,38 @@ async def seats(lab):
         controls = [button(r.staff, "接手会话").first for r in actors]
         if not all([await btn.is_enabled() for btn in controls]):
             raise ValueError("cannot compete")
-        await asyncio.gather(*(btn.click(timeout=2000) for btn in controls), return_exceptions=True)
+        clicks = await asyncio.gather(*(btn.click(timeout=2000) for btn in controls), return_exceptions=True)
+        raced = True if all(v is None for v in clicks) else None
         await asyncio.sleep(1)
         owners = [r for r in actors if await button(r.staff, "结束接待").first.is_visible()]
         if len(owners) != 1:
-            lab.record("NEXT-01", 同时抢接=True, 唯一归属=False, 独占回复=None)
+            lab.record("NEXT-01", 同时抢接=raced, 唯一归属=False, 独占回复=None)
             return
         owner = owners[0]
         other = b if owner is a else a
         other.opened.clear()
         await owner.say(x, x + "-winner")
-        lab.record(
-            "NEXT-01",
-            同时抢接=True,
-            唯一归属=await active(visitor),
-            独占回复=(await messages(visitor)).count(x + "-winner") == 1 and not await field(other.panel).is_editable()
-            if await field(other.panel).count()
-            else (await messages(visitor)).count(x + "-winner") == 1,
+        winner = accounts[actors.index(owner)][0]
+        recipient = None
+        occupied = await active(visitor)
+        exclusive = (await messages(visitor)).count(x + "-winner") == 1 and not await can_reply(other)
+        denied = not any(
+            [
+                await button(other.staff, n).first.is_visible() and await button(other.staff, n).first.is_enabled()
+                for n in ("结束接待", "转接", "登记成交")
+            ]
         )
-        if chosen - {"NEXT-01"}:
+        labelled = bool(
+            re.search(
+                r"已被|他人|其他客服|正在接待|只读|已接手|" + re.escape(winner), await other.panel.inner_text(), re.I
+            )
+        )
+        lab.record(
+            "RBA-04", 归属不变=await button(owner.staff, "结束接待").first.is_visible(), 非本人无权=exclusive and denied
+        )
+        if chosen & {"NEXT-02", "SEAT-04", "ARC-03"}:
+            recipient = accounts[actors.index(other)][0]
+            baseline = await visitor.locator("body").inner_text()
             previous = owner.staff
             owner.staff = await previous.context.new_page()
             owner.staff.set_default_timeout(4800)
@@ -69,31 +149,7 @@ async def seats(lab):
             await owner.pick(x)
             old = previous.locator("section.agent-chat:visible").first
             await field(old).fill(x + "-old")
-            await owner.guard(x)
-            await button(owner.staff, "转接").first.click()
-            dlg = owner.staff.locator(DIALOG).first
-            label = dlg.locator("label").filter(has_text=accounts[actors.index(other)][0])
-            await label.wait_for()
-            lab.note("转接目标已匹配")
-            await label.click()
-            if not await label.locator("input").is_checked():
-                raise RuntimeError("recipient mismatch")
-            # The dialog can change its accessible name to include the selected operator.
-            confirm = dlg.get_by_role("button", name=re.compile(r"^(?:确[认定].*转接|转接给|转给|转接$|确认$|确定$)"))
-            if not await confirm.count():
-                confirm = dlg.locator("button[type=submit]:visible")
-            if await confirm.count() != 1 or not await confirm.is_enabled():
-                lab.note("确认操作不可唯一识别")
-                labels = await dlg.locator("button:visible").all_inner_texts()
-                lab.note("可见操作 " + str([re.sub("[^确认定转接取消给交移发送]", "", v) for v in labels]))
-                raise RuntimeError("ambiguous transfer")
-            await confirm.wait_for()
-            lab.note("转接确认按钮就绪")
-            await owner.guard(x)
-            # The confirmation belongs to the selected operator. Do not retry a transfer.
-            await confirm.focus()
-            if not await label.locator("input").is_checked():
-                raise RuntimeError("recipient changed")
+            confirm = await transfer_button(lab, owner, x, recipient)
             await asyncio.gather(confirm.click(), send(visitor, x + "-during"))
             await asyncio.sleep(1)
             lab.note("已提交转接与来信")
@@ -105,26 +161,49 @@ async def seats(lab):
             owner.opened.clear()
             await other.say(x, x + "-next")
             delivered = (await messages(visitor)).count(x + "-next") == 1
-            lab.record(
-                "NEXT-02",
-                真实转接=not await button(owner.staff, "结束接待").first.is_visible(),
-                来信一次=(await messages(other.panel)).count(x + "-during") == 1,
-                乙接手回复=delivered,
-            )
+            current = await visitor.locator("body").inner_text()
+            visible = any(current.count(w) > baseline.count(w) for w in ("转接", "转交", "更换客服", recipient))
+            real = not await button(owner.staff, "结束接待").first.is_visible()
+            during = (await messages(other.panel)).count(x + "-during") == 1
+            lost = not await can_reply(owner)
             if await field(old).is_visible() and await field(old).is_editable() and x in await old.inner_text():
                 if await field(old).input_value() == x + "-old":
                     await field(old).press("Enter")
                     await asyncio.sleep(0.9)
+            stale_safe = x + "-old" not in await messages(visitor) and x + "-old" not in await messages(other.panel)
             lab.record(
-                "SEAT-04",
-                旧页禁止发送=x + "-old" not in await messages(visitor)
-                and x + "-old" not in await messages(other.panel),
-                新坐席有效=delivered,
+                "NEXT-02",
+                真实转接=real,
+                来信一次=during,
+                乙接手回复=delivered,
+                访客可辨=visible,
+                甲失去回复权=lost and stale_safe,
             )
+
+            async def membership():
+                before, after = await asyncio.gather(mine(owner, key), mine(other, key))
+                lab.record(
+                    "SEAT-04", 旧页禁止发送=stale_safe, 新坐席有效=delivered, 原人移出=before == 0, 新人唯一=after == 1
+                )
+
+            await lab.attempt("SEAT-04", membership)
+            await other.pick(x)
             owner = other
         await owner.end(x)
         lab.opened.pop(x)
         await visitor.context.close()
+        from app.services.eval.care_matrix import assess
+
+        archived = None
+        try:
+            archived = await history(lab, key, x, winner, recipient)
+        except Exception as exc:
+            lab.missing("ARC-03", issue(exc))
+        assess(
+            lab,
+            "NEXT-01",
+            dict(同时抢接=raced, 唯一归属=occupied, 独占回复=exclusive, 失败方明确=labelled, 单轮归档=archived),
+        )
     except Exception as exc:
         lab.missing(KEYS, issue(exc))
     finally:
@@ -187,3 +266,99 @@ async def navigation(lab):
         )
     finally:
         await page.close()
+
+
+async def transfer_button(lab, owner, x, recipient):
+    await owner.guard(x)
+    await button(owner.staff, "转接").first.click()
+    dlg = owner.staff.locator(DIALOG).first
+    label = dlg.locator("label").filter(has_text=recipient)
+    await label.wait_for()
+    lab.note("转接目标已匹配")
+    await label.click()
+    if not await label.locator("input").is_checked():
+        raise RuntimeError("recipient mismatch")
+    # The dialog can change its accessible name to include the selected operator.
+    confirm = dlg.get_by_role("button", name=re.compile(r"^(?:确[认定].*转接|转接给|转给|转接$|确认$|确定$)"))
+    if not await confirm.count():
+        confirm = dlg.locator("button[type=submit]:visible")
+    if await confirm.count() != 1 or not await confirm.is_enabled():
+        lab.note("确认操作不可唯一识别")
+        labels = await dlg.locator("button:visible").all_inner_texts()
+        lab.note("可见操作 " + str([re.sub("[^确认定转接取消给交移发送]", "", v) for v in labels]))
+        raise RuntimeError("ambiguous transfer")
+    await confirm.wait_for()
+    lab.note("转接确认按钮就绪")
+    await owner.guard(x)
+    # The confirmation belongs to the selected operator. Do not retry a transfer.
+    await confirm.focus()
+    if not await label.locator("input").is_checked():
+        raise RuntimeError("recipient changed")
+    return confirm
+
+
+async def delayed_translation(lab, a, b, recipient):
+    from app.services.eval.care_retest import accept
+    from app.services.eval.care_translate import PAIRS
+    from app.services.eval.care_translation_flows import translate, preview, confirm
+    from app.services.eval.care_matrix import assess
+
+    tag = lab.tag + "-TR-23"
+    original = PAIRS["TR-10"][2]
+    extra = "Saya masih di sini."
+    visitor = await guest(lab.browser)
+    release = asyncio.Event()
+    pending = asyncio.Event()
+    finished = asyncio.Event()
+    pattern = re.compile("/translat")
+
+    async def delay(route):
+        response = await route.fetch()
+        pending.set()
+        await asyncio.wait_for(release.wait(), timeout=30)
+        await route.fulfill(response=response)
+        finished.set()
+
+    try:
+        await accept(a, visitor, tag)
+        await send(visitor, original)
+        await a.staff.route(pattern, delay, times=1)
+        await a.panel.locator("article").filter(has_text=original).last.get_by_text("翻译", exact=True).click()
+        await asyncio.wait_for(pending.wait(), timeout=15)
+        trigger = await transfer_button(lab, a, tag, recipient)
+        await trigger.click()
+        await send(visitor, extra)
+        b.opened[tag] = a.opened[tag]
+        await b.pick(tag)
+        if not await button(b.staff, "结束接待").first.is_visible():
+            raise ValueError("unverified transfer")
+        a.opened.pop(tag)
+        release.set()
+        await asyncio.wait_for(finished.wait(), timeout=5)
+        zh = await translate(b, tag, extra)
+        out = await preview(b, tag, "我已接手，请保持窗口开启。", "印度尼西亚语")
+        await confirm(b, tag, out)
+        rows = await messages(visitor)
+        assess(
+            lab,
+            "TR-23",
+            dict(
+                转接前在途=True,
+                乙可译=original in await messages(b.panel)
+                and bool(zh)
+                and extra in rows
+                and rows[rows.index(extra) :] == [extra, out],
+                甲无权=not await can_reply(a),
+            ),
+            dict(incoming=zh, preview=out),
+            "需复核印尼语语义及归档作者",
+            "NEEDS_REVIEW",
+        )
+    finally:
+        release.set()
+        await a.staff.unroute(pattern, delay)
+        for role in b, a:
+            await role.finish_guests()
+            if role.opened:
+                lab.snapshot["unsafe"] = True
+        await visitor.context.close()

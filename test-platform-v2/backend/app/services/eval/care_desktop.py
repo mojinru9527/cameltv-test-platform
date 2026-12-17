@@ -118,7 +118,8 @@ async def desktop(es, receipts, marker, user, password, keys):
                         await page.wait_for_timeout(650)
                         if key == "OPEN-07":
                             await page.set_viewport_size({"width": 390, "height": 844})
-                        checks = await exercise(page, key)
+                        details = {}
+                        checks = await exercise(page, key, details)
                         if key == "OPEN-07":
                             for attempt in range(2, 5):
                                 # Repeat in a new visitor context. Keep any intermittent failure.
@@ -135,7 +136,9 @@ async def desktop(es, receipts, marker, user, password, keys):
                                     checks.append(observation)
                         shots = store_screenshots(es.project_id, es.id, {"screenshot_png": await page.screenshot()})
                         checks.append(check("截图", True if shots else None, True))
-                        receipts[key] = result(WEB, checks, {"screenshots": shots, "model": "Desktop Chromium"})
+                        receipts[key] = result(
+                            WEB, checks, {"screenshots": shots, "model": "Desktop Chromium", **details}
+                        )
                     finally:
                         await context.close()
                 except Exception as exc:
@@ -149,7 +152,7 @@ async def desktop(es, receipts, marker, user, password, keys):
             await browser.close()
 
 
-async def exercise(page, key):
+async def exercise(page, key, details=None):
     if key == "AUTH-03":
         field = page.locator("input").nth(1)
         await field.fill("sample-123")
@@ -228,16 +231,42 @@ async def exercise(page, key):
                 continue
             await page.locator("button:visible").first.click()
             await page.locator("button:visible").filter(has_text=lang).last.click()
-            await page.wait_for_timeout(350)
-            overflow = await page.evaluate("""() => [...document.querySelectorAll("button,textarea")].filter(b=>{
-                const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&
-                  (r.left < -1||r.right>innerWidth+1||b.scrollWidth>b.clientWidth+2)
-            }).length""")
-            checks.append(check(f"{lang} {width}px 越界控件数", overflow, 0))
-            if not overflow:
-                visible = await page.evaluate("""() =>
-                   [...document.querySelectorAll('.transcript, .chat-bubble,textarea')]
-                   .filter(e=>e.clientWidth>0).every(e=>e.scrollWidth<=e.clientWidth+2)
-                   &&document.documentElement.scrollWidth<=innerWidth+1""")
-                checks.append(check(f"{lang} {width}px 正文布局", visible, True))
+            await page.evaluate("document.fonts.ready")
+            await page.wait_for_timeout(650)
+            await page.locator("button:visible").first.click()
+            selected = page.locator('[aria-checked="true"]:visible').filter(has_text=lang)
+            confirmed = await selected.count() == 1
+            await page.keyboard.press("Escape")
+            await page.wait_for_timeout(250)
+            metrics = await page.evaluate("""() => {
+                const visible = s=>[...document.querySelectorAll(s)].filter(e=>{
+                    const r=e.getBoundingClientRect();return r.width>0&&r.height>0
+                });
+                const controls = visible("button,textarea");
+                const content = visible(".transcript,.chat-bubble,textarea");
+                const actions=visible(".chat-controls > button.btn-primary");
+                const questions=visible("button.btn-secondary");
+                const edge=e=>e?Number(e.getBoundingClientRect().right.toFixed(2)):null;
+                return {width:innerWidth,input:visible("textarea").length,
+                    dpr:devicePixelRatio,scale:window.visualViewport?.scale,language:document.documentElement.lang,
+                    hand:edge(actions[0]),faq:edge(questions.at(-1)),count:questions.length,
+                    rightmost:Math.max(...controls.map(e=>edge(e))),
+                    body:content.length>1&&content.every(e=>e.scrollWidth<=e.clientWidth+1)
+                      &&document.documentElement.scrollWidth<=innerWidth+1,
+                    overflow:controls.filter(e=>{
+                      const r=e.getBoundingClientRect();
+                      return r.left< -0.5||r.right>innerWidth+.5||e.scrollWidth>e.clientWidth+1
+                    }).length}
+            }""")
+            if details is not None:
+                details.setdefault("layout_samples", []).append(dict(requested=lang, selected=confirmed, **metrics))
+            bound = (
+                confirmed
+                and metrics["width"] == width
+                and metrics["input"] == 1
+                and metrics["count"] >= 3
+                and metrics["hand"] is not None
+            )
+            checks.append(check(f"{lang} {width}px 越界控件数", metrics["overflow"] if bound else None, 0))
+            checks.append(check(f"{lang} {width}px 正文布局", metrics["body"] if bound else None, True))
     return checks
