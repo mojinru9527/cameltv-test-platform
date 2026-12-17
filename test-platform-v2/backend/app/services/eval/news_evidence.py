@@ -142,6 +142,7 @@ def record(snapshot: dict, client: str, spec: dict) -> dict:
     source = snapshot["api"]
     stage = spec["stage"]
     titles = stage == "titles"
+    forbid = spec.get("forbid_placeholder", True)
     phases = [x for x in spec["stages"] if x in SPORTS] if titles else [stage]
     checks: list[dict] = []
     details: dict[str, Any] = {"news": []}
@@ -202,7 +203,12 @@ def record(snapshot: dict, client: str, spec: dict) -> dict:
         if api:
             rules = _api_checks(ref, phase, spec["node"])
             if titles:
-                rules.append(_title_check(rows))
+                values = [r.get("title") for r in rows]
+                rules.append(evidence.check("接口标题完整", True if values and all(
+                    isinstance(v, str) and v.strip() for v in values
+                ) else None, True))
+                if forbid:
+                    rules.append(_title_check(rows))
             if phase == "returned":
                 rules.append(evaluate("readback_consistent", _ids(ref), _ids(source.get("initial", {}))))
             news = dict(
@@ -222,24 +228,32 @@ def record(snapshot: dict, client: str, spec: dict) -> dict:
                 rules.append(evaluate("state_transition_valid", states, list(SPORTS.values())))
             if titles:
                 actual = [" ".join(t.split()) for t in view.get("titles", [])]
-                expected = {
-                    r["id"]: " ".join(r["title"].split())
-                    for part in ("aggregate", "initial", "switched", "returned")
-                    for r in source.get(part, {}).get("rows", [])
-                }
+                expected: dict[str, str | None] = {}
+                for part in ("aggregate", "initial", "switched", "returned"):
+                    for row in source.get(part, {}).get("rows", []):
+                        key, value = row["id"], " ".join(row["title"].split())
+                        expected[key] = value if expected.get(key, value) == value else None
+                reference = [expected.get(i) for i in news["ids"]]
+                if actual and len(actual) == len(reference) and all(reference) and all(actual):
+                    pairs = list(zip(news["ids"], actual, reference, strict=True))
+                    news["shared_placeholders"] = [i for i, a, b in pairs if a == b and PLACEHOLDER.search(a)]
+                    news["title_mismatches"] = [i for i, a, b in pairs if a != b]
+                if forbid:
+                    rules.append(evaluate("no_placeholder_content", actual))
+                    rules.append(evidence.check("占位标题数", len(news["placeholders"]) if news["ids"] else None, 0))
                 rules = [a for a in rules if a["check"] not in ("跨球类稿件数", "页面与接口稿件顺序")]
                 rules.extend(
                     [
-                        evaluate("no_placeholder_content", actual),
-                        evidence.check("占位标题数", len(news["placeholders"]) if news["ids"] else None, 0),
                         evaluate(
                             "list_order_equals",
                             actual,
-                            [expected.get(i) for i in news["ids"]],
+                            reference,
                             label="稿件标题与接口一致",
                         ),
                     ]
                 )
+        if titles and api and news["placeholders"]:
+            news["shared_placeholders"] = news["placeholders"]
         news["aggregate_match"] = bool(news["ids"] and news["ids"] == _ids(source.get("aggregate", {})))
         news["status"] = evidence.aggregate([a["status"] for a in rules])
         details["news"].append(news)

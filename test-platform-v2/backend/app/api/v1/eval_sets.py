@@ -33,6 +33,10 @@ class EvalSetGenerateIn(BaseModel):
     scope_profile: str = Field(default="standard", pattern=r"^(lite|standard|full|mobile_h5)$")
     target_clients: list[str] | None = None
     use_ai: bool = True
+    git_base: str | None = Field(default=None, pattern=r"^[a-fA-F0-9]{40}$")
+    git_head: str | None = Field(default=None, pattern=r"^[a-fA-F0-9]{40}$")
+    openapi_before: dict[str, Any] | None = None
+    openapi_after: dict[str, Any] | None = None
 
 
 class EvalItemUpdateIn(BaseModel):
@@ -105,6 +109,10 @@ def generate_eval_set(body: EvalSetGenerateIn, current: CurrentUser = Depends(_e
             target_clients=body.target_clients,
             user_id=current.user.id,
             use_ai=body.use_ai,
+            git_base=body.git_base,
+            git_head=body.git_head,
+            openapi_before=body.openapi_before,
+            openapi_after=body.openapi_after,
         )
         detail = eval_service.serialize_eval_set_detail(db, es)
     except ValueError as exc:
