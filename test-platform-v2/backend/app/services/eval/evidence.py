@@ -41,6 +41,9 @@ def metrics(obs: dict) -> dict[str, Any]:
         "horizontal_overflow": layout.get("horizontal_overflow"),
         "broken_images": layout.get("broken_image_count"),
         "video_errors": layout.get("video_error_count"),
+        "viewport_cover": layout.get("viewport_cover"),
+        "nav_visible": layout.get("nav_visible"),
+        "missing_stylesheets": layout.get("missing_stylesheets"),
     }
 
 
@@ -113,6 +116,12 @@ def probe_result(client: str, obs: dict, oracle: dict) -> dict:
         check("请求失败数", facts["failed_requests"], 0),
         check("控制台错误数", facts["console_errors"], 0),
     ]
+    layout = obs.get("mobile_checks") or {}
+    if "missing_stylesheets" in layout:
+        checks.append(check("样式表缺失", facts["missing_stylesheets"], 0))
+    if "pending_visible_images" in layout:
+        pending = layout["pending_visible_images"]
+        checks.append(check("可见图片待加载数", 0 if pending == 0 else None, 0))
     checks.extend(compare(oracle, [facts], []))
     if not oracle.get("checks") and not oracle.get("assertions"):
         checks.append(check("缺少可执行的业务断言", None, True))

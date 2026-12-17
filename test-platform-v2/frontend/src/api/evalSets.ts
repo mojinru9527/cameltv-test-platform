@@ -24,6 +24,16 @@ export interface EvalItemRecord {
     history?: Array<{ user_id?: number; recorded_at?: string; outcome: string; note?: string }>
     records?: Array<{
       client: string; run_id?: string; outcome?: string; reason?: string
+      device?: {
+        screenshots?: Record<string, string>; pending_hosts?: string[]
+        model?: string; width?: number; pending_images?: number; match_links?: number
+        errors?: string[]; cancelled?: number; reference_error?: string
+        resources?: Array<{ type?: string; url?: string; status?: number; reason?: string }>
+        news?: Array<{
+          phase: 'initial' | 'switched' | 'returned'; status: string; ids: string[]; expected_ids: string[]
+          mixed: string[]; placeholders: string[]; aggregate_match: boolean
+        }>
+      }
       assertions?: Array<{ check: string; expected: unknown; actual: unknown; status: string }>
     }>
   }
@@ -107,7 +117,7 @@ export function generateEvalSet(payload: {
   title?: string
   requirement_text: string
   target_version?: string
-  scope_profile?: 'lite' | 'standard' | 'full'
+  scope_profile?: 'lite' | 'standard' | 'full' | 'mobile_h5'
   target_clients?: string[]
   use_ai?: boolean
 }): Promise<EvalSetDetail> {
@@ -203,4 +213,9 @@ export function applyKnowledgePatch(
   decision: 'apply' | 'reject' = 'apply',
 ): Promise<{ patch: KnowledgePatchRecord; kb_result: unknown; retest_eval_set_id?: number | null }> {
   return client.post(`/knowledge/patches/${patchId}/apply`, { decision })
+}
+
+
+export function getEvalScreenshot(setId: number, digest: string): Promise<Blob> {
+  return client.get('/eval-sets/' + setId + '/screenshots/' + digest, { responseType: 'blob' })
 }

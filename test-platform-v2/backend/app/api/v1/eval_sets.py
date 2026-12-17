@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -30,7 +30,7 @@ class EvalSetGenerateIn(BaseModel):
     lanhu_job_id: int | None = None
     version_task_id: int | None = None
     target_version: str = Field(default="", max_length=64)
-    scope_profile: str = Field(default="standard", pattern=r"^(lite|standard|full)$")
+    scope_profile: str = Field(default="standard", pattern=r"^(lite|standard|full|mobile_h5)$")
     target_clients: list[str] | None = None
     use_ai: bool = True
 
@@ -317,3 +317,15 @@ def apply_kb_patch(
 
         embed_pending_chunks_in_new_session(current.project_id or 0, source_id=kb_result["source_id"])
     return R.ok(res)
+
+
+@router.get("/eval-sets/{eval_set_id}/screenshots/{digest}", response_class=Response, summary="读取本项目评测截图")
+def get_eval_screenshot(
+    eval_set_id: int, digest: str, current: CurrentUser = Depends(_read), db: Session = Depends(get_db)
+):
+    from app.services.eval.mobile_h5 import get_screenshot
+
+    image = get_screenshot(db, current.project_id or 0, eval_set_id, digest)
+    if image is None:
+        raise HTTPException(status_code=404, detail="截图不存在或校验失败")
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, no-store"})

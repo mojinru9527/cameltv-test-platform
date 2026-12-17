@@ -24,6 +24,7 @@ import {
   createRetest,
   generateEvalSet,
   getEvalSetDetail,
+  getEvalScreenshot,
   listEvalSets,
   recordManualOutcome,
   type ManualOutcome,
@@ -88,8 +89,8 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     void loadHistory(true)
   }, [loadHistory])
 
-  const handleGenerate = async () => {
-    if (reqText.trim().length < 4) {
+  const handleGenerate = async (mobile = false) => {
+    if (!mobile && reqText.trim().length < 4) {
       toast.error('请先粘贴或输入本次新需求描述')
       return
     }
@@ -97,13 +98,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     try {
       const created = await generateEvalSet({
         pack_slug: packSlug || 'cameltv-sports',
-        requirement_text: reqText.trim(),
+        requirement_text: mobile ? '' : reqText.trim(),
         target_version: targetVersion.trim(),
-        scope_profile: scopeProfile,
-        target_clients: ['api', ...selectedClients],
+        scope_profile: mobile ? 'mobile_h5' : scopeProfile,
+        target_clients: mobile ? ['android_real_chrome', 'ios_real_safari'] : ['api', ...selectedClients],
+        use_ai: !mobile,
       })
       setActive(created)
-      toast.success(`已生成 7 维评测集 #${created.id}（自检质量分 ${created.quality_score}）`)
+      toast.success(`已生成 ${mobile ? '双端 H5' : '7 维'}评测集 #${created.id}（自检质量分 ${created.quality_score}）`)
       const list = await listEvalSets(15)
       setHistory(list)
     } catch (err) {
@@ -147,7 +149,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
     if (!active) return
     setDispatching(true)
     try {
-      const targets = active.status === 'approved_frozen' ? [] : selectedClients
+      const targets = active.status === 'approved_frozen' || active.scope_profile === 'mobile_h5' ? [] : selectedClients
       const updated = await approveAndDispatchEvalSet(active.id, {
         async_mode: true,
         client_override: targets.length === 1 && targets[0] !== 'desktop_chromium' ? targets[0] : undefined,
@@ -251,6 +253,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   }
 
   const qualityReady = active && active.quality_score >= 80 && !active.quality_breakdown?.missing_ac_ids?.length
+  const editablePlan = active?.status === 'in_review' && active.scope_profile !== 'mobile_h5'
   const activeItems = (active?.items || []).filter((it) => it.review_action !== 'deleted')
 
   return (
@@ -306,6 +309,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
             </Button>
           </div>
 
+          {canExecute && (!packSlug || packSlug === 'cameltv-sports') && (
+            <div className="flex flex-wrap items-center gap-2 border-t pt-2 text-xs text-muted-foreground">
+              <Button type="button" size="sm" variant="outline" onClick={() => void handleGenerate(true)} disabled={generating || dispatching}>
+                生成双端 H5 验收集
+              </Button>
+              <span>Test5 · Android Chrome 和 iPhone Safari · 足球首页、篮球页、资讯首次加载与切换。生成后需审核派发。</span>
+            </div>
+          )}
           {history.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-muted-foreground">最近评测集：</span>
@@ -365,7 +376,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     状态：{active.status} · 档位：{active.scope_profile} · 有效条目：{activeItems.length}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {active.status === 'in_review' && (
+                    {editablePlan && (
                       <Button type="button" size="sm" variant="outline" onClick={() => setShowAddForm((v) => !v)}>
                         <Plus className="h-3.5 w-3.5 mr-1" />
                         手补评测项
@@ -397,7 +408,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
             </div>
 
             {/* Manual Add Item Form */}
-            {showAddForm && active.status === 'in_review' && (
+            {showAddForm && editablePlan && (
               <div className="rounded-md border border-primary p-3 space-y-2 bg-muted/20 text-xs">
                 <div className="font-semibold">人工补充遗漏评测项（可同步沉淀进知识库）</div>
                 <div className="flex flex-wrap gap-2">
@@ -477,7 +488,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                       <Badge variant={it.execution_outcome === 'PASS' ? 'default' : it.execution_outcome === 'FAIL' ? 'destructive' : 'outline'} className="text-[10px]">
                         {it.execution_outcome}
                       </Badge>
-                      {active.status === 'in_review' && (
+                      {editablePlan && (
                         <Button
                           type="button"
                           size="sm"
@@ -488,7 +499,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                           移除并废止旧知识
                         </Button>
                       )}
-                      {canExecute && active.status === 'in_review' && it.execution_mode !== 'manual_only' && (
+                      {canExecute && editablePlan && it.execution_mode !== 'manual_only' && (
                         <Button type="button" size="sm" variant="outline" onClick={() => {
                           void updateEvalItem(active.id, it.id, { execution_mode: 'manual_only', review_note: '审核转为人工核验' })
                             .then(setActive).catch(() => toast.error('转人工失败，请刷新后重试'))
@@ -625,6 +636,21 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
   )
 }
 
+async function downloadShot(setId: number, digest: string) {
+  try {
+    const blob = await getEvalScreenshot(setId, digest)
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = digest + '.png'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch {
+    toast.error('评测截图下载失败，请核对权限与文件完整性')
+  }
+}
+
+const shotLabels: Record<string, string> = { initial: '首屏', switched: '切换后', returned: '切回后' }
+
 function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
   const { records = [], history = [] } = item.execution_summary ?? {}
   return (
@@ -634,6 +660,34 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
           <summary className="cursor-pointer">
             {row.client} · {row.outcome ?? '待核验'} {row.reason} {row.run_id && ' · Run ' + row.run_id}
           </summary>
+          {row.device && (
+            <div className="my-2 space-y-1.5 text-xs">
+              <p>{row.device.model} · 宽度 {row.device.width ?? '未知'} px · 可见区待加载图片 {row.device.pending_images ?? '未知'} · 已取消请求 {row.device.cancelled ?? '未知'}</p>
+              {!!row.device.pending_hosts?.length && <p>待加载图片域名 · {row.device.pending_hosts.join('、')}</p>}
+              {Object.entries(row.device.screenshots ?? {}).map(([phase, digest]) => (
+                <Button key={phase} type="button" size="sm" variant="outline" onClick={() => void downloadShot(item.eval_set_id, digest)}>
+                  下载{shotLabels[phase]}截图
+                </Button>
+              ))}
+              {row.device.match_links != null && <p>本球类赛事链接 {row.device.match_links} 条</p>}
+              {!!row.device.errors?.length && <p>控制台错误 · {row.device.errors.join('、')}</p>}
+              {row.device.resources?.map((r, i) => <p key={i}>{r.type} · {r.status ?? r.reason} · {r.url}</p>)}
+              {row.device.reference_error && <p>公开列表对照不可用 · {row.device.reference_error}</p>}
+              {row.device.news?.map((phase) => (
+                <details key={phase.phase} className="rounded bg-muted/40 px-2 py-1">
+                  <summary className="cursor-pointer">
+                    {({ initial: '首次进入足球', switched: '切换篮球', returned: '切回足球' })[phase.phase]}
+                    {' · '}{phase.status} · {phase.ids.length} 条
+                    {phase.aggregate_match && ' · 与聚合列表同序'}
+                  </summary>
+                  {!!phase.mixed.length && <p className="break-all text-destructive">跨球类稿件 · {phase.mixed.join('、')}</p>}
+                  {!!phase.placeholders.length && <p className="break-all text-destructive">占位标题 · {phase.placeholders.join('、')}</p>}
+                  <p className="break-all">页面 ID · {phase.ids.join('、') || '缺少证据'}</p>
+                  <p className="break-all">接口 ID · {phase.expected_ids.join('、') || '缺少证据'}</p>
+                </details>
+              ))}
+            </div>
+          )}
           {row.assertions?.map((check, i) => (
             <p key={i} className="mt-1">
               {check.status} · {check.check} · 预期 {String(check.expected)} · 实测 {check.actual == null ? '缺少证据' : String(check.actual)}
