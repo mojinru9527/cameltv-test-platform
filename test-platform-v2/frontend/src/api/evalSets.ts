@@ -26,8 +26,22 @@ export interface EvalItemRecord {
       client: string; run_id?: string; outcome?: string; reason?: string; gap?: string
       diagnosis?: { category: string; reason: string; draft?: { title: string; steps: string[] } }
       business_outcome?: string; session_outcome?: string
+      proof?: string
+      review_history?: Array<{ reviewer: number; decision: string; recorded_at: string; note: string; evidence_sha256: string }>
       device?: {
-        translation?: { language: string; member: boolean; targets: string[]; incoming: string; preview: string; delivered?: number; reloaded?: number }
+        source?: string | string[]
+        draft?: string | string[]
+        incoming?: string | string[]
+        translations?: string[]
+        preview?: string
+        previews?: string[]
+        auto_preview?: string
+        context_control?: { source?: string; incoming?: string }
+        observations?: Record<string, unknown>
+        language_review?: { approved: boolean }
+        translation?: { source?: string; draft?: string; received?: string[]; restored?: string[]
+          turns?: Array<{ source: string; draft: string; incoming: string; preview: string; target: string; received: string[] }>
+          language: string; member: boolean; targets: string[]; incoming: string; preview: string; delivered?: number; reloaded?: number }
         attempted?: number; retained?: number; warning?: boolean
         requests?: Array<{ path: string; status?: number; query_sport: string; node: string; sha256?: string; observed_ms?: number }>
         screenshots?: Record<string, string>; pending_hosts?: string[]
@@ -84,6 +98,7 @@ export interface EvalSetDetail {
     source_clauses?: string[]
     care?: { smoke: boolean; capability_gaps?: string[]
       readiness?: Record<string, { category?: string; requires: string }>
+      defect_links?: Record<string, Record<string, string>>
       regression_focus?: Record<string, string>
       scope?: { v52?: boolean; v5?: boolean; activity?: 'none' | 'forms' | 'translation' | 'journey'; extended: boolean; resume?: boolean; exchange: boolean; member_write: boolean; mobile: boolean }; rules: { id: string; topic: string; rule: string; boundary: string }[] }
     generation?: string
@@ -220,6 +235,14 @@ export function addEvalItem(
 
 export function syncEvalSetRuns(evalSetId: number): Promise<EvalSetDetail> {
   return client.post(`/eval-sets/${evalSetId}/sync-runs`)
+}
+
+export type LanguageDecision = 'approve' | 'reject' | 'revoke'
+
+export function reviewLanguage(setId: number, itemId: number, payload: {
+  client: string; proof: string; decision: LanguageDecision; note: string
+}): Promise<EvalSetDetail> {
+  return client.post('/eval-sets/' + setId + '/items/' + itemId + '/language-review', payload)
 }
 
 export function waiveEvalItem(

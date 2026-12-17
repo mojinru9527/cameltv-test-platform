@@ -2,12 +2,39 @@
 
 import asyncio
 import re
+from itertools import pairwise
 
 from app.services.eval.care_journey import button, field, messages, send
 from app.services.eval.care_matrix import assess
 from app.services.eval.care_timing import fail_post
 from app.services.eval.care_translate import PAIRS, switch, LANGS
 from app.services.eval.care_members import open_chat
+
+
+def reading_order(layout):
+    """Arabic words run right to left. Each embedded identifier must remain readable left to right."""
+    if not isinstance(layout, list) or len(layout) != 2:
+        return None
+    for width, sample in zip((390, 1280), layout, strict=True):
+        if not isinstance(sample, list) or len(sample) != 4 or sample[0] != width:
+            return None
+        if sample[1] is not True or sample[2] is not True:
+            return False if any(x is False for x in sample[1:3]) else None
+        runs = sample[3]
+        if not isinstance(runs, dict) or set(runs) != {"rtl", "AR-204", "21:30", "UTC+3"}:
+            return None
+        for token, offsets in runs.items():
+            if not isinstance(offsets, list) or len(offsets) != (2 if token == "rtl" else len(token)):
+                return None
+            if not all(type(v) in (int, float) and 0 <= v <= width for v in offsets):
+                return None
+            if token == "rtl":
+                if offsets[0] <= offsets[1]:
+                    return False
+            elif any(x >= y for x, y in pairwise(offsets)):
+                return False
+    return True
+
 
 CHALLENGES = {
     "TR-17": (
@@ -107,7 +134,7 @@ async def challenge(lab, key, page, chat, tag):
         lines.append(lab.panel.locator("article").filter(has_text=word).last)
     await lab.guard(tag)
     translations, order = await incoming(lab, chat, key, lines)
-    details = dict(translations=translations, completion=order)
+    details = dict(source=words, draft=draft, translations=translations, completion=order)
     facts = {}
     if key == "TR-26":
         await lines[0].get_by_text("收起译文", exact=True).click()
@@ -187,6 +214,37 @@ async def challenge(lab, key, page, chat, tag):
             restored = await messages(await open_chat(page))
             facts.update(巴葡一次=exact and restored[restored.index(tag) :].count(preview) == 1)
         elif key == "TR-29":
+            widths = []
+            for width in [390, 1280]:
+                await page.set_viewport_size({"width": width, "height": 844})
+                line = chat.locator("article").filter(has_text=preview).last
+                result = await line.evaluate("""e=>{
+                    const node=e.querySelector('.chat-bubble p')||e.querySelector('.chat-bubble');
+                    if(!node)return null;
+                    const r=document.createRange();r.selectNodeContents(node);
+                    const box=node.getBoundingClientRect();
+                    const text=r.toString(), spans={};
+                    const fits=box.left>=0&&box.right<=innerWidth&&node.scrollWidth<=node.clientWidth+1;
+                    if(node.childNodes.length!==1||node.firstChild.nodeType!==3)return [text,fits,spans];
+                    const word=text.match(/[ء-ي]{3,}/);
+                    for(const token of [word?.[0],"AR-204","21:30","UTC+3"]){
+                        if(!token||!text.includes(token))continue;
+                        const start=text.indexOf(token), rtl=token===word?.[0];
+                        const coords=(rtl?[0,token.length-1]:[...token].map((_,i)=>i)).map(i=>{
+                            r.setStart(node.firstChild,start+i);r.setEnd(node.firstChild,start+i+1);
+                            const b=r.getBoundingClientRect();return [b.x+b.width/2,b.top];
+                        });
+                        if(coords.every(c=>Math.abs(c[1]-coords[0][1])<2))
+                            spans[rtl?"rtl":token]=coords.map(c=>c[0]);
+                    }
+                    return [text,fits,spans]
+                }""")
+                if result:
+                    widths.append([width, result[0] == preview, result[1], result[2]])
+            details["layout"] = widths
+            if len(widths) == 2:
+                facts["标记复制"] = all(v[1] for v in widths)
+                facts["阿语读序"] = reading_order(widths)
             facts.update(时间正确=exact and all(x in preview for x in ("AR-204", "21:30", "UTC+3")))
         elif key == "TR-32":
             facts.update(

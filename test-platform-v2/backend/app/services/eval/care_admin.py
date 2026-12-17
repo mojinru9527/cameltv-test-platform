@@ -65,27 +65,56 @@ async def accounts(lab, page):
 
 
 async def abandon(lab, page):
-    box = page.locator("main textarea:visible").first
-    old = await box.input_value()
-    await box.fill(lab.tag)
-    tabs = page.locator("main [role=tab]:visible")
-    if await tabs.count() < 2:
-        tabs = page.locator("main button:visible").filter(has_text=re.compile("英语|阿拉伯语|印地语|简体中文"))
-    if await tabs.count() < 2:
-        lab.missing("SET-14", "未匹配两种语言的编辑页签")
-        return
-    await tabs.nth(1).click()
+    from app.services.eval.care_events import observe, count
+
+    async def open_editor():
+        await button(page, "欢迎语与 VIP 广告权益").first.click()
+        await page.get_by_role("button", name=re.compile("^编辑语言")).first.wait_for()
+
+    async def select_language(name):
+        await page.get_by_role("button", name=re.compile("^编辑语言")).first.click()
+        await page.get_by_text(name, exact=True).last.click()
+        await page.get_by_role("button", name=re.compile("^编辑语言.*" + name)).first.wait_for()
+        box = page.locator("main textarea:visible").last
+        await box.wait_for()
+        return box
+
+    writes = []
+
+    async def read_only(route):
+        if route.request.method in {"GET", "HEAD", "OPTIONS"}:
+            await route.continue_()
+        else:
+            url = route.request.url.split("?")[0]
+            if not re.search(r"/(?:heartbeat|ping|telemetry|metrics|presence|auth/activity)/?$", url):
+                writes.append(route.request.method)
+            await route.abort()
+
+    await open_editor()
+    box = await select_language("英语")
     await asyncio.sleep(0.45)
-    isolated = lab.tag not in await box.input_value()
+    old = await box.input_value()
+    await page.route("**/*", read_only)
+    await box.fill(lab.tag)
+    other = await select_language("阿拉伯语")
+    isolated = lab.tag not in await other.input_value()
     await page.reload(wait_until="domcontentloaded")
-    await box.wait_for()
-    await asyncio.sleep(0.65)
-    lab.record("SET-14", 发布未变=await box.input_value() == old, 跨语言隔离=isolated)
+    await open_editor()
+    box = await select_language("英语")
+    await asyncio.sleep(0.45)
+    observe(
+        lab,
+        "SET-14",
+        dict(
+            发布未变=count(int(await box.input_value() == old)) if not writes else None,
+            跨语言隔离=count(int(isolated)),
+        ),
+        details={"blocked_methods": writes},
+        reason="编辑期间拦截到未识别写请求，需隔离验证" if writes else "",
+    )
 
 
 async def settings(lab, page):
-    if "SET-14" in lab.spec["journey"]:
-        await lab.attempt("SET-14", lambda: abandon(lab, page))
     if "SET-07" not in lab.spec["journey"]:
         return
     await page.locator("label").filter(has_text="自助购买").first.click()
@@ -227,11 +256,15 @@ async def probe(lab, path, fn):
 
 
 async def forms(lab):
+    from app.services.eval.care_inspect import inspect
+
+    await inspect(lab)
     for keys, fn in [
         ("ACC-03 ACC-05", accounts),
-        ("SET-07 SET-14", settings),
+        ("SET-07", settings),
+        ("SET-14", abandon),
         ("INB-02 RBA-06 RBA-09", inbox),
         ("VIS-04", visitors),
     ]:
         if set(keys.split()).intersection(lab.spec["journey"]):
-            await lab.attempt(keys, lambda f=fn: probe(lab, f.__name__, f))
+            await lab.attempt(keys, lambda f=fn: probe(lab, "answers" if f is abandon else f.__name__, f))

@@ -52,6 +52,7 @@ jobs:
         run: |
           pytest \
             tests/test_eval_vnext7.py \
+            tests/test_eval_vnext8.py \
             tests/test_eval_vnext6.py \
             tests/test_eval_vnext5.py \
             tests/test_eval_vnext4.py \

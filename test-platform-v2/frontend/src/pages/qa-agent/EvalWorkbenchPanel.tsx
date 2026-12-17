@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuthStore } from '@/stores/auth'
+import { LanguageEvidence } from './LanguageEvidence'
 import { toast } from 'sonner'
 import {
   Badge,
@@ -411,6 +412,13 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                   ? '仅登录测试工作台并检查页面，不提交运营配置或新账号，不发起人工咨询。'
                   : '批准后可能使用专用测试坐席创建访客会话、收发测试消息并结束接待。'} 独立站结果不能证明主站已接入。</p>
               {active.source_refs.care.scope?.activity === 'translation' && <p>翻译专项会按用例使用独立访客或测试会员。核对来信、目标语、预览和实收，待语言复核的结果不计通过。</p>}
+              {active.source_refs.care.defect_links && Object.keys(active.source_refs.care.defect_links).length > 0 && (
+                <details>
+                  <summary>历史工单与复核条件 · {Object.keys(active.source_refs.care.defect_links).length} 张</summary>
+                  {Object.entries(active.source_refs.care.defect_links).map(([ticket, cases]) =>
+                    <p key={ticket}>{ticket} · {Object.entries(cases).map(([id, focus]) => id + ' ' + focus).join('，')}</p>)}
+                </details>
+              )}
               {active.source_refs.care.regression_focus && Object.keys(active.source_refs.care.regression_focus).length > 0 && (
                 <details><summary>漏检与冲突复核 · {Object.keys(active.source_refs.care.regression_focus).length} 项</summary>
                   {Object.entries(active.source_refs.care.regression_focus).map(([id, focus]) => <p key={id}>{id} · {focus}</p>)}
@@ -629,7 +637,14 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                   {it.source_trace?.care_id != null && active.source_refs?.care?.readiness?.[String(it.source_trace.care_id)] && (
                     <p className="break-words">执行条件 · {active.source_refs.care.readiness[String(it.source_trace.care_id)].requires}</p>
                   )}
-                  <ExecutionEvidence item={it} />
+                  <ExecutionEvidence item={it}
+                    editable={canExecute && ['running', 'completed'].includes(active.status)}
+                    onReviewed={updated => {
+                      setActive(current => current?.id === updated.id ? updated : current)
+                      setHistory(rows => rows.map(row => row.id === updated.id ? { ...row, ...updated } : row))
+                      setWaiveTarget(null)
+                    }}
+                  />
                   {it.execution_mode === 'manual_only' && (
                     <ManualResult
                       item={it}
@@ -810,7 +825,9 @@ async function downloadShot(setId: number, digest: string) {
 
 const shotLabels: Record<string, string> = { initial: '首屏', switched: '切换后', returned: '切回后' }
 
-function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
+function ExecutionEvidence({ item, editable, onReviewed }: {
+  item: EvalItemRecord; editable: boolean; onReviewed: (updated: EvalSetDetail) => void
+}) {
   const { records = [], history = [] } = item.execution_summary ?? {}
   return (
     <div className="space-y-1 break-words">
@@ -831,6 +848,13 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
                   <p>实收匹配 {row.device.translation.delivered ?? '未取证'} · 刷新后匹配 {row.device.translation.reloaded ?? '未取证'}</p>
                 </div>
               )}
+              {row.device.observations && <details>
+                <summary>查看本轮采集值与比对条件</summary>
+                {Object.entries(row.device.observations).map(([name, event]) =>
+                  <p key={name}>{name} · <code>{JSON.stringify(event)}</code></p>)}
+              </details>}
+              {row.assertions?.some(a => a.check === '语义复核') &&
+                <LanguageEvidence key={row.proof} item={item} row={row} editable={editable} onReviewed={onReviewed} />}
               {row.device.requests?.map((r, n) => <p className="break-all" key={n}>{r.path} · {r.node} · {r.query_sport} · HTTP {r.status ?? '未取证'} · SHA-256 {r.sha256 ?? '缺失'}</p>)}
               {!row.device.requests && <p>{row.device.model} · 宽度 {row.device.width ?? '未知'} px · 可见区待加载图片 {row.device.pending_images ?? '未知'} · 已取消请求 {row.device.cancelled ?? '未知'}</p>}
               {row.diagnosis && <p>诊断 · {row.diagnosis.category} · {row.diagnosis.reason}</p>}

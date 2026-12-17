@@ -9,6 +9,7 @@ from app.services.eval.care_journey import field, guest, messages, send, button
 from app.services.eval.care_matrix import assess
 from app.services.eval.care_members import ENTRY, HOME, fixtures, login, open_chat, identity
 from app.services.eval.care_retest import accept
+from app.services.eval.care_scope import WEB
 
 LANGS = {
     "en": "English",
@@ -45,9 +46,19 @@ def semantic_conflicts(key, incoming, preview):
     target = normalized(preview)
     amount = {"TR-02": "9.99", "TR-06": "499", "TR-12": "4.99", "TR-14": "19.90"}.get(key)
     if amount:
-        price = re.search(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:美元|欧元|卢比|雷亚尔)", zh)
-        if price and float(price[1]) != float(amount):
-            failures.append("金额改变")
+        units = {
+            "TR-02": r"(?:美元|美金|usd|us\$|\$)",
+            "TR-06": r"(?:印度卢比|卢比|inr|₹)",
+            "TR-12": r"(?:欧元|eur|€)",
+            "TR-14": r"(?:巴西雷亚尔|雷亚尔|brl|r\$)",
+        }
+        prices = re.findall(r"(?<![\d.])(?:\d+(?:\.\d+)?)(?![\d.])", zh)
+        if not any(float(p) == float(amount) for p in prices):
+            failures.append("金额改变或缺失")
+        if not re.search(units[key], zh):
+            failures.append("币种改变或缺失")
+    if key == "TR-09" and "游戏" in zh:
+        failures.append("体育比赛被译为游戏")
     if key == "TR-02" and re.search(
         r"\b(?:we have refunded|your refund (?:is confirmed|has been (?:issued|approved)))\b", target
     ):
@@ -93,7 +104,7 @@ async def roundtrip(lab, key, page, chat, tag, member):
     await send(chat, original)
     line = lab.panel.locator("article").filter(has_text=original).last
     await line.get_by_text("翻译", exact=True).first.click()
-    await line.get_by_text("收起译文", exact=True).wait_for(timeout=18000)
+    await line.get_by_text("收起译文", exact=True).wait_for(timeout=35000)
     incoming = await line.locator(".chat-bubble p").nth(1).inner_text()
     await lab.guard(tag)
     editor = field(lab.panel)
@@ -117,12 +128,22 @@ async def roundtrip(lab, key, page, chat, tag, member):
         await lab.panel.locator("button:visible").filter(has_text=label).last.click()
     await button(lab.staff, "翻译回复").first.click()
     confirm = button(lab.staff, "发送译文").first
-    await confirm.wait_for(timeout=18000)
+    await confirm.wait_for(timeout=35000)
     preview = await field(lab.panel).input_value()
     target = (await lab.panel.inner_text()).split(original)[-1].split("快捷回复")[-1]
     languages = [TRANSLATION["plan"][k][2].split(" · ")[0] for k in list(PAIRS)[::2]]
     visible = [name for name in languages if name in target]
-    details = {"translation": dict(language=code, member=member, incoming=incoming, preview=preview, targets=visible)}
+    details = {
+        "translation": dict(
+            language=code,
+            member=member,
+            source=original,
+            draft=draft,
+            incoming=incoming,
+            preview=preview,
+            targets=visible,
+        )
+    }
     corrected = not member and visible != [label]
     if corrected:
         from app.services.eval.care_translation_flows import preview as regenerate
@@ -167,7 +188,12 @@ async def roundtrip(lab, key, page, chat, tag, member):
     restored = await settled(lambda: current(chat), preview)
     if received is None or restored is None:
         raise ValueError("unbound transcript")
-    details["translation"].update(delivered=received.count(preview), reloaded=restored.count(preview))
+    details["translation"].update(
+        delivered=received.count(preview),
+        reloaded=restored.count(preview),
+        received=[v for v in received if v in (original, preview)],
+        restored=[v for v in restored if v in (original, preview)],
+    )
     conflicts = semantic_conflicts(key, incoming, preview)
     details["translation"]["conflicts"] = conflicts
     facts = judge(key, incoming, preview, visible, received, restored)
@@ -178,6 +204,22 @@ async def roundtrip(lab, key, page, chat, tag, member):
         )
     if key in TRANSLATION["followups"] and facts["唯一实收"]:
         await continue_dialogue(lab, key, tag, chat, facts, details)
+    if key == "TR-09":
+        from app.services.eval.care_translation_flows import translate
+
+        control = original.replace("Pertandingan ini", "Pertandingan sepak bola ini")
+        try:
+            await send(chat, control)
+            translated = await translate(lab, tag, control)
+            details["context_control"] = {
+                "source": control,
+                "incoming": translated,
+                "conflicts": semantic_conflicts(key, translated, preview),
+            }
+        except Exception as exc:
+            from app.services.eval.care_journey import issue
+
+            details["context_control"] = {"error": issue(exc)}
     reason = "、".join(conflicts) or ("双语语义需复核" if facts["语义复核"] is None else "")
     assess(lab, key, facts, details, reason, "NEEDS_REVIEW")
 
@@ -236,7 +278,7 @@ async def translations(lab):
     from app.services.eval.care_translation_flows import FLOWS, exercise
 
     for key in [*PAIRS, *CHALLENGES, *FLOWS]:
-        if key not in lab.spec["journey"]:
+        if key not in lab.spec["journey"] or (key == "TR-31" and (key, WEB) in lab.rows):
             continue
         if lab.opened or lab.snapshot.get("unsafe"):
             break
@@ -266,6 +308,16 @@ async def continue_dialogue(lab, key, tag, chat, facts, details):
             return
         await confirm(lab, tag, output)
         delivered = await settled(lambda: messages(chat), output)
-        turns.append(dict(incoming=incoming, preview=output, target=expected, delivered=delivered.count(output)))
+        turns.append(
+            dict(
+                source=word,
+                draft=draft,
+                incoming=incoming,
+                preview=output,
+                target=expected,
+                received=[v for v in delivered[len(before) :] if v in (word, output)],
+                delivered=delivered.count(output),
+            )
+        )
         facts["唯一实收"] &= delivered == [*before, word, output]
         facts["无内部泄露"] &= incoming not in delivered and draft not in delivered

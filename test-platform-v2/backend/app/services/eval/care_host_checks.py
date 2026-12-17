@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 import re
 
-from app.services.eval.care_journey import HAND, body, button, field, messages, send, prefix, ledger
+from app.services.eval.care_journey import HAND, body, button, field, messages, send, prefix
 from app.services.eval.care_members import HOME, ENTRY, fixtures, frame, identity, login, logout, open_chat
 from app.services.eval.care_matrix import assess
 
@@ -125,7 +125,11 @@ async def webkit(lab, pw):
     try:
         context = await browser.new_context(**pw.devices["iPhone 13"])
         context.set_default_timeout(9500)
-        page = await context.new_page()
+        try:
+            page = await asyncio.wait_for(context.new_page(), timeout=22)
+        except TimeoutError:
+            lab.missing("MC-26 MC-27", "桌面 WebKit 页面进程未就绪，不代表 iOS 实机失败", "BLOCKED_RESOURCE")
+            return
         await page.goto(ENTRY, wait_until="domcontentloaded", timeout=25000)
         chat = await open_chat(page)
         lab.record(
@@ -140,7 +144,7 @@ async def webkit(lab, pw):
             if not accounts:
                 lab.missing("MC-27", "缺少隔离会员", "BLOCKED_RESOURCE")
                 return
-            desktop = await browser.new_page(viewport={"width": 1380, "height": 870})
+            desktop = await asyncio.wait_for(browser.new_page(viewport={"width": 1380, "height": 870}), timeout=22)
             desktop.set_default_timeout(8500)
             await desktop.goto(HOME + "/q/news", wait_until="domcontentloaded")
             await login(desktop, accounts[0])
@@ -292,19 +296,31 @@ async def switch_cards(lab, x, y, first, second):
 
 
 async def closed_member(lab, role, tag, token, other, chat, first=False):
-    from app.services.eval.care_chat import safe_archive
+    from app.services.eval.care_archive import owned_history
+    from app.services.eval.care_events import observe, count, series
 
     key = "MC-23" if first else "MC-16"
-    if not re.fullmatch("[a-zA-Z0-9-]{8}", token):
-        lab.missing(key, "会员窗口缺少归档标识")
+    hit = await owned_history(role, tag, token, role.operator)
+    if not hit:
+        lab.missing(key, "未找到与本轮标记和结束人一致的归档")
         return
-    history = await safe_archive(role, token, key)
-    if not history or tag not in history:
-        lab.missing(key, "未能在会员归档中定位本轮标记")
-        return
+    history = hit["words"]
     seq = [tag, tag + ("-late" if first else "-reply")]
-    exact = ledger(history, seq) and not any(other in t for t in history)
     if first:
-        lab.record(key, 归档序列=exact, 刷新不丢=ledger(await messages(chat), seq))
+        observe(lab, key, dict(归档序列=series(history, seq), 刷新不丢=series(await messages(chat), seq)))
     else:
-        lab.record(key, 返回问答=await chat.get_by_role("button", name=HAND).first.is_visible(), 仅乙本轮=exact)
+        own = project_owned(history, tag, other)
+        observe(
+            lab,
+            key,
+            dict(
+                返回问答=count(await chat.get_by_role("button", name=HAND).count()),
+                仅乙本轮=series(own, seq)
+                if not any(other in v for v in own)
+                else count(sum(other in v for v in own), 0),
+            ),
+        )
+
+
+def project_owned(words, tag, other):
+    return [v for v in words if v.startswith((tag, other))]

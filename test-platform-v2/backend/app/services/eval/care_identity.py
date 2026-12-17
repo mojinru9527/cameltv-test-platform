@@ -16,7 +16,13 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
     tag = lab.tag + ("-MA" if client == CHANNELS[2] else "-MI")
     step = "入口"
     accounts = fixtures(lab.es.project_id)
-    keys = " ".join(MEMBER)
+    from app.services.eval.care_cross import peer, together
+    from app.services.eval.care_events import count, observe, same, project
+    from app.services.eval.care_journey import field, settled
+
+    chosen = set(lab.spec["journey"])
+    keys = " ".join([*MEMBER, "MC-01", "MC-02", "MC-03", "MC-04", "MC-07", "MC-10", "MC-11", "MC-19"])
+    details = {"model": proof.get("device_model"), "conversation": tag, "real_device": proof.get("real_device")}
     if not accounts:
         lab.missing(keys, "需两名独立测试会员", "BLOCKED_RESOURCE", client)
         return
@@ -31,7 +37,7 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
         lab.record(
             key,
             client=client,
-            details={"model": proof.get("device_model"), "conversation": tag},
+            details=details,
             实机=True,
             目标端=True,
             **facts,
@@ -72,7 +78,7 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
             await asyncio.sleep(0.7)
         raise RuntimeError("support frame")
 
-    async def submit(value):
+    async def fill(value):
         if not await chat(
             "if(!box||box.value)return false"
             ";Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,"
@@ -81,12 +87,18 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
         ):
             raise RuntimeError("input")
         await asyncio.sleep(0.4)
+
+    async def click_send(value):
         if not await chat(
             "if(!box||box.value!==" + json.dumps(value) + ")return false"
             ";const b=buttons.find(e=>/send|发送/i.test(e.getAttribute('aria-label')||e.innerText));"
             "if(b)b.click();return !!b"
         ):
             raise RuntimeError("send")
+
+    async def submit(value):
+        await fill(value)
+        await click_send(value)
         await asyncio.sleep(1.2)
 
     async def matches(series):
@@ -95,6 +107,49 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
             + json.dumps(series)
             + ";return JSON.stringify(rows.flatMap(r=>seq.filter(v=>r.includes(v))))===JSON.stringify(seq)"
         )
+
+    async def read_order(markers):
+        result = await chat(
+            "const seq=" + json.dumps(markers) + ";return rows.flatMap(r=>seq.flatMap((v,i)=>r.includes(v)?[i]:[]))"
+        )
+        if not isinstance(result, list):
+            raise ValueError("missing transcript")
+        return result
+
+    async def dual():
+        pc, chat_pc = await operator(peer(lab, accounts[0]))
+        try:
+            if not await operator(contains_only(chat_pc, seq[0])):
+                raise ValueError("unbound PC")
+            tokens = [tag + "-from-pc", tag + "-from-phone", tag + "-dual-reply"]
+            await operator(field(chat_pc).fill(tokens[0]))
+            await fill(tokens[1])
+            span = await together(lambda: operator(field(chat_pc).press("Enter")), lambda: click_send(tokens[1]))
+            for token in tokens[:2]:
+                await operator(settled(lambda: messages(lab.panel), token))
+            await operator(lab.say(tag, tokens[2]))
+            await asyncio.sleep(1.5)
+            desk_order = project(await operator(messages(lab.panel)), tokens)
+            pc_order = project(await operator(messages(chat_pc)), tokens)
+            phone_order = await read_order(tokens)
+            observe(
+                lab,
+                "MC-19",
+                dict(
+                    双端并发=span,
+                    三方顺序一致=same(
+                        [pc_order, phone_order, sorted(desk_order), desk_order[-1:]],
+                        [desk_order, desk_order, [0, 1, 2], [2]],
+                    ),
+                ),
+                client=client,
+                details={**details, "order": {"pc": pc_order, "peer": phone_order, "staff": desk_order}},
+            )
+        finally:
+            await operator(pc.close())
+
+    async def contains_only(f, value):
+        return (await messages(f)).count(value) == 1
 
     async def login(account):
         nonlocal step, owned
@@ -155,14 +210,25 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
     async def logout():
         nonlocal owned
         await navigate(HOME + "/my/setting")
-        if not await js("return click(/^log out$|^退出登录$/i)"):
-            raise RuntimeError("logout")
+        clicked = await js("return click(/^log ?out$|^退出登录$/i)")
         await asyncio.sleep(2)
+        if clicked:
+            await js("""const dlg=document.querySelector('[role=dialog],dialog,.MuiDialog-root');
+            if(!dlg||!/log ?out|退出登录/i.test(dlg.innerText))return false;
+            const ok=[...dlg.querySelectorAll('button')].filter(e=>e.offsetWidth&&
+                /^(log ?out|退出登录|确定|确认|confirm|ok|yes)$/i.test(e.innerText.trim()));
+            if(ok.length===1)ok[0].click();return ok.length===1""")
+            await asyncio.sleep(1)
         await navigate(HOME + "/my")
-        if not await js("return elements.some(e=>/^REGISTER$/i.test(e.innerText.trim()))"):
+        if not await js(
+            "return !document.querySelector('.homeHeader-avatar,.homeHeader-avatarImage')"
+            "&&elements.some(e=>/^(register|注册)$/i.test(e.innerText.trim()))"
+        ):
             raise RuntimeError("logout incomplete")
         owned = False
+        return bool(clicked)
 
+    pc_b = None
     owned = False
     seq = [tag + "-visitor", tag + "-wait"]
 
@@ -223,6 +289,8 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
         if not anonymous:
             lab.missing(keys, "坐席端已显示会员登录，无法证明匿名合并", "BLOCKED_RESOURCE", client)
             return
+        record("MC-01", 匿名咨询=anonymous and await matches(seq))
+        record("MC-02", 排队后接入=desk and await matches(seq) and bool(await chat("return !hand")))
         record("MEM-01", 匿名已验证=anonymous, 工作台可追溯=desk, 访客可追溯=await matches(seq))
         seq.append(tag + "-reply")
         await operator(lab.say(tag, seq[-1]))
@@ -235,6 +303,12 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
         record("MEM-02", 匿名及排队消息顺序次数=await matches(seq), 登录接待不中断=linked)
         if not linked:
             return
+        record("MC-03", 原坐席=linked, 合并有序=await matches(seq) and ledger(await operator(messages(lab.panel)), seq))
+        if "MC-11" in chosen:
+            try:
+                pc_b, other = await operator(peer(lab, accounts[1]))
+            except Exception as exc:
+                lab.missing("MC-11", issue(exc), client=client)
         seq.extend([tag + "-member", tag + "-answer"])
         await submit(seq[-2])
         await operator(lab.say(tag, seq[-1]))
@@ -243,23 +317,74 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
             原坐席持续接待=linked,
             双向交流=await matches(seq) and ledger(await operator(messages(lab.panel)), seq),
         )
+        record("MC-04", 续聊一次=await matches(seq) and ledger(await operator(messages(lab.panel)), seq))
+        if pc_b:
+            staff_rows = await operator(messages(lab.panel))
+            b_rows = await operator(messages(other))
+            observe(
+                lab,
+                "MC-11",
+                dict(
+                    手机工作台各一次=same(
+                        [await read_order(seq[-2:]), project(staff_rows, seq[-2:])], [[0, 1], [0, 1]]
+                    ),
+                    他人不可见=count(sum(tag in v for v in b_rows), 0),
+                ),
+                client=client,
+                details=details,
+            )
+            await operator(pc_b.close())
+            pc_b = None
+        if "MC-19" in chosen:
+            try:
+                await dual()
+            except Exception as exc:
+                lab.missing("MC-19", issue(exc), client=client)
         step = "跨端历史"
         reference = getattr(lab, "member_marker", None)
         await navigate(HOME + "/my")
         seq.append(tag + "-offline")
         await operator(lab.say(tag, seq[-1]))
         await reopen()
-        if reference:
+        current = await operator(identity(lab))
+        if reference and current["logged"] and current["owner"]:
             record("MEM-08", 另一设备登录=linked, 离线回复一次=await matches(seq), 本人历史=await matches([reference]))
         lab.member_marker = seq[-1]
-        await operator(lab.end(tag))
+        merge = "MC-10" in chosen
+        if not merge:
+            await operator(lab.end(tag))
         step = "退出隔离"
-        await logout()
+        explicit_exit = await logout()
+        if not explicit_exit:
+            lab.missing("MC-07 MC-25 MEM-06", "重开设置页时已匿名，无法证明主动退出", client=client)
         await reopen()
         private = await chat("return !document.body.innerText.includes(" + json.dumps(tag) + ")&&!box.value")
-        record("MEM-06", 退出关闭=private, 匿名无旧正文草稿=private)
+        if explicit_exit:
+            record("MC-07", 退出隔离=private)
+            record("MEM-06", 退出关闭=private, 匿名无旧正文草稿=private)
         if not private:
             return
+        if explicit_exit and "MC-25" in chosen:
+            await navigate(HOME + "/q/news")
+            if await js("history.back();return true"):
+                await asyncio.sleep(3)
+                if await js("return location.pathname==='/customer-service'"):
+                    if not await chat("return !!box") and not await js("return !!document.querySelector('iframe')"):
+                        await evaluate.tap_support()
+                        await asyncio.sleep(2)
+                    hit = await chat(
+                        "return box?Number((document.body.innerText+box.value).includes(" + json.dumps(tag) + ")):null"
+                    )
+                    if hit is not None:
+                        observe(
+                            lab,
+                            "MC-25",
+                            dict(返回无泄露=count(hit, 0), 重开无泄露=count(int(not private), 0)),
+                            client=client,
+                            details=details,
+                        )
+                        if hit:
+                            return
         await login(accounts[1])
         await reopen()
         clean = await chat("return !document.body.innerText.includes(" + json.dumps(tag) + ")&&!box.value")
@@ -272,10 +397,28 @@ async def member_phone(lab, client, loop, evaluate, frame, proof):
         await submit(fresh)
         await login(accounts[0])
         await reopen()
+        if merge:
+            await operator(lab.guard(tag))
+            current = await operator(identity(lab))
+            order = await read_order([*seq, fresh])
+            observe(
+                lab,
+                "MC-10",
+                dict(
+                    七条有序=["sequence", order, 7],
+                    原人接待=count(int(current["logged"] and current["owner"])),
+                    离线恢复=count(order.count(5)),
+                ),
+                client=client,
+                details=details,
+            )
+            await operator(lab.end(tag))
         record("MEM-05", 旧会员和新访客合并=await matches([*seq, fresh]), 无其他账号=clean)
     except Exception as exc:
         lab.missing(keys, step + " " + issue(exc), client=client)
     finally:
+        if pc_b:
+            await operator(pc_b.close())
         if owned:
             try:
                 await logout()
