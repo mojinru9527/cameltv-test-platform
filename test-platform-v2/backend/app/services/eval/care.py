@@ -47,7 +47,6 @@ BLOCKERS = {
 UNSUPPORTED = {
     "HOST-01",
     "HOST-02",
-    "HOST-03",
     "HOST-06",
     "LINK-01",
     "LINK-02",
@@ -61,6 +60,8 @@ DESKTOP = {"AUTH-03", "MSG-01", "AUTH-09", "MSG-02", "OPEN-07", "VIEW-04"}
 def plan(pack: str, text: str, clients: list, refs: dict):
     if pack != "cameltv-sports" or "客服" not in text:
         return None
+    from app.services.eval import care_routes
+
     scope = resolve(text, clients)
     smoke = scope["smoke"]
     full = scope["full"]
@@ -170,7 +171,7 @@ def plan(pack: str, text: str, clients: list, refs: dict):
         if not (full or (scope["host"] and main and not scope["member"]) or key in selected):
             continue
         kind = "journey"
-        targets = [WEB] if WEB in browsers else browsers or ["api"]
+        targets = care_routes.targets(key, browsers, key in scope["explicit"] and not full)
         if main:
             kind = "host"
         elif key == "WAIT-07" and smoke:
@@ -201,7 +202,7 @@ def plan(pack: str, text: str, clients: list, refs: dict):
         if not scope["v5"] and key not in selected:
             continue
         linked = ALIASES.get(key) if key in care_contract.CHECKS else None
-        targets = [WEB] if WEB in browsers else browsers or ["api"]
+        targets = care_routes.targets(key, browsers, key in scope["explicit"] and not full)
         add(key, title, expected, targets, "member" if linked else "dependency", level, pre, action)
     planned = {i["source_trace"]["care_id"] for i in entries}
     for key in sorted(set(scope["explicit"]) - planned):
@@ -224,12 +225,14 @@ def plan(pack: str, text: str, clients: list, refs: dict):
         questions.append("范围或默认状态冲突，禁止有状态操作，请修订需求")
     if not entries:
         raise ValueError("请指定客服测试范围")
-    from app.services.eval.care_coverage import RISKS
+    from app.services.eval.care_coverage import RISKS, TICKETS
     from app.services.eval.care_matrix import readiness
 
     routes = {
         k: readiness(k, care_contract.CHECKS.get(k, {}))
-        for k in sorted(planned & (EXPANSION.keys() | TRANSLATIONS.keys()))
+        for k in sorted(
+            planned & (EXPANSION.keys() | TRANSLATIONS.keys() | care_routes.REPLAY | {"OPEN-06", "FLOW-07"})
+        )
     }
     refs["care"] = {
         "catalog_sha256": digest([CATALOG, EXPANSION, care_contract.VERSION]),
@@ -237,11 +240,19 @@ def plan(pack: str, text: str, clients: list, refs: dict):
         "targets": {i["source_trace"]["care_id"]: i["target_clients"] for i in entries},
         "scope_digest": digest([scope, clients]),
         "readiness": routes,
+        "defect_links": {
+            ticket: {k: v for k, v in cases.items() if k in planned}
+            for ticket, cases in TICKETS.items()
+            if cases.keys() & planned
+        },
         "regression_focus": {k: v for k, v in RISKS.items() if k in planned},
         "capability_gaps": sorted(
             (UNSUPPORTED & planned) | {k for k, v in routes.items() if v.get("category") == "CAPABILITY_GAP"}
         ),
         "history": HISTORY,
+        "focus": scope["focus"],
+        "endpoint_matrix": {i["source_trace"]["care_id"]: i["target_clients"] for i in entries},
+        "unbound_conditions": scope["extra"],
         "journey": [
             i["source_trace"]["care_id"]
             for i in entries
@@ -331,6 +342,13 @@ def record(snapshot, item, client):
         and spec["care"] in {"journey", "entry", "dependency", "member", "host"}
     ):
         return gap(client, "BLOCKED_RESOURCE", "本轮坐席退出或会话清理尚未确认，需核对后复测")
+    if key in TRANSLATIONS and row.get("outcome") == "BLOCKED":
+        if snapshot.get("unsafe"):
+            row.update(gap="BLOCKED_RESOURCE", reason="清理未确认，不可提交语义复核")
+        elif row.get("gap") == "NEEDS_REVIEW" and any(
+            a["check"] != "语义复核" and a["status"] != "PASS" for a in row["assertions"]
+        ):
+            row.update(gap="CAPABILITY_GAP", reason="技术证据未齐，需补测后再复核")
     if row.get("outcome") == "PASS" and not care_contract.complete(
         row, key, client, spec["care"], snapshot.get("batch"), snapshot.get("run")
     ):
@@ -365,12 +383,16 @@ def _observe(snapshot, item, client):
         resource = dependency(key)
         if resource:
             return gap(client, *resource)
+        if client in CHANNELS[2:] and key not in MEMBER:
+            return gap(client, "CAPABILITY_GAP", "缺少本用例在指定真机端的独立回执，桌面结果不替代")
         if key in EXPANSION or key in TRANSLATIONS:
             missing = "、".join(care_contract.CHECKS.get(key, {}))
             return gap(client, "CAPABILITY_GAP", "本轮未取得独立证据：" + (missing or spec["instruction"]))
         if snapshot.get("journey_error"):
             return gap(client, "CAPABILITY_GAP", snapshot["journey_error"])
-        if key in {"FLOW-09", "FLOW-10", "NEXT-01", "NEXT-02"}:
+        if key == "FLOW-09":
+            return gap(client, "BLOCKED_RESOURCE", "需两个独立坐席与可控的转接资格变化")
+        if key in {"FLOW-10", "NEXT-01", "NEXT-02"}:
             return gap(client, "BLOCKED_RESOURCE", "当前项目仅绑定一名隔离坐席，未测双坐席竞争")
         if key in BLOCKERS:
             return gap(client, "NEEDS_REVIEW" if key == "NEXT-08" else "CAPABILITY_GAP", BLOCKERS[key])

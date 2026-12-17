@@ -12,6 +12,47 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => true }))
 describe('评测与知识审核操作', () => {
   beforeEach(() => vi.resetAllMocks())
 
+  it.each(['approve', 'reject', 'revoke', 'incomplete'])('只复核与终端和回执绑定的译文 %s', async action => {
+    const approved = action === 'revoke'
+    const record = {
+      client: 'desktop_chromium', proof: 'f'.repeat(64), outcome: approved ? 'PASS' : 'BLOCKED',
+      gap: approved ? undefined : 'NEEDS_REVIEW',
+      assertions: [
+        { check: '唯一实收', status: action === 'incomplete' ? 'BLOCKED' : 'PASS' },
+        { check: '语义复核', status: approved ? 'PASS' : 'BLOCKED' },
+      ],
+      device: { language_review: { approved }, translation: {
+        source: 'Match has stopped', targets: ['英语'], incoming: '比赛中断', preview: 'Try again',
+        turns: [{ source: 'New question', target: '英语', draft: '请重试', received: ['New question', 'Retry'] }],
+      } },
+    }
+    const detail = {
+      id: 31, title: '译文复测', status: 'completed', release_verdict: 'NO_GO',
+      items: [{ id: 7, eval_set_id: 31, title: '双语', execution_mode: 'care_evidence', item_code: 'EV-01',
+        target_clients: ['desktop_chromium'], source_trace: { care_id: 'TR-01' }, executable_spec: { case: 'TR-01' },
+        execution_summary: { records: [record] } }],
+      ambiguities: [], exclusions: [], knowledge_patches: [], quality_breakdown: { blocked_dependencies: 0 },
+    }
+    api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
+    api.post.mockResolvedValueOnce(detail)
+    render(<EvalWorkbenchPanel packSlug="cameltv-sports" selectedClients={[]} />)
+    expect(await screen.findByText('Match has stopped')).toBeTruthy()
+    expect(screen.getByText('New question')).toBeTruthy()
+    if (action === 'incomplete') {
+      expect(screen.queryByLabelText('双语复核依据')).toBeNull()
+      return
+    }
+    const label = approved ? '撤回复核' : action === 'approve' ? '确认语义一致' : '判定语义错误'
+    const submit = screen.getByText(label)
+    fireEvent.click(submit)
+    expect(api.post).not.toHaveBeenCalled()
+    const note = '已核对否定和金额语义'
+    fireEvent.change(screen.getByLabelText('双语复核依据'), { target: { value: note } })
+    fireEvent.click(submit)
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/eval-sets/31/items/7/language-review',
+      { proof: record.proof, client: record.client, decision: action, note }))
+  })
+
   it('客服专项展示授权范围、复核焦点与边界证据', async () => {
     const detail = {
       id: 31, title: '客服复测', status: 'running', release_verdict: 'NO_GO',

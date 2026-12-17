@@ -101,7 +101,7 @@ async def open_chat(page):
                 clicked = True
             except Exception:
                 # A login can replace the frame while waiting for the button.
-                clicked = True
+                clicked = False
         await asyncio.sleep(0.3)
     raise RuntimeError("embedded chat")
 
@@ -124,6 +124,9 @@ async def identity(lab):
 
 
 async def members(lab):
+    from app.services.eval import care_cross, care_routes
+
+    chosen = set(lab.spec["journey"])
     ctx = await lab.browser.new_context(locale="zh-CN", viewport={"width": 1360, "height": 860})
     ctx.set_default_timeout(8000)
     ctx.set_default_navigation_timeout(25000)
@@ -142,10 +145,17 @@ async def members(lab):
             return
         if lab.scope.get("explicit") and not (
             set(lab.spec["journey"])
-            & (set(MEMBER) | {"MC-17", "MC-22", "MC-24", "MC-29", "INB-03", "INB-04", "INB-07"})
+            & (set(MEMBER) | care_routes.MEMBER | {"MC-17", "MC-22", "MC-24", "MC-29", "INB-03", "INB-04", "INB-07"})
         ):
             return
         accounts = fixtures(lab.es.project_id)
+        if accounts and "MC-19" in chosen:
+            # Use independent contexts, so a second login cannot invalidate a later logout test.
+            await lab.attempt("MC-19", lambda: care_cross.simultaneous(lab, accounts[0]))
+            if lab.opened or lab.snapshot.get("unsafe") or chosen <= {"CARE-HOST", "MC-19"}:
+                return
+            await page.bring_to_front()
+            f = await open_chat(page)
         if not accounts:
             lab.missing(" ".join(MEMBER), "需要项目内两个独立 Test5 会员", "BLOCKED_RESOURCE")
             return
@@ -231,6 +241,22 @@ async def members(lab):
             and ledger(await messages(f), sequence)
             and ledger(await messages(lab.panel), sequence),
         )
+        if "MC-15" in chosen and lab.scope["controlled"]:
+            await lab.attempt("MC-15", lambda: care_cross.offline(lab, tag, f))
+        if "INB-05" in chosen:
+            from app.services.eval.care_events import observe, count
+
+            card = await lab.staff.locator("aside.user-info:visible").first.inner_text()
+            nonvip = re.search("非VIP|非 VIP|未开通|普通会员", card, re.I)
+            observe(
+                lab,
+                "INB-05",
+                dict(
+                    登录非VIP=count(int(who["logged"])) if nonvip else None,
+                    仍为会员=count(int(bool(who["uid"]) and who["logged"])),
+                    未登记=count(int("已登记成交" in card), 0) if "成交" in card else None,
+                ),
+            )
         await ctx.set_offline(True)
         try:
             await asyncio.sleep(1.1)
@@ -242,6 +268,21 @@ async def members(lab):
         if "MC-29" in lab.spec["journey"]:
             await lab.attempt("MC-29", lambda: draft_switch(lab, tag))
             await lab.pick(tag)
+        stale = None
+        if "HOST-03" in chosen:
+
+            async def open_previous():
+                nonlocal stale
+                previous = await ctx.new_page()
+                await previous.goto(ENTRY, wait_until="domcontentloaded")
+                pane = await open_chat(previous)
+                if tag not in await body(pane) or await field(pane).input_value():
+                    return
+                await field(pane).fill(tag + "-draft")
+                await page.bring_to_front()
+                stale = previous
+
+            await lab.attempt("HOST-03", open_previous)
         await logout(home)
         closed = not frame(page)
         f = await open_chat(page)
@@ -250,33 +291,24 @@ async def members(lab):
         lab.record("MC-07", 退出隔离=private and closed)
         if not private or not closed:
             return
+        if "MC-25" in chosen:
+            await lab.attempt("MC-25", lambda: care_cross.go_back(lab, tag, page))
+            f = await open_chat(page)
+        if "MC-10" in chosen:
+            await lab.attempt("MC-10", lambda: care_cross.merge(lab, tag, sequence, accounts[0]))
+            f = await open_chat(page)
         other = lab.tag + "-N"
         await send(f, other)
         await login(home, accounts[1])
         f = await open_chat(page)
         safe = other in await body(f) and tag not in await body(f) and tag not in await field(f).input_value()
         lab.record("MEM-07", 换号后无原账号内容=safe)
-        if "MC-08" in lab.spec["journey"]:
-            assess(
-                lab,
-                "MC-08",
-                dict(
-                    本人可见=other in await body(f),
-                    无旧正文=tag not in await body(f),
-                    无旧摘要草稿=tag not in await field(f).input_value() and tag not in await body(page),
-                ),
-                reason="未获得独立未读计数",
+        if chosen & {"MC-08", "INB-07", "HOST-03"}:
+            await lab.attempt(
+                "MC-08 INB-07 HOST-03", lambda: care_cross.switched(lab, tag, page, f, other, accounts[0], stale)
             )
-        if "INB-07" in lab.spec["journey"]:
-            late = tag + "-late"
-            await lab.say(tag, late)
-            await asyncio.sleep(0.8)
-            assess(
-                lab,
-                "INB-07",
-                dict(迟到回复归原人=late in await messages(lab.panel), 换号无正文=late not in await body(f)),
-                reason="换号后的头像与摘要尚待验证",
-            )
+        if "MC-18" in chosen and lab.scope["controlled"]:
+            await lab.attempt("MC-18", lambda: care_cross.ticket(lab, tag, page))
         await logout(home)
         f = await open_chat(page)
         cleared = tag not in await body(f) and other not in await body(f)
@@ -302,6 +334,8 @@ async def members(lab):
         )
         lab.member_marker = fresh
         await lab.end(tag)
+        if "CHAT-04" in chosen:
+            await lab.attempt("CHAT-04", lambda: care_cross.archive_member(lab, tag, sequence))
         if "MC-24" in lab.spec["journey"]:
             await logout(home)
             f = await open_chat(page)

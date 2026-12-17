@@ -114,7 +114,14 @@ class Lab:
 
     async def attempt(self, keys, fn, client=WEB):
         try:
-            await asyncio.wait_for(fn(), timeout=330 if len(keys.split()) > 10 or client != WEB else 85)
+            await asyncio.wait_for(
+                fn(),
+                timeout=360
+                if len(keys.split()) > 10
+                or client != WEB
+                or set(keys.split()) & {"CARE-HOST", "SEAT-16", "SEAT-13", "TPL-02"}
+                else 110,
+            )
         except Exception as exc:
             self.note(issue(exc))
             self.missing(keys, issue(exc), client=client)
@@ -124,6 +131,7 @@ class Lab:
         return self.staff.locator("section.agent-chat:visible").first
 
     async def login(self, user, pw):
+        self.operator = user
         ctx = await self.browser.new_context(locale="zh-CN", viewport={"width": 1440, "height": 900})
         page = self.staff = await ctx.new_page()
         page.set_default_timeout(5500)
@@ -164,7 +172,7 @@ class Lab:
         }).observe(document.body,{subtree:true,attributes:true})}"""
         )
         await pwd.press("Enter")
-        await button(page, "退出登录").first.wait_for()
+        await button(page, "退出登录").first.wait_for(timeout=16000)
         await asyncio.sleep(0.8)
         self.note("专属坐席登录")
         self.record(
@@ -275,7 +283,7 @@ class Lab:
                 for ctx in self.browser.contexts:
                     if self.staff and ctx != self.staff.context:
                         await ctx.close()
-                if WEB in self.clients and user and not self.opened:
+                if WEB in self.clients and user and not self.opened and not self.snapshot.get("unsafe"):
                     from app.services.eval.care_retest import exercise
 
                     await exercise(self, user, pw)
@@ -283,6 +291,11 @@ class Lab:
                         from app.services.eval.care_admin import forms
 
                         await forms(self)
+                        from app.services.eval.care_desk import exercise as desk_checks
+                        from app.services.eval.care_routes import DESK
+
+                        if DESK.intersection(self.spec["journey"]):
+                            await self.attempt(" ".join(sorted(DESK)), lambda: desk_checks(self))
                 if (
                     user
                     and self.scope["controlled"]
@@ -292,7 +305,7 @@ class Lab:
                     from app.services.eval.care_pair import KEYS, paired
 
                     await self.attempt(KEYS, lambda: paired(self), "api")
-                if WEB in self.clients and user and not self.opened:
+                if WEB in self.clients and user and not self.opened and not self.snapshot.get("unsafe"):
                     from app.services.eval.care_seats import navigation, seats
 
                     if "RBA-01" in self.spec["journey"]:

@@ -53,7 +53,9 @@ def test_fixed(case):
             snapshot = lab.snapshot
             if key == "VIEW-04":
                 snapshot["desktop"] = {key: lab.rows[key, care.WEB]}
-            assert care.record(snapshot, item, care.WEB)["outcome"] == "PASS"
+            # V8 requires independently replayable observations for the new execution paths.
+            expected_outcome = "BLOCKED" if key in oracle.REPLAY else "PASS"
+            assert care.record(snapshot, item, care.WEB)["outcome"] == expected_outcome
             bad = lab.rows[key, care.WEB]
             target = next(x for x in bad["assertions"] if x["check"] == focus)
             # Simulate a collector incorrectly reporting success on a counterexample.
@@ -257,8 +259,9 @@ def test_localised_digits_and_negation():
 
 def test_translation_proof_binds_both_directions_and_reload():
     lab = lab_for("TR-02")
-    code, _, _, ref, _, reply, _ = PAIRS["TR-02"]
+    code, _, source, ref, draft, reply, _ = PAIRS["TR-02"]
     proof = dict(language=code, member=True, incoming=ref, preview=reply, targets=["英语"], delivered=1, reloaded=1)
+    proof.update(source=source, draft=draft, received=[source, reply], restored=[source, reply])
     lab.record("TR-02", details={"translation": proof}, **oracle.CHECKS["TR-02"])
     row = lab.rows["TR-02", care.WEB]
     assert not oracle.complete(row, "TR-02", care.WEB, "dependency", "batch")

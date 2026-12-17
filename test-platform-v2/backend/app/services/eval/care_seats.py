@@ -8,8 +8,10 @@ from app.services.eval.care_chat import queue, active
 from app.services.eval.care import PORTAL
 from app.services.eval.care_retest import DIALOG
 
+from app.services.eval import care_routes
+
 MEMBERS = {"SEAT-14", "MC-14", "MC-16", "MC-23"}
-KEYS = "NEXT-01 NEXT-02 SEAT-04 ARC-03 RBA-02 RBA-04 TR-23 " + " ".join(sorted(MEMBERS))
+KEYS = "NEXT-01 NEXT-02 SEAT-04 ARC-03 RBA-02 RBA-04 TR-23 " + " ".join(sorted(MEMBERS | care_routes.SEATS))
 
 
 async def history(lab, key, tag, winner, recipient):
@@ -63,7 +65,7 @@ async def mine(role, key):
 
 
 async def seats(lab):
-    chosen = set(lab.spec["journey"]) & set(KEYS.split())
+    chosen = set(lab.spec["journey"]) & (set(KEYS.split()) | {"TR-31"})
     if not chosen or not lab.scope["smoke"]:
         return
     suffix = str(lab.es.project_id)
@@ -97,7 +99,12 @@ async def seats(lab):
             await lab.attempt(" ".join(sorted(MEMBERS)), lambda: paired_members(lab, a, b))
         if "TR-23" in chosen and not lab.snapshot.get("unsafe") and not (a.opened or b.opened):
             await lab.attempt("TR-23", lambda: delayed_translation(lab, a, b, accounts[1][0]))
-        if chosen <= (MEMBERS | {"RBA-02", "TR-23"}) or lab.snapshot.get("unsafe") or a.opened or b.opened:
+        additional = care_routes.SEATS | {"TR-31"}
+        if chosen & additional and not lab.snapshot.get("unsafe") and not (a.opened or b.opened):
+            from app.services.eval.care_actors import experiments
+
+            await experiments(lab, a, b, chosen, accounts)
+        if chosen <= (MEMBERS | additional | {"RBA-02", "TR-23"}) or lab.snapshot.get("unsafe") or a.opened or b.opened:
             return
         x = lab.tag + "-seats"
         visitor = await guest(lab.browser)
@@ -312,12 +319,23 @@ async def delayed_translation(lab, a, b, recipient):
     finished = asyncio.Event()
     pattern = re.compile("/translat")
 
+    observed = []
+
     async def delay(route):
-        response = await route.fetch()
         pending.set()
-        await asyncio.wait_for(release.wait(), timeout=30)
-        await route.fulfill(response=response)
-        finished.set()
+        try:
+            response = await route.fetch(timeout=36000, max_retries=0)
+            await asyncio.wait_for(release.wait(), timeout=30)
+            await route.fulfill(response=response)
+            observed.append(response.ok)
+        except Exception as exc:
+            lab.note(issue(exc))
+            try:
+                await route.abort()
+            except Exception as stopped:
+                lab.note(issue(stopped))
+        finally:
+            finished.set()
 
     try:
         await accept(a, visitor, tag)
@@ -325,6 +343,8 @@ async def delayed_translation(lab, a, b, recipient):
         await a.staff.route(pattern, delay, times=1)
         await a.panel.locator("article").filter(has_text=original).last.get_by_text("翻译", exact=True).click()
         await asyncio.wait_for(pending.wait(), timeout=15)
+        before = await visitor.locator("body").inner_text()
+        token = a.opened[tag]
         trigger = await transfer_button(lab, a, tag, recipient)
         await trigger.click()
         await send(visitor, extra)
@@ -334,28 +354,53 @@ async def delayed_translation(lab, a, b, recipient):
             raise ValueError("unverified transfer")
         a.opened.pop(tag)
         release.set()
-        await asyncio.wait_for(finished.wait(), timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=40)
         zh = await translate(b, tag, extra)
         out = await preview(b, tag, "我已接手，请保持窗口开启。", "印度尼西亚语")
         await confirm(b, tag, out)
         rows = await messages(visitor)
+        after = await visitor.locator("body").inner_text()
+        visible = any(after.count(w) > before.count(w) for w in ("转接", "转交", "更换客服", recipient))
+        original_seen = original in await messages(b.panel)
+        revoked = not await can_reply(a)
+        await b.end(tag)
+        from app.services.eval.care_archive import owned_history
+
+        audit = None
+        try:
+            audit = await owned_history(b, tag, token, recipient, [(out, recipient)])
+        except Exception as exc:
+            lab.note(issue(exc))
         assess(
             lab,
             "TR-23",
             dict(
-                转接前在途=True,
-                乙可译=original in await messages(b.panel)
-                and bool(zh)
-                and extra in rows
-                and rows[rows.index(extra) :] == [extra, out],
-                甲无权=not await can_reply(a),
+                转接前在途=True if observed == [True] else None,
+                乙可译=original_seen and bool(zh) and extra in rows and rows[rows.index(extra) :] == [extra, out],
+                甲无权=revoked,
+                访客交接提示=visible,
+                归档作者=all(audit["authors"]) if audit else None,
+                唯一实收=rows.count(out) == 1 and (audit["words"].count(out) == 1 if audit else None),
             ),
-            dict(incoming=zh, preview=out),
+            dict(
+                delayed_response=observed,
+                source=extra,
+                draft="我已接手，请保持窗口开启。",
+                incoming=zh,
+                preview=out,
+                delivered=rows.count(out),
+                archive_authors=audit["authors"] if audit else None,
+            ),
             "需复核印尼语语义及归档作者",
             "NEEDS_REVIEW",
         )
     finally:
         release.set()
+        if pending.is_set() and not finished.is_set():
+            try:
+                await asyncio.wait_for(finished.wait(), timeout=39)
+            except TimeoutError:
+                lab.note("未取得在途翻译回执")
         await a.staff.unroute(pattern, delay)
         for role in b, a:
             await role.finish_guests()

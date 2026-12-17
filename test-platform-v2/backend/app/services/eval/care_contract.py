@@ -8,6 +8,8 @@ from app.services.eval.change_sources import digest
 from app.services.eval.care_scope import WEB, PAIR, ALIASES
 from app.services.eval.evidence import check
 from app.services.eval.planning import CHANNELS
+from app.services.eval.care_events import P0
+from app.services.eval.care_routes import REPLAY, INTENTS, SEMANTIC
 
 CHECKS = json.loads(Path(__file__).with_name("care_checks.json").read_text("utf8"))
 SPECIAL = {
@@ -53,7 +55,7 @@ CHECKS.update(
 TRANSLATION = json.loads(Path(__file__).with_name("care_translation.json").read_text("utf8"))
 MATRIX = json.loads(Path(__file__).with_name("care_matrix.json").read_text("utf8"))
 CHECKS.update({k: dict.fromkeys(v.split(), True) for k, v in MATRIX.items()})
-VERSION = digest([CHECKS, ALIASES, TRANSLATION, 7])
+VERSION = digest([CHECKS, ALIASES, TRANSLATION, sorted(REPLAY), P0, INTENTS, SEMANTIC, 8])
 
 
 def contract(key, client, device):
@@ -84,7 +86,7 @@ def contract(key, client, device):
             expected.update({"仅核对本轮发言次数": 2} if device.get("resumed") else {"实机画面": True})
         elif key == "CARE-HOST":
             expected = dict(实机=True, 目标端=True, 主站客服窗口可见=True, 客服来源=True)
-        elif key.startswith("MEM-"):
+        elif key.startswith("MEM-") or key in {"MC-01", "MC-02", "MC-03", "MC-04", "MC-07"}:
             expected.update(实机=True, 目标端=True)
             if key == "MEM-01":
                 expected["匿名已验证"] = True
@@ -119,6 +121,8 @@ def complete(row, key, client, kind, batch, run=None):
             return False
         if device.get("binding") != binding(key, client, actual_run, batch):
             return False
+        if client in CHANNELS[2:] and key in REPLAY and device.get("real_device") is not True:
+            return False
         if client in CHANNELS[2:] and not device.get("model"):
             return False
         if key in TRANSLATION["plan"]:
@@ -132,10 +136,45 @@ def complete(row, key, client, kind, batch, run=None):
                 return False
         if key in TRANSLATION["pairs"]:
             proof = device.get("translation") or {}
-            code, role, _, _, _, _, _ = TRANSLATION["pairs"][key]
-            label = TRANSLATION["plan"][key][2].split(" · ")[0]
+            code, role, source, _, draft, _, _ = TRANSLATION["pairs"][key]
+            pair = [source, proof.get("preview")]
             if (
-                proof.get("language") != code
+                proof.get("source") != source
+                or proof.get("draft") != draft
+                or proof.get("received") != pair
+                or proof.get("restored") != pair
+            ):
+                return False
+            label = TRANSLATION["plan"][key][2].split(" · ")[0]
+            from app.services.eval.care_translate import semantic_conflicts
+
+            turns = proof.get("turns", [])
+            followups = TRANSLATION["followups"].get(key, [])
+            if not isinstance(turns, list) or len(turns) != len(followups):
+                return False
+            for step, ref in zip(turns, followups, strict=True):
+                if (
+                    not isinstance(step, dict)
+                    or step.get("source") != ref[0]
+                    or step.get("draft") != ref[2]
+                    or step.get("target") != ("英语" if key == "TR-12" else "阿拉伯语")
+                    or not isinstance(step.get("incoming"), str)
+                    or not step["incoming"].strip()
+                    or not isinstance(step.get("preview"), str)
+                    or not step["preview"].strip()
+                    or step.get("received") != [ref[0], step["preview"]]
+                    or ref[2] in step["received"]
+                    or step["incoming"] in step["received"]
+                    or type(step.get("delivered")) is not int
+                    or step["delivered"] != 1
+                    or (key == "TR-12" and "ES-703" not in step["preview"])
+                ):
+                    return False
+            if (
+                not isinstance(proof.get("incoming"), str)
+                or not isinstance(proof.get("preview"), str)
+                or semantic_conflicts(key, proof["incoming"], proof["preview"])
+                or proof.get("language") != code
                 or proof.get("member") is not ("会员" in role)
                 or not proof.get("incoming")
                 or not proof.get("preview")
@@ -144,6 +183,11 @@ def complete(row, key, client, kind, batch, run=None):
                 or proof.get("targets") != [label]
                 or any(type(proof.get(k)) is not int or proof[k] != 1 for k in ("delivered", "reloaded"))
             ):
+                return False
+        if key == "TR-29":
+            from app.services.eval.care_languages import reading_order
+
+            if reading_order(device.get("layout")) is not True:
                 return False
         if key in PAIR and not (device.get("trace") and device.get("messages")):
             return False
@@ -158,6 +202,11 @@ def complete(row, key, client, kind, batch, run=None):
     if client == "api" and not device.get("trace"):
         return False
     expected = contract(key, client, device)
+    if key in REPLAY:
+        from app.services.eval.care_events import checked
+
+        if not checked(key, device, expected):
+            return False
     rows = row.get("assertions", [])
     if not expected or len(rows) != len(expected) or {a.get("check") for a in rows} != set(expected):
         return False

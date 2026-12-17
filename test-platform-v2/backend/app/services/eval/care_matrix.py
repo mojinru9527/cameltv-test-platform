@@ -1,8 +1,10 @@
 """Prerequisites of the shared Test5 runner. No inherited verdicts."""
 
 from app.services.eval.care_scope import WEB
+from app.services.eval import care_routes
 
 REQUIREMENTS = (
+    ("BLOCKED_RESOURCE", "需要专用短效登录和受控失效条件", "NEXT-10"),
     (
         "NEEDS_REVIEW",
         "先确认冲突配置、统计、权限或草稿的产品口径",
@@ -63,19 +65,28 @@ MEMBER_CASES = set(
 )
 SEAT_CASES = set("NEXT-01 NEXT-02 SEAT-04 RBA-02 RBA-04 ARC-03 SEAT-14 TR-23 MC-14 MC-16 MC-23".split())
 TRANSLATION_CASES = {f"TR-{i:02}" for i in range(1, 33) if i != 23}
-ROUTED = FORM_CASES | MEMBER_CASES | SEAT_CASES | TRANSLATION_CASES | {"RBA-01"}
+FORM_CASES.update(care_routes.FORMS)
+MEMBER_CASES.update(care_routes.MEMBER)
+SEAT_CASES.update(care_routes.SEATS)
+ROUTED = FORM_CASES | MEMBER_CASES | SEAT_CASES | TRANSLATION_CASES | care_routes.DESK | {"RBA-01", "OPEN-06"}
 
 
 def readiness(key, checks):
     resource = dependency(key)
     if resource:
         return {"category": resource[0], "requires": resource[1]}
+    if key == "OPEN-06":
+        return {"requires": "独立访客，草稿和快捷提问可同时操作"}
+    if key in {"TPL-01", "TPL-02", "TPL-03", "INB-09", "NEXT-07", "RBA-05"}:
+        return {"requires": "两名临时坐席和可恢复的私人模板，跨权限切换需独立身份"}
     if key in SEAT_CASES:
         return {"requires": "两名独立普通坐席和专用会话"}
     if key in MEMBER_CASES:
         return {"requires": "主站测试身份及独立浏览器上下文"}
     if key in TRANSLATION_CASES:
         return {"requires": "双端原文、预览、实收及双语语义复核"}
+    if key in care_routes.DESK:
+        return {"requires": "专用会话与可回收测试数据，独立观测动作和结果"}
     if key in ROUTED:
         return {"requires": "独立工作台，表单仅检查不提交"}
     return {"category": "CAPABILITY_GAP", "requires": "需专用执行与观测：" + "、".join(checks)}

@@ -65,6 +65,7 @@ async def mobile(lab, client):
                 if opened and not await js("return !!document.querySelector('iframe')"):
                     tap = getattr(evaluate, "tap_support", None)
                     opened = bool(tap and await tap())
+                details["entry_click"] = opened
                 if opened:
                     for attempt in range(14):
                         await asyncio.sleep(0.75)
@@ -91,6 +92,12 @@ async def mobile(lab, client):
                             tap = getattr(evaluate, "tap_support", None)
                             if tap and not await js("return !!document.querySelector('iframe')"):
                                 await tap()
+                    details.update(
+                        window_visible=bool(visible),
+                        source_confirmed=bool(verified),
+                        attempts=attempt + 1,
+                        console_categories=obs.get("console_errors", [])[:4],
+                    )
                     facts["主站客服窗口可见"] = visible or None
                     facts["客服来源"] = verified or obs.get("care_frame_http") in (200, 304) or None
                     details["frame_http"] = obs.get("care_frame_http")
@@ -183,7 +190,14 @@ async def mobile(lab, client):
                 )
             await js("setTimeout(()=>location.reload(),50);return true")
             await asyncio.sleep(3.4)
-            facts["重载回复次数"] = (await js(seen), 1)
+            samples = []
+            for _ in range(10):
+                samples.append(await js(seen))
+                if samples[-1] or len(samples) >= 10:
+                    break
+                await asyncio.sleep(0.65)
+            details["reload_counts"] = samples
+            facts["重载回复次数"] = (samples[-1], 1)
             await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(lab.end(tag), loop))
             await asyncio.sleep(1)
             facts["恢复人工入口"] = await js("return buttons.some(e=>" + HAND + ".test(e.innerText))")
@@ -195,12 +209,13 @@ async def mobile(lab, client):
                 target,
                 client_target=client,
                 owner=f"eval:{lab.es.id}:care",
-                timeout_seconds=225 if target == ENTRY and lab.scope.get("member_write") else 75,
+                timeout_seconds=315 if target == ENTRY and lab.scope.get("member_write") else 75,
             )
             proof = observed.get("client_evidence", {})
             if facts:
                 lab.record(
                     key,
+                    reason="主站入口已触发，窗口或来源缺证" if key == "CARE-HOST" and not all(facts.values()) else "",
                     client=client,
                     details={**details, "model": proof.get("device_model")},
                     实机=proof.get("real_device") or None,

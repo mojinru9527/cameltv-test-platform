@@ -111,8 +111,15 @@ def resolve(text, clients):
     v5 = v52 or has(r"256条?|客服(?:系统)?V5|后台V5|V5评测")
     full = v5 or has("完整|全量|全部|V3|全链路|对照基准")
     explicit = set(re.findall(CODE, text.upper()))
-    if explicit:
+    from app.services.eval import care_routes
+
+    focus = bool(explicit and full and has("重点|优先|特别关注|包含")) and not has("仅复测|只复测|只测|仅测")
+    if explicit and not focus:
         full = v5 = v52 = False
+    inferred = care_routes.infer(compact) if not full else set()
+    if explicit and not re.search("以及|另外|同时复测|还要|并复测|再测", compact):
+        inferred.clear()
+    explicit.update(inferred)
     devices = [c for c, pat in zip(CHANNELS[1:], TARGETS, strict=True) if has(pat)]
     if has("四端"):
         devices = list(CHANNELS[1:])
@@ -122,7 +129,7 @@ def resolve(text, clients):
     member = has("会员关联|关联会员|会员身份|会员历史|登录会员|会员登录|访客登录|会员绑定|历史合并|换号|账号隔离")
     member = (
         member
-        or bool(explicit & {"INB-03", "INB-04", "INB-07", "SEAT-14"})
+        or bool(explicit & (care_routes.MEMBER | {"INB-03", "INB-04", "SEAT-14", "SEAT-13", "SEAT-15", "INB-06"}))
         or v5
         or any(k.startswith(("MEM-", "MC-")) for k in explicit)
         or has("会员跨端|会员头像")
@@ -133,6 +140,8 @@ def resolve(text, clients):
     if translation and not explicit:
         selected.update(f"TR-{i:02}" for i in range(1, 33))
         selected.discard("CARE-CHAT")
+    if inferred or (explicit and not full):
+        selected.clear()
     selected.update(explicit)
     if has("多标签|多页退出"):
         selected.add("AUTH-09")
@@ -154,6 +163,7 @@ def resolve(text, clients):
         selected.add("MSG-06")
     negative = re.sub("不能再显示原消息|不得显示旧正文|不得重复|不重复|不能重复|不得丢失", "", compact)
     negative = re.sub(r"取消转接|取消登记|(?:只测|仅测)(?=Android|安卓|iOS|iPhone|苹果|Web)", "", negative, flags=re.I)
+    negative = re.sub(r"(?:仅|只)复测(?=[A-Za-z]+-\d+)", "复测", negative)
     denied = (
         plan_only
         or invalid
@@ -178,19 +188,28 @@ def resolve(text, clients):
     smoke = request and not denied
     selected.update(ALIASES[k] for k in explicit if k in ALIASES)
     extended = smoke and (has("受控专项|对照基准|多角色|双访客") or bool(selected - {"CARE-CHAT", "AUTH-09"}))
-    controlled = smoke and (has("受控专项") or bool(explicit & (PAIR | FAULT)))
+    controlled = smoke and (
+        has("受控专项") or bool(explicit & (PAIR | FAULT | {"MC-15", "MC-18", "CHAT-02", "KPI-08", "SEAT-07"}))
+    )
     requested_mobile = has("Android|安卓|iOS|苹果|四端|实机|手机") or (
         any(c in CHANNELS[2:] for c in clients) and len(clients) < 4
     )
     from app.services.eval.care_contract import SPECIAL
 
-    standalone = bool(explicit) and all(
-        k in EXPANSION or k in TRANSLATIONS or k in {"NEXT-01", "NEXT-02", "NEXT-06", "NEXT-04", "NEXT-08", "FLOW-10"}
-        for k in explicit
+    standalone = (
+        not full
+        and bool(explicit)
+        and all(
+            k in EXPANSION
+            or k in TRANSLATIONS
+            or k in care_routes.REPLAY
+            or k in {"NEXT-01", "NEXT-02", "NEXT-06", "NEXT-04", "NEXT-08", "FLOW-10", "FLOW-07", "OPEN-06"}
+            for k in explicit
+        )
     )
     from app.services.eval.care_matrix import ROUTED
 
-    plan_gap = standalone and not bool(explicit & ROUTED)
+    plan_gap = standalone and not bool(explicit & (ROUTED - {"NEXT-10"}))
     isolated = (
         standalone
         or (translation and not full)
@@ -211,10 +230,15 @@ def resolve(text, clients):
     draft_only = not full and "DESK-05" in selected and selected <= ({"DESK-05"} | PAIR | SPECIAL.keys())
 
     def remainder(clause):
+        # Only remove a fully bound phrase. Keep any unknown qualifiers for review.
+        for case in inferred:
+            pattern = care_routes.INTENTS.get(case)
+            if pattern and re.fullmatch(r"(?:复测|回归|执行|验收)\s*" + pattern, clause.strip(), re.I):
+                return False
         clause = re.sub(CODE, "", clause.upper(), flags=re.I)
         clause = re.sub(r"\s+", "", clause)
         clause = re.sub(
-            r"(?:只测|仅测)(?=Android|安卓|iOS|Web)|取消转接后草稿保留|会员头像|会员跨端|双向翻译|翻译评测|288条?|256条?|V5\.2|V5|评测计划|跨端",
+            r"(?:只测|仅测)(?=Android|安卓|iOS|Web)|取消转接后草稿保留|会员头像|会员跨端|双向翻译|翻译评测|288条?|256条?|V5\.2|V5|评测计划|跨端|重点|优先|特别关注",
             "",
             clause,
             flags=re.I,
@@ -223,6 +247,8 @@ def resolve(text, clients):
 
     return dict(
         full=full,
+        focus=sorted(explicit) if focus else [],
+        inferred=sorted(inferred),
         v5=v5,
         v52=v52,
         plan_gap=plan_gap,
@@ -250,7 +276,7 @@ def resolve(text, clients):
         and (
             has("会员关联|会员登录|登录会员|切换账号|换号|会员跨端")
             or bool(set(MEMBER) & selected)
-            or bool(explicit & {"INB-03", "INB-04", "INB-07", "SEAT-14"})
+            or bool(explicit & (care_routes.MEMBER | {"INB-03", "INB-04", "SEAT-14", "SEAT-13", "SEAT-15", "INB-06"}))
             or any(k.startswith("MC-") for k in explicit)
         ),
         extra=[c for c in clauses(text) if remainder(c)],

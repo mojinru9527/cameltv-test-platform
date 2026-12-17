@@ -247,6 +247,35 @@ def record_outcome(
     return R.ok(res)
 
 
+class LanguageReview(BaseModel):
+    client: str = Field(min_length=1, max_length=64)
+    proof: str = Field(pattern=r"^[a-f0-9]{64}$")
+    decision: str = Field(pattern=r"^(approve|reject|revoke)$")
+    note: str = Field(min_length=6, max_length=500)
+
+
+@router.post("/eval-sets/{eval_set_id}/items/{item_id}/language-review", response_model=R[dict], summary="独立双语复核")
+def review_language(
+    eval_set_id: int,
+    item_id: int,
+    req: LanguageReview,
+    current: CurrentUser = Depends(_execute),
+    db: Session = Depends(get_db),
+):
+    from app.services.eval.care_review import review
+
+    try:
+        res = review(db, current.project_id or 0, eval_set_id, item_id, current.user.id, **req.model_dump())
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    db.commit()
+    return R.ok(res)
+
+
 @router.post("/eval-sets/{eval_set_id}/sync-runs", response_model=R[dict], summary="同步已派发 QaAgentRun 最新结果并重算版本分")
 def sync_eval_runs(
     eval_set_id: int,
