@@ -5,10 +5,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.models.eval_set import EvalWaiver
+from app.models.eval_set import EvalSet, EvalWaiver
 from app.models.knowledge import KnowledgeSource
 from app.services.eval import eval_generator, eval_scorer, eval_service
 from app.services.knowledge import business_kb_service, search_service
+from tests.eval_proof import proof
 
 
 def test_layer1_quality_scorer_catches_hallucination_and_vague_oracle():
@@ -106,7 +107,7 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
     for it in frozen["items"]:
         outcome = "FAIL" if it["id"] in {p0_item["id"], p1_item["id"]} else "PASS"
         for client in it["target_clients"]:
-            eval_service.record_item_outcome(db_session, 1, es.id, it["id"], outcome=outcome, user_id=1, summary={"note": "实测记录", "client":client})
+            eval_service.record_item_outcome(db_session, 1, es.id, it["id"], outcome=outcome, user_id=1, summary={"note": "实测比分记录", "client":client, **proof((it["id"],client))})
 
     after_fail = eval_service.get_eval_set_detail(db_session, 1, es.id)
     assert after_fail["release_verdict"] == "NO_GO"
@@ -117,9 +118,18 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
             db_session, 1, es.id, p0_item["id"], user_id=1, waiver_type="risk_waive", business_reason="想强上", approver_name="PM"
         )
 
-    # Fix P0 -> now only P1 fails
-    for client in p0_item["target_clients"]:
-        eval_service.record_item_outcome(db_session, 1, es.id, p0_item["id"], outcome="PASS", user_id=1, summary={"note": "修复后通过", "client":client})
+    with pytest.raises(ValueError,match="红线"):
+        eval_service.record_item_outcome(db_session,1,es.id,p0_item["id"],outcome="PASS",user_id=1,
+            summary={"note":"修复后通过","client":p0_item["target_clients"][0],**proof("retry")})
+    draft=eval_service.create_retest_draft(db_session,1,es.id,user_id=1)
+    es=db_session.get(EvalSet,draft["id"])
+    eval_service.approve_and_dispatch_eval_set(db_session,1,es.id,user_id=1)
+    p1_item=next(it for it in draft["items"] if it["priority"]=="P1")
+    for it in draft["items"]:
+        for client in it["target_clients"]:
+            eval_service.record_item_outcome(db_session,1,es.id,it["id"],user_id=1,
+                outcome="FAIL" if it["id"]==p1_item["id"] else "PASS",
+                summary={"note":"修复后核对比分","client":client,**proof((it["id"],client))})
 
     # Iron Rule: P1 waiver requires approver_name
     with pytest.raises(ValueError, match="approver_name"):
@@ -152,7 +162,7 @@ def test_generate_review_freeze_waive_and_kb_evolution_end_to_end(db_session):
     assert waiver_row.status == "expired"
 
     # 5. Cross-version KB evolution: apply update patch -> old source becomes 'superseded' and excluded from exclude_superseded search
-    patch = next(p for p in waived["knowledge_patches"] if p["status"] == "pending")
+    patch = next(p for p in after_fail["knowledge_patches"] if p["status"] == "pending")
     applied = eval_service.apply_knowledge_patch(db_session, 1, patch["id"], user_id=1, decision="apply")
     assert applied["patch"]["status"] == "applied"
     if patch["target_source_id"] == old_source_id:

@@ -8,7 +8,7 @@ import json
 from contextlib import suppress
 from typing import Any
 
-from app.qa_agent.mobile_page import BrowserEvents, capture, same_origin
+from app.qa_agent.mobile_page import BrowserEvents, capture, same_origin, test_tab_matches
 
 
 async def find_page(inspector: Any, safari: Any, url: str) -> Any:
@@ -17,7 +17,8 @@ async def find_page(inspector: Any, safari: Any, url: str) -> Any:
         pages = inspector.application_pages.get(safari.id_, {})
         candidates = sorted(pages.values(), key=lambda p: p.id_, reverse=True)
         for page in candidates:
-            if same_origin(page.web_url or "", url) or page.web_url in (
+            # These two fixed Test5 surfaces are used consecutively in one acceptance run.
+            if test_tab_matches(page.web_url or "", url) or page.web_url in (
                 "about:blank",
                 "favorites://",
                 "about:startpage",

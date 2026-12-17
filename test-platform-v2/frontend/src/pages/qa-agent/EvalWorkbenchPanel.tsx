@@ -399,6 +399,18 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
 
         {active && (
           <div className="space-y-4">
+            {active.source_refs?.source_clauses && <details className="text-xs">
+              <summary>需求原文 · {active.source_refs.source_clauses.length} 段</summary>
+              {active.source_refs.source_clauses.map((text, i) => <p key={i}>{i + 1}. {text}</p>)}
+            </details>}
+            {active.source_refs?.care && <section className="rounded-md border p-3 text-xs space-y-2">
+              <strong>客服 V3 · Test5</strong>
+              <p>{active.source_refs.care.smoke ? '批准后将使用专用测试坐席创建单个访客会话，发送测试消息、结束接待并退出。' : '未启用人工接待单会话检查。'} 独立站结果不能证明主站已接入。</p>
+              <p>前置条件受阻 {active.quality_breakdown.blocked_dependencies} 项，历史结果不计入本次取证。</p>
+              <details><summary>查看评审口径和适用范围</summary>
+                {active.source_refs.care.rules.map(r => <p key={r.id}>{r.id} · {r.topic} · {r.rule} {r.boundary}</p>)}
+              </details>
+            </section>}
             <RegressionScope detail={active} />
             {/* Dual Score Summary */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -595,6 +607,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                     {it.execution_mode === 'manual_only' && <Badge variant="outline">人工执行</Badge>}
                     预期 Oracle：{it.oracle?.expected || '-'} · 目标端：{it.target_clients.join(', ')}
                   </div>
+                  {it.source_trace?.care_id != null && <p>{it.preconditions} · {String(it.executable_spec?.instruction ?? '')}</p>}
                   {!!it.oracle?.checks?.length && <p className="break-words">验收检查 · {it.oracle.checks.join('、')}</p>}
                   <ExecutionEvidence item={it} />
                   {it.execution_mode === 'manual_only' && (
@@ -666,7 +679,7 @@ export default function EvalWorkbenchPanel({ packSlug, selectedClients }: Props)
                   <div key={i} className="text-[11px] text-muted-foreground">[歧义] {a}</div>
                 ))}
                 {active.exclusions.map((e, i) => (
-                  <div key={i} className="text-[11px] text-muted-foreground">[裁剪] {e.label}：{e.reason}</div>
+                  <div key={i} className="text-[11px] text-muted-foreground">[裁剪] {e.label ?? e.dimension} · {e.reason}</div>
                 ))}
               </div>
 
@@ -715,6 +728,7 @@ function Coverage({ detail }: { detail: EvalSetDetail }) {
   return (
     <div className="space-y-2 text-xs">
       <p>目标覆盖 {percent(coverage.target_percent)} · 有效证据 {coverage.verified}/{coverage.required}（{percent(coverage.evidence_percent)}） · 已测通过率 {percent(coverage.tested_pass_percent)} · 未解决 {coverage.unresolved} 项</p>
+      {coverage.automatic_verified != null && <p>自动实测 {coverage.automatic_verified} · 人工记录 {coverage.human_verified}</p>}
       <p className="text-muted-foreground">未测维度不计分。人工项单独记录，业务判断和浏览器会话异常共同影响放行。</p>
       {detail.release_breakdown.dimensions && <p>
         {Object.entries(detail.release_breakdown.dimensions).map(([key, value]) => (
@@ -783,6 +797,10 @@ function ExecutionEvidence({ item }: { item: EvalItemRecord }) {
               {row.business_outcome && <p>业务 {row.business_outcome} {row.session_outcome && ' · 会话 ' + row.session_outcome}</p>}
               {row.device.requests?.map((r, n) => <p className="break-all" key={n}>{r.path} · {r.node} · {r.query_sport} · HTTP {r.status ?? '未取证'} · SHA-256 {r.sha256 ?? '缺失'}</p>)}
               {!row.device.requests && <p>{row.device.model} · 宽度 {row.device.width ?? '未知'} px · 可见区待加载图片 {row.device.pending_images ?? '未知'} · 已取消请求 {row.device.cancelled ?? '未知'}</p>}
+              {row.diagnosis && <p>诊断 · {row.diagnosis.category} · {row.diagnosis.reason}</p>}
+              {row.diagnosis?.draft && <details><summary>缺陷草稿 · {row.diagnosis.draft.title}</summary>
+                {row.diagnosis.draft.steps.map((s,i) => <p key={i}>{s}</p>)}
+              </details>}
               {!!row.device.pending_hosts?.length && <p>待加载图片域名 · {row.device.pending_hosts.join('、')}</p>}
               {Object.entries(row.device.screenshots ?? {}).map(([phase, digest]) => (
                 <Button key={phase} type="button" size="sm" variant="outline" onClick={() => void downloadShot(item.eval_set_id, digest)}>
@@ -839,6 +857,11 @@ function ManualResult({ item, editable, onSaved }: {
   const [outcome, setOutcome] = useState<ManualOutcome | null>(null)
   const [note, setNote] = useState('')
   const [channel, setChannel] = useState('')
+  const [build, setBuild] = useState('')
+  const [role, setRole] = useState('')
+  const [environment, setEnvironment] = useState('test5')
+  const [file, setFile] = useState<File>()
+  const incomplete = outcome === 'PASS' && (!build.trim() || !role.trim() || !file || note.trim().length < 5)
   const multi = item.target_clients.length > 1
   const savedNote = item.execution_summary?.note
 
@@ -846,7 +869,19 @@ function ManualResult({ item, editable, onSaved }: {
     if (!outcome || !note.trim() || saving) return
     setSaving(true)
     try {
-      const detail = await recordManualOutcome(item.eval_set_id, item.id, outcome, note.trim(), multi ? channel : undefined)
+      let proof
+      if (outcome === 'PASS' && file) {
+        if (file.size > 3 * 1024 * 1024) throw new Error('PNG 截图不能超过 3 MiB')
+        const png = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result).split(',')[1])
+          reader.onerror = () => reject(new Error('截图读取失败'))
+          reader.readAsDataURL(file)
+        })
+        proof = { build, role, environment, evidence_png: png }
+      }
+      const detail = await recordManualOutcome(item.eval_set_id, item.id, outcome, note.trim(), multi ? channel : undefined, proof)
+      setFile(undefined)
       setChannel('')
       setNote('')
       setOutcome(null)
@@ -878,9 +913,16 @@ function ManualResult({ item, editable, onSaved }: {
                 </Button>
               ))}
           </div>
+          {outcome === 'PASS' && <>
+            <Input aria-label="实际构建号" placeholder="实际构建号" value={build} onChange={e => setBuild(e.target.value)} />
+            <Input aria-label="实测角色" placeholder="实测角色" value={role} onChange={e => setRole(e.target.value)} />
+            <Input aria-label="实测环境" placeholder="test 或 test5" value={environment} onChange={e => setEnvironment(e.target.value)} />
+            <label>独立脱敏截图（PNG，最多 3 MiB）<Input type="file" accept="image/png" onChange={e => setFile(e.target.files?.[0])} /></label>
+            <p>请填写具体实测值。红线失败后请新建复测草稿。截图仅证明本次人工提交，仍需核对内容。</p>
+          </>}
           <Input aria-label="实测记录" required placeholder="实际表现或证据链接（必填）" disabled={saving}
             className="min-w-[160px] flex-1" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-          <Button type="button" size="sm" disabled={!outcome || !note.trim() || saving || (multi && !channel)} onClick={() => void save()}>
+          <Button type="button" size="sm" disabled={!outcome || incomplete || !note.trim() || saving || (multi && !channel)} onClick={() => void save()}>
             {saving ? '保存中…' : '保存结果'}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>取消</Button>

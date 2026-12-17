@@ -28,7 +28,7 @@ from typing import Any
 
 import httpx
 
-from app.qa_agent.mobile_page import BrowserEvents, capture, same_origin
+from app.qa_agent.mobile_page import BrowserEvents, capture, test_tab_matches
 
 ClientKind = str  # "desktop_chromium" | "android_real_chrome" | "ios_real_safari"
 
@@ -657,13 +657,16 @@ def visit_android_real_chrome(
             # Pick existing page target or create a fresh tab
             targets = http_cli.get(f"{cdp_base}/json/list").json() or []
             page_targets = [t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")
-                            and (same_origin(t.get("url") or "", url) or t.get("url") in {
+                            and (test_tab_matches(t.get("url") or "", url) or t.get("url") in {
                                 "about:blank", "chrome://newtab/", "chrome-native://newtab/",
                             })]
             if page_targets:
                 page_ws_url = str(page_targets[0]["webSocketDebuggerUrl"])
             else:
-                new_tab = http_cli.put(f"{cdp_base}/json/new?about:blank").json()
+                try:
+                    new_tab = http_cli.put(f"{cdp_base}/json/new?about:blank").json()
+                except ValueError as exc:
+                    raise RuntimeError("请在 Android Chrome 前台打开测试站或空白页") from exc
                 created_target_id = str(new_tab.get("id") or "")
                 page_ws_url = str(new_tab.get("webSocketDebuggerUrl") or "")
 

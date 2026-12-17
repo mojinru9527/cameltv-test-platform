@@ -58,7 +58,7 @@ def api_snapshot(pack_slug: str) -> dict:
     return result
 
 
-async def _desktop(url: str) -> dict:
+async def _desktop(url: str, *, news: bool = True) -> dict:
     from playwright.async_api import async_playwright
 
     obs: dict[str, Any] = {
@@ -89,7 +89,7 @@ async def _desktop(url: str) -> dict:
             async def screenshot(_: dict) -> bytes:
                 return await page.screenshot(timeout=5000)
 
-            await capture(obs, url, page.evaluate, screenshot, news=True, settle=6)
+            await capture(obs, url, page.evaluate, screenshot, news=news, settle=6)
         finally:
             await browser.close()
     return obs

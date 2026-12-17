@@ -120,7 +120,9 @@ def collect(
             if kind == "removed"
             else min(_level(key, bool(tags & (direct | linked))), "P1" if kind == "modified" else "P2")
         )
-        if kind == "modified" and tags & direct:
+        if op.get("impact") == "additive" and not CRITICAL.search(key):
+            level = "P1" if tags & (direct | linked) else "P2"
+        elif op.get("impact") in ("authorization", "breaking_risk") or (kind == "modified" and tags & direct):
             level = "P0"
         targets = list(dict.fromkeys(["api", *clients])) if tags & (direct | linked) else ["api"]
         check = {
@@ -128,6 +130,8 @@ def collect(
             "added": "核验合法请求、缺参、未授权响应状态及返回字段类型",
             "modified": "用新旧请求样本对照响应字段、必填约束、鉴权及消费者兼容性",
         }[kind]
+        if op.get("fields"):
+            check += "。" + op["impact"] + " · " + "、".join(op["fields"][:8])
         add("api", key, kind + " · " + key, level, targets, check)
 
     for module in sorted(set(modules)):
