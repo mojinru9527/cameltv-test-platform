@@ -10,6 +10,7 @@ import pytest
 
 from app.services.eval import collectors, eval_generator, eval_service, evidence, mobile_h5, rules
 from app.services.eval.planning import CHANNELS
+from tests.eval_proof import proof
 
 REQ = "请验证英文资讯页面默认展示足球资讯，切换篮球后只能展示篮球资讯，切回足球后恢复正确列表，所有资讯不得存在占位标题。请同时核对接口、Web、Android 和 iOS 的展示结果，并给出版本放行建议。"
 FILE = Path(__file__).parent / "fixtures/eval_vnext2.json"
@@ -308,7 +309,7 @@ def test_generic_weak_model_cannot_manufacture_a_go(db_session, monkeypatch):
         item["id"],
         user_id=1,
         outcome="PASS",
-        summary={"client": "desktop_chromium", "note": "核对足球列表"},
+        summary={"client": "desktop_chromium", "note": "核对足球列表", **proof("football")},
     )
     assert partial["release_verdict"] == "PENDING" and partial["release_breakdown"]["coverage"]["verified"] == 1
 

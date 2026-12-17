@@ -281,7 +281,8 @@ def get_screenshot(db: Session, project_id: int, eval_set_id: int, digest: str) 
         .filter(EvalSet.project_id == project_id, EvalSet.id == eval_set_id)
     )
     for item in items:
-        records = json.loads(item.execution_summary_json or "{}").get("records", [])
+        summary = json.loads(item.execution_summary_json or "{}")
+        records = [*summary.get("records", []), *summary.get("history", [])]
         if not any(digest in row.get("device", {}).get("screenshots", {}).values() for row in records):
             continue
         try:

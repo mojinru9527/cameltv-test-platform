@@ -158,6 +158,7 @@ def recompute_release_readiness(db: Session, eval_set: EvalSet) -> dict[str, Any
     waivers = list(
         db.scalars(select(EvalWaiver).where(EvalWaiver.eval_set_id == eval_set.id)).all()
     )
+    from app.services.eval.manual import valid
     checked_files: dict[str, bool] = {}
     for item in items:
         if item.execution_outcome != "PASS" or item.review_action == "deleted":
@@ -183,7 +184,7 @@ def recompute_release_readiness(db: Session, eval_set: EvalSet) -> dict[str, Any
                     item.execution_outcome = "BLOCKED"
             if item.execution_outcome == "BLOCKED":
                 item.execution_summary_json = json.dumps(data,ensure_ascii=False)
-        if (manual and not data.get("history")) or (
+        if (manual and not valid(eval_set, item, data.get("history", []), _clients(item), checked_files)) or (
             not manual and (not eval_set.eval_set_hash or data.get("verified_hash") != eval_set.eval_set_hash)
         ):
             item.execution_outcome = "BLOCKED"
@@ -320,7 +321,7 @@ def update_eval_item(
     propose_kb_patch: bool = False,
 ) -> dict[str, Any]:
     eval_set = _locked_set(db, project_id, eval_set_id)
-    if eval_set.scope_profile == "mobile_h5" or _loads(eval_set.source_refs_json, {}).get("required_stages"):
+    if eval_set.scope_profile == "mobile_h5" or _loads(eval_set.source_refs_json, {}).get("required_stages") or _loads(eval_set.source_refs_json, {}).get("care"):
         raise ValueError("固定的双端验收集或业务核验计划不能修改")
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止直接修改条目内容")
@@ -407,7 +408,7 @@ def add_human_eval_item(
     eval_set = _locked_set(db, project_id, eval_set_id)
     if eval_set.status in {"approved_frozen", "running", "completed"}:
         raise ValueError("评测集已冻结或执行中，禁止新增条目")
-    if eval_set.scope_profile == "mobile_h5" or _loads(eval_set.source_refs_json, {}).get("required_stages"):
+    if eval_set.scope_profile == "mobile_h5" or _loads(eval_set.source_refs_json, {}).get("required_stages") or _loads(eval_set.source_refs_json, {}).get("care"):
         raise ValueError("固定的双端验收集不能增加条目")
     if execution_mode not in {"manual_only", "react_agent"}:
         raise ValueError("请使用已绑定采集器的验收计划或人工核验")
@@ -494,6 +495,11 @@ def create_retest_draft(
             new.review_note = f"知识变更 #{patch.id} 已审核，新口径须重新核验"
         db.add(new)
     db.flush()
+    if patch and refs.get("care"):
+        from app.services.eval import care
+        revised=db.scalars(select(EvalItem).where(EvalItem.eval_set_id==draft.id).order_by(EvalItem.id))
+        refs["care"]["signature"]=care.signature([_item_to_dict(i) for i in revised])
+        draft.source_refs_json=json.dumps(refs,ensure_ascii=False)
     _recompute_quality_score(db, draft)
     return serialize_eval_set_detail(db, draft)
 
@@ -613,10 +619,23 @@ def approve_and_dispatch_eval_set(
         if (not linked or linked.priority > risk["priority"] or _clients(linked) != risk["clients"]
                 or (risk["priority"] == "P0" and not linked.is_hard_gate)):
             raise ValueError("变更回归范围不完整，请重新生成")
+    from app.services.eval import care
+    if refs.get("care") or any(i.execution_mode=="care_evidence" for i in items):
+        care.validate(refs,items,extras)
+        extras=[]
+    matrix = [i for i in items if i.execution_mode == "site_evidence"]
+    if matrix or refs.get("site_matrix"):
+        from app.services.eval import site_evidence
+        if (len(matrix)!=1 or matrix[0].item_code!=refs.get("site_matrix") or _clients(matrix[0])!=["api"]
+                or matrix[0].priority!="P0" or not matrix[0].is_hard_gate
+                or _loads(matrix[0].executable_spec_json,{}).get("sites")!=site_evidence.scope(es.pack_slug)
+                or not set(extras)<=set(refs["requested_clients"])):
+            raise ValueError("多站点接口基线发生变化，请重新生成")
+        extras=[]
     stages = refs.get("required_stages")
     if refs.get("generation") in {"model", "rules"}:
         for item in items:
-            if item.execution_mode == "manual_only":
+            if item.execution_mode in ("manual_only","site_evidence"):
                 continue
             if not evidence.supported_checks(_loads(item.oracle_json, {}).get("checks")):
                 raise ValueError("未绑定可执行的业务断言，请转人工或重新生成")
@@ -660,20 +679,30 @@ def approve_and_dispatch_eval_set(
     snapshot: dict = {}
     if stages:
         snapshot = news_evidence.collect(es, _loads(planned[0].executable_spec_json,{}), refs["requested_clients"])
+    if refs.get("care"):
+        from app.services.eval.care_collectors import collect
+        snapshot=collect(es, refs)
     for it in sorted(auto, key=lambda row: row.priority):
         records: list[dict] = []
         for client in _clients(it):
             try:
-                if it.execution_mode == "news_evidence":
+                if it.execution_mode == "site_evidence":
+                    result = site_evidence.observe(es.pack_slug, _loads(it.executable_spec_json, {})["sites"])
+                elif it.execution_mode == "care_evidence":
+                    result = care.record(snapshot,it,client)
+                elif it.execution_mode == "news_evidence":
                     result = news_evidence.record(snapshot, client, _loads(it.executable_spec_json, {}))
                 else:
                     result = _launch(db, es, it, client, user_id, async_mode)
             except Exception as exc:
                 result = {"outcome": "BLOCKED", "reason": f"派发失败 ({type(exc).__name__})"}
             record = {"item_code": it.item_code, "client": client, **result}
-            if it.execution_mode == "news_evidence":
-                record["context"] = {"version":es.target_version,"environment":"test","set_hash":es.eval_set_hash,
+            if it.execution_mode in {"news_evidence","care_evidence","site_evidence"}:
+                from app.services.eval.diagnosis import explain
+                record["context"] = {"version":es.target_version,"environment":"test5","set_hash":es.eval_set_hash,
+                                     "observed_at":datetime.now(UTC).isoformat(),
                                      "criterion":_loads(it.source_trace_json,{}).get("ac_ref")}
+                record["diagnosis"]=explain(record,it.title,it.priority)
             if result.get("probe"):
                 record["proof"] = news_evidence.digest([es.eval_set_hash, it.item_code, record])
             records.append(record)
@@ -722,6 +751,13 @@ def record_item_outcome(
     if client not in clients:
         raise ValueError("必须指定本次实测的目标端")
     entry = {"user_id": user_id, "client":client, "recorded_at": datetime.now(UTC).isoformat(), "outcome": outcome, "note": note.strip()}
+    if (item.priority == "P0" or item.is_hard_gate) and any(
+        h.get("outcome") == "FAIL" and h.get("client") in (None, client) for h in history
+    ):
+        raise ValueError("红线失败不可在原记录覆盖，请创建复测草稿并提交修复版本的新证据")
+    if outcome == "PASS":
+        from app.services.eval.manual import attest
+        attest(db, es, item, entry, summary or {})
     history.append(entry)
     latest = {h["client"]: h for h in history if h.get("client") in clients}
     records = [latest.get(c, {"client": c, "outcome": "NOT_RUN"}) for c in clients]

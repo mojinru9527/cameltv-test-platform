@@ -62,6 +62,12 @@ describe('评测与知识审核操作', () => {
     })
     render(<EvalWorkbenchPanel packSlug="sports" selectedClients={[]} />)
     fireEvent.click(await screen.findByText('回填人工结果'))
+    fireEvent.click(screen.getByText('通过'))
+    fireEvent.change(screen.getByLabelText('实测记录'), { target: { value: '界面显示比分1比0' } })
+    expect(screen.getByLabelText('实际构建号')).toBeTruthy()
+    expect(screen.getByLabelText('实测角色')).toBeTruthy()
+    expect((screen.getByText('保存结果') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('实测记录'), { target: { value: '' } })
     fireEvent.click(screen.getByText('失败'))
     expect((screen.getByText('保存结果') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('未执行')).toBeNull()
@@ -104,6 +110,22 @@ describe('评测与知识审核操作', () => {
     expect(screen.getByText(/缺少证据/)).toBeTruthy()
     expect(screen.getByText('新建复测草稿')).toBeTruthy()
     expect((screen.getByText('批准冻结并自动多端执行') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('批准前明确客服单会话写入范围与阻塞来源', async () => {
+    const detail = {
+      id: 10, title: '客服验收', status: 'in_review', quality_score: 85, release_verdict: 'PENDING',
+      source_refs: { care: { smoke: true, rules: [{ id: 'K01', topic: '人工入口', rule: '默认机器人' }] },
+        source_clauses: ['验收客服系统并转人工'] },
+      quality_breakdown: { blocked_dependencies: 23 },
+      items: [], ambiguities: [], exclusions: [], knowledge_patches: [],
+    }
+    api.get.mockResolvedValueOnce([detail]).mockResolvedValueOnce(detail)
+    render(<EvalWorkbenchPanel packSlug="cameltv-sports" selectedClients={[]} />)
+    expect(await screen.findByText(/专用测试坐席/)).toBeTruthy()
+    expect(screen.getByText(/前置条件受阻 23 项/)).toBeTruthy()
+    expect(screen.getByText(/K01 · 人工入口/)).toBeTruthy()
+    expect(screen.getByText(/验收客服系统并转人工/)).toBeTruthy()
   })
 
   it('分开显示业务核验矩阵、浏览器会话和证据覆盖', async () => {

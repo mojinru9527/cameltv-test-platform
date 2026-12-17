@@ -15,6 +15,7 @@ from app.models.qa_agent import QaAgentRun
 from app.qa_agent import mobile_devices, service
 from app.services.eval import eval_generator as gen
 from app.services.eval import eval_service as ev
+from tests.eval_proof import proof
 
 
 def sample(db, mode="react_agent", *, priority="P0", **kwargs):
@@ -206,7 +207,7 @@ def test_api_protects_automatic_and_hard_gate(client, auth_headers, db_session):
 
 
 def test_api_manual_history(client, auth_headers, db_session):
-    es, it = sample(db_session, "manual_only")
+    es, it = sample(db_session, "manual_only", priority="P1")
     db_session.commit()
     path = f"/api/v1/eval-sets/{es.id}/items/{it.id}/outcome"
 
@@ -218,7 +219,7 @@ def test_api_manual_history(client, auth_headers, db_session):
     db_session.commit()
     assert post("PASS", note="  ").status_code == 422
     assert post("FAIL", note="实际出现篮球稿", user_id=999, run_ids=["forged"]).status_code == 200
-    data = post("PASS", note="复测已隐藏").json()["data"]
+    data = post("PASS", note="复测已隐藏", **proof("after")).json()["data"]
     summary = data["items"][0]["execution_summary"]
     assert [h["outcome"] for h in summary["history"]] == ["FAIL", "PASS"]
     assert all(h["user_id"] != 999 and h["recorded_at"] for h in summary["history"])
@@ -383,7 +384,7 @@ def test_manual_and_waiver_guards(db_session):
     waiver.expires_at = datetime.now(UTC) - timedelta(days=2)
     db_session.flush()
     assert ev.get_eval_set_detail(db_session, 1, es.id)["release_verdict"] == "NO_GO"
-    passed = ev.record_item_outcome(*args, user_id=1, summary={"note": "复测确认仅足球"}, outcome="PASS")
+    passed = ev.record_item_outcome(*args, user_id=1, summary={"note": "复测确认仅足球", **proof("expired")}, outcome="PASS")
     assert passed["release_verdict"] == "GO" and waiver.status == "expired"
 
 

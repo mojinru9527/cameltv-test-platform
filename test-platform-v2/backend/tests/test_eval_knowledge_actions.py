@@ -5,6 +5,7 @@ import zipfile
 
 from app.models.eval_set import EvalItem, EvalSet, KnowledgePatch
 from app.models.knowledge import KnowledgeSource
+from tests.eval_proof import proof
 
 
 def _archive(content, name="content.json"):
@@ -65,21 +66,25 @@ def test_review_queue_is_project_scoped_and_embeds_only_applied_source(client, a
 
 
 def test_manual_outcome_recomputes_without_completing_unfinished_items(client, auth_headers, db_session):
-    es = EvalSet(project_id=1, title="手测", status="running", pack_slug="cameltv-sports")
+    es = EvalSet(project_id=1, title="手测", status="in_review", quality_score=95, pack_slug="cameltv-sports")
     db_session.add(es)
     db_session.flush()
     items = [EvalItem(eval_set_id=es.id, item_code=code, dimension="contract", title="比分",
                       execution_mode="manual_only", priority="P0", is_hard_gate=True) for code in ("A", "B")]
     db_session.add_all(items)
+    db_session.flush()
+    from app.services.eval import eval_service
+    eval_service.approve_and_dispatch_eval_set(db_session,1,es.id,user_id=1)
     db_session.commit()
 
     def record(item, outcome):
         return client.post(f"/api/v1/eval-sets/{es.id}/items/{item.id}/outcome", headers=auth_headers,
-                           json={"outcome": outcome, "summary": {"note": "核对完场比分"}}).json()["data"]
+                           json={"outcome": outcome, "summary": {"note": "核对完场比分", **proof(item.id)}}).json()["data"]
 
     assert record(items[0], "PASS")["release_verdict"] == "PENDING"
     first = record(items[0], "FAIL")
     assert first["status"] == "running" and first["release_verdict"] == "NO_GO"
     assert first["items"][0]["execution_summary"]["note"] == "核对完场比分"
     assert record(items[1], "PASS")["status"] == "completed"
-    assert record(items[0], "PASS")["release_verdict"] != "NO_GO"
+    assert client.post(f"/api/v1/eval-sets/{es.id}/items/{items[0].id}/outcome", headers=auth_headers,
+                       json={"outcome":"PASS","summary":{"note":"复测完场比分",**proof("again")}}).status_code == 422

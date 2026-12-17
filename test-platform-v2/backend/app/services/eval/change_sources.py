@@ -128,6 +128,71 @@ def _refs(obj: object):
             yield from _refs(value)
 
 
+def _semantic(node, names=False):
+    """Annotation-only edits do not change the contract. Property names remain significant."""
+    if isinstance(node, list):
+        return [_semantic(v, names) for v in node]
+    if not isinstance(node, dict):
+        return node
+    return {
+        k: _semantic(
+            v,
+            not names
+            and k
+            in {
+                "properties",
+                "headers",
+                "schemas",
+                "securitySchemes",
+                "security",
+                "mapping",
+                "patternProperties",
+                "$defs",
+                "dependentSchemas",
+                "links",
+                "content",
+                "callbacks",
+                "variables",
+            },
+        )
+        for k, v in node.items()
+        if names or k not in {"description", "summary", "example", "examples", "externalDocs"}
+    }
+
+
+def _impact(old, new):
+    """Only claim compatible additions when the rest of the operation is unchanged."""
+    fields = []
+
+    def walk(a, b, path):
+        if len(fields) >= 64 or a == b:
+            return
+        if isinstance(a, dict) and isinstance(b, dict):
+            for k in sorted(set(a) | set(b)):
+                if len(fields) >= 64:
+                    break
+                subpath = [*path, k]
+                if k not in a or k not in b:
+                    fields.append((subpath, "+" if k in b else "-"))
+                else:
+                    walk(a[k], b[k], subpath)
+        else:
+            fields.append((path, "~"))
+
+    walk(old, new, [])
+    paths = [op + ".".join(path)[:320] for path, op in fields]
+    kind = "review"
+    if any(path and path[0] in {"security", "securitySchemes"} for path, _ in fields):
+        kind = "authorization"
+    elif any(
+        path and (path[-1] in {"type", "required"} or ("properties" in path and op == "-")) for path, op in fields
+    ):
+        kind = "breaking_risk"
+    elif 0 < len(fields) < 64 and all(op == "+" and len(path) >= 2 and path[-2] == "properties" for path, op in fields):
+        kind = "additive"
+    return dict(impact=kind, fields=paths)
+
+
 def _operations(spec: dict) -> dict:
     paths = spec.get("paths")
     if not isinstance(paths, dict) or not str(spec.get("openapi", "")).startswith("3."):
@@ -167,10 +232,10 @@ def _operations(spec: dict) -> dict:
                     target = spec
                     for key in ref[2:].split("/"):
                         target = target[key.replace("~1", "/").replace("~0", "~")]
-                    cache[ref] = digest(target), set(_refs(target))
+                    cache[ref] = digest(_semantic(target)), set(_refs(target))
                 linked[ref] = cache[ref][0]
                 pending.update(cache[ref][1] - linked.keys())
-            operations[f"{method.upper()} {path}"] = digest([effective, linked])
+            operations[f"{method.upper()} {path}"] = {**_semantic(effective), "linkedSchemas": linked}
     return operations
 
 
@@ -184,7 +249,15 @@ def contracts(before: dict | None, after: dict | None) -> dict:
             raise ValueError("单份接口文档超过 2 MB")
         old, new = _operations(before), _operations(after)
         changes = [
-            {"endpoint": key, "change": "added" if key not in old else "removed" if key not in new else "modified"}
+            {
+                "endpoint": key,
+                "change": "added" if key not in old else "removed" if key not in new else "modified",
+                **(
+                    _impact(old[key], new[key])
+                    if key in old and key in new
+                    else {"impact": "added" if key in new else "removed"}
+                ),
+            }
             for key in sorted(old.keys() | new.keys())
             if old.get(key) != new.get(key)
         ]

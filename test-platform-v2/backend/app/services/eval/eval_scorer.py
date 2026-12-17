@@ -205,7 +205,13 @@ def score_eval_set_quality(
         if not mode or mode == "manual_only":
             continue
         checks = _loads(it.get("oracle_json") or it.get("oracle"), {}).get("checks") or []
-        if mode == "news_evidence":
+        if mode == "site_evidence":
+            valid = checks == ["site_isolation", "locale_consistency", "sport_isolation"]
+        elif mode == "care_evidence":
+            from app.services.eval.care import PROTOCOL
+            spec = _loads(it.get("executable_spec_json") or it.get("executable_spec"), {})
+            valid = spec.get("care") in {"visitor","desktop","archive","blocked",*PROTOCOL} and checks == ["care_"+spec["care"]]
+        elif mode == "news_evidence":
             spec = _loads(it.get("executable_spec_json") or it.get("executable_spec"), {})
             valid = spec.get("stage") in {"initial","switched","returned","titles"} and checks and all(
                 isinstance(name,str) and name in RULES for name in checks)
@@ -216,15 +222,25 @@ def score_eval_set_quality(
     if unsupported:
         deductions.append("自动检查未绑定采集能力，请补充或转人工核验")
         total = min(total, 79.0)
+    # Only dimensions applicable to a bounded, fully executable scenario are scored.
+    if (active_items and not missing_acs and not unsupported and not vague_codes
+            and all(i.get("execution_mode") in {"news_evidence","care_evidence"} for i in active_items)):
+        deductions = [s for s in deductions if not s.startswith("缺少")]
+        total = round(100 * (req_score + exec_score + oracle_score + hist_score + multi_sec_score) /
+                      (100 - (12 if not blast_items else 0) - (7 if not has_security and scope_profile!="lite" else 0)
+                       - (8 if not has_mobile else 0)), 1)
+        total = min(100.0, total)
     manual = [it for it in active_items if it.get("execution_mode") == "manual_only"]
+    dependencies = sum(_loads(i.get("executable_spec_json") or i.get("executable_spec"), {}).get("care")=="blocked" for i in active_items)
     planned = len(active_items)
     if manual:
         deductions.append(f"{len(manual)} 项需人工取证，未计为自动覆盖")
         total = min(total, 85.0)
     return {
         "unsupported": unsupported,
-        "automatic_coverage": round(100 * (planned-len(manual)-len(unsupported)) / planned, 1) if planned else 0,
+        "automatic_coverage": round(100 * (planned-len(manual)-len(unsupported)-dependencies) / planned, 1) if planned else 0,
         "manual_count": len(manual),
+        "blocked_dependencies": dependencies,
         "requirement_coverage": round(100*(len(ac_ids)-len(missing_acs))/len(ac_ids),1) if ac_ids else None,
         "total_score": total,
         "passed_threshold": total >= 80.0,
@@ -287,6 +303,7 @@ def score_release_readiness(
     reg_pass = 0
     reg_total = 0
     targets = measured = covered = 0
+    human_measured = 0
     evidence_items = 0
 
     for it in active_items:
@@ -317,7 +334,10 @@ def score_release_readiness(
             latest = {h.get("client"): h for h in summary.get("history", []) if h.get("client") in required}
             covered += len(latest)
             complete = sum(bool(h.get("note")) and h.get("outcome") in {"PASS","FAIL"} for h in latest.values())
+            if effective == "BLOCKED" and complete == len(required):
+                complete = 0
             measured += complete
+            human_measured += complete
             evidence_items += int(complete == len(required))
         else:
             targets += len(required)
@@ -327,7 +347,7 @@ def score_release_readiness(
                 if len(matches)!=1:
                     continue
                 row = matches[0]
-                if row.get("assertions") or row.get("run_id"):
+                if row.get("run_id") or any(a.get("status") in ("PASS", "FAIL") for a in row.get("assertions", [])):
                     covered += 1
                 if (row.get("outcome") in {"PASS","FAIL"} and (row.get("assertions") or row.get("run_id"))
                         and not any(a.get("status")=="BLOCKED" for a in row.get("assertions",[]))):
@@ -382,6 +402,7 @@ def score_release_readiness(
     return {
         "coverage": {
             "required":targets, "observed":covered, "verified":measured,
+            "human_verified": human_measured, "automatic_verified": measured-human_measured,
             "target_percent":round(100*covered/targets,1) if targets else None,
             "evidence_percent":round(100*measured/targets,1) if targets else None,
             "tested_pass_percent":round(100*counts["PASS"]/sum(counts[k] for k in ("PASS","FAIL","WAIVED_FAIL")),1) if weighted_total else None,

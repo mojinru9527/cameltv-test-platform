@@ -24,6 +24,7 @@ export interface EvalItemRecord {
     history?: Array<{ client?: string; user_id?: number; recorded_at?: string; outcome: string; note?: string }>
     records?: Array<{
       client: string; run_id?: string; outcome?: string; reason?: string
+      diagnosis?: { category: string; reason: string; draft?: { title: string; steps: string[] } }
       business_outcome?: string; session_outcome?: string
       device?: {
         requests?: Array<{ path: string; status?: number; query_sport: string; node: string; sha256?: string; observed_ms?: number }>
@@ -78,6 +79,8 @@ export interface EvalSetDetail {
   eval_set_hash: string
   quality_score: number
   source_refs?: {
+    source_clauses?: string[]
+    care?: { smoke: boolean; rules: { id: string; topic: string; rule: string; boundary: string }[] }
     generation?: string
     required_stages?: string[]
     strategy?: {
@@ -98,6 +101,7 @@ export interface EvalSetDetail {
     automatic_coverage?: number
     requirement_coverage?: number
     manual_count?: number
+    blocked_dependencies?: number
     total_score?: number
     passed_threshold?: boolean
     missing_ac_ids?: string[]
@@ -110,7 +114,7 @@ export interface EvalSetDetail {
   release_verdict: string
   release_breakdown: {
     coverage?: {
-      required: number; observed: number; verified: number
+      required: number; observed: number; verified: number; automatic_verified?: number; human_verified?: number
       target_percent: number | null; evidence_percent: number | null
       tested_pass_percent: number | null; unresolved: number
     }
@@ -230,8 +234,9 @@ export type ManualOutcome = 'PASS' | 'FAIL' | 'BLOCKED'
 
 export function recordManualOutcome(
   setId: number, itemId: number, outcome: ManualOutcome, note: string, channel?: string,
+  proof?: { build: string; role: string; environment: string; evidence_png: string },
 ): Promise<EvalSetDetail> {
-  return client.post(`/eval-sets/${setId}/items/${itemId}/outcome`, { outcome, summary: { note, ...(channel && { client: channel }) } })
+  return client.post(`/eval-sets/${setId}/items/${itemId}/outcome`, { outcome, summary: { note, ...proof, ...(channel && { client: channel }) } })
 }
 
 export function listKnowledgePatches(

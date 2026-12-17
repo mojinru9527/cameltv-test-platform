@@ -252,6 +252,11 @@ def record(snapshot: dict, client: str, spec: dict) -> dict:
                         ),
                     ]
                 )
+        for rule in spec.get("conditions", []):
+            from app.services.eval.requirements import evaluate as evaluate_requirement
+            if rule.get("client") in (None, client):
+                values = [r.get("title") for r in rows] if api else view.get("titles", [])
+                rules.append(evaluate_requirement(rule, news["ids"], values))
         if titles and api and news["placeholders"]:
             news["shared_placeholders"] = news["placeholders"]
         news["aggregate_match"] = bool(news["ids"] and news["ids"] == _ids(source.get("aggregate", {})))

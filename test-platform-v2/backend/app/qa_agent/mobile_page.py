@@ -12,6 +12,11 @@ from typing import Any
 from urllib.parse import urlsplit
 
 
+def test_tab_matches(url: str, target: str) -> bool:
+    tabs = {"https://camelive-g3-test5.elelive.cn/q/news", "https://camel-care-frontend-test5.elelive.cn/"}
+    return same_origin(url, target) or (target in tabs and url.partition("#")[0] in tabs)
+
+
 def same_origin(url: str, target: str) -> bool:
     if url == target == "about:blank":
         return True
@@ -154,6 +159,15 @@ READ_PAGE = r"""(() => {
      user_agent:navigator.userAgent,active_sport:sport,
      matches:[...document.links].filter(a=>a.origin===location.origin &&
        a.pathname.startsWith(sport==='basketball'?'/basketball/game/':'/football/match-')).length},
+   care:location.origin==='https://camel-care-frontend-test5.elelive.cn'?{
+     resumed:!!localStorage.getItem('care-activated'),
+     handoff:[...document.querySelectorAll('button')].some(b=>visible(b)&&!b.disabled&&
+       (/^(?:联系)?人工客服$|talk to an agent|live agent|human (agent|support)/i.test(b.innerText.trim())
+        || /contact (customer service|support)/i.test(b.innerText))),
+     input:[...document.querySelectorAll('textarea')].find(b=>visible(b)&&!b.disabled)?.maxLength,
+     bot:/VIP\s*(助手|Assistant)/i.test(document.body.innerText),
+     uiVariant:document.body.innerText.includes('Camel 支持')?'support':"other"
+   }:null,
    news:{path:location.pathname,locale:document.documentElement.lang,sport,ids,
          titles:links.map(a=>(a.querySelector('.news-items-title,h3,h2')?.innerText||'').trim().slice(0,500)),
          placeholders:ids.filter((id,i)=>/this is title/i.test(links[i].innerText))}});
@@ -204,6 +218,9 @@ async def capture(
                 ready = not layout["pending_visible_images"] and not layout["missing_stylesheets"]
                 if news:
                     ready = ready and bool(state["ids"]) and state["sport"] == sport
+                care = page.get("care")
+                if care and not care.get("resumed"):
+                    ready = ready and care.get("input") is not None and care.get("bot") and care.get("handoff")
                 stable = state == previous
                 # Never replace the first settled list while waiting for images or CSS.
                 if news and stable and state["ids"] and state["sport"] == sport:

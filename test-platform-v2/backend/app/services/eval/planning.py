@@ -31,7 +31,9 @@ def targets(text: str, requested: list[str] | None) -> list[str]:
     return list(dict.fromkeys(result))
 
 
-def news_plan(pack_slug: str, text: str, clients: list[str], *, expand: bool = False) -> tuple[list[dict], list[dict], list[str]] | None:
+def news_plan(
+    pack_slug: str, text: str, clients: list[str], *, expand: bool = False
+) -> tuple[list[dict], list[dict], list[str]] | None:
     if pack_slug != "cameltv-sports" or not re.search("资讯|新闻|/q/news", text):
         return None
     if not re.search("足球", text) or not re.search("英文|英语|English", text, re.I):
@@ -48,19 +50,12 @@ def news_plan(pack_slug: str, text: str, clients: list[str], *, expand: bool = F
     if any(c not in CHANNELS for c in clients):
         questions.append("指定的客户端尚未接入此核验")
     # Unsupported clauses must survive alongside the supported ones.
-    extra = []
-    for clause in re.split(r"[。；;，,\n！!？?]+", text):
-        if not clause.strip():
-            continue
-        if re.search(
-            r"必须有|不得少于|不得多于|仅限|限制|显示数量|条数|\d+\s*条|置灰|必须隐藏|无重复|点击后|取反|禁止展示足球|会员|登录|权限|撤稿|下架|发布|置顶|排序|收藏|分享|评论|延迟|缓存|秒|分页|广告|赔率|注册|刷新|视频|详情|作者|付费|链接|时间|图片|点击率|自动播放|数据库|网球",
-            clause,
-        ) or not re.search(
-            r"足球|篮球|切回|占位|标题|初始|资讯|新闻|接口|四端|web|android|ios|苹果|安卓|评估|建议|验收|放行|报告|英语|英文|一致性|测试结果",
-            clause,
-            re.I,
-        ):
-            extra.append(clause.strip())
+    from app.services.eval.requirements import partition
+
+    conditions, extra = partition(text)
+    for rule in conditions:
+        if rule["client"] and rule["client"] not in clients:
+            extra.append(rule["source"])
     if "篮球" in text and not re.search(r"切.{0,8}篮球|篮球.{0,4}切换", text):
         questions.append("请确认篮球是切换目标还是需排除的数据")
     stages = ["initial"]
@@ -70,15 +65,19 @@ def news_plan(pack_slug: str, text: str, clients: list[str], *, expand: bool = F
         stages = ["initial", "switched", "returned"]
     if expand and not questions:
         stages = ["initial", "switched", "returned"]
-    forbid_placeholder = bool(re.search(
-        r"(?:不得|不能|不可|禁止|无|没有|不应|不允许|杜绝|避免|去除|不含|排除|清理)[^，。；]{0,14}(?:占位|this is title)|占位(?:符|标题|文案)?(?:不得|禁止|不能)", text, re.I
-    ))
+    forbid_placeholder = bool(
+        re.search(
+            r"(?:不得|不能|不可|禁止|无|没有|不应|不允许|杜绝|避免|去除|不含|排除|清理)[^，。；]{0,14}(?:占位|this is title)|占位(?:符|标题|文案)?(?:不得|禁止|不能)",
+            text,
+            re.I,
+        )
+    )
     if expand or re.search("占位|标题|this is title", text, re.I):
         stages.append("titles")
     if questions:
         extra.append(text)
     acs: list[dict] = []
-    items = []
+    items: list[dict] = []
     for stage in stages:
         dim, title = STAGES[stage]
         if stage == "titles" and not forbid_placeholder:
@@ -120,6 +119,28 @@ def news_plan(pack_slug: str, text: str, clients: list[str], *, expand: bool = F
                 oracle={"expected": title, "checks": checks},
             )
         )
+    for rule in conditions:
+        matches = [
+            i
+            for i in items
+            if i["executable_spec"]["stage"] in ("initial", "switched", "returned")
+            and (
+                not rule["sport"]
+                or rule["sport"] == ("basketball" if i["executable_spec"]["stage"] == "switched" else "football")
+            )
+            and (not rule["client"] or rule["client"] in i["target_clients"])
+        ]
+        if not matches:
+            extra.append(rule["source"])
+            continue
+        ac = f"AC-{len(acs) + 1}"
+        acs.append({"id": ac, "text": rule["source"]})
+        for item in matches:
+            trace = item["source_trace"]
+            prior = trace["ac_ref"]
+            trace["ac_ref"] = [*(prior if isinstance(prior, list) else [prior]), ac]
+            item["executable_spec"].setdefault("conditions", []).append(rule)
+            item["oracle"]["expected"] += "；" + rule["source"]
     for condition in dict.fromkeys(extra):
         ac = f"AC-{len(acs) + 1}"
         acs.append({"id": ac, "text": condition})

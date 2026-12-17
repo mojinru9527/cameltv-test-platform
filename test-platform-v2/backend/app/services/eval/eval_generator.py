@@ -82,7 +82,9 @@ def _gather_requirement_text(
         chunks.append(requirement_text.strip())
     if requirement_id is not None:
         doc = db.get(RequirementDocument, requirement_id)
-        if doc and int(doc.project_id) == int(project_id):
+        if not doc or int(doc.project_id) != int(project_id) or not (doc.content or "").strip():
+            raise ValueError("指定需求文档不可用或为空，不能忽略该来源")
+        if doc:
             refs["requirement_title"] = doc.title
             chunks.append(f"# {doc.title}\n{(doc.content or '')}")
     if lanhu_job_id is not None:
@@ -97,6 +99,8 @@ def _gather_requirement_text(
                 .limit(101)
             ).all()
         )
+        if not pages or any(not (page.merged_text or page.dom_text or page.ocr_text or "").strip() for page in pages):
+            raise ValueError("指定蓝湖任务缺失或包含空页面，请补齐来源")
         if len(pages) > 100:
             raise ValueError("蓝湖页面超过 100 页，请分批评测")
         refs["lanhu_page_count"] = len(pages)
@@ -361,6 +365,8 @@ def generate_eval_set(
     if not combined_req:
         raise ValueError("请提供需求文本、需求文档 ID 或蓝湖任务 ID")
 
+    from app.services.eval.requirements import clauses
+    source_refs["source_clauses"] = clauses(combined_req)
     acs = extract_atomic_acs(combined_req)
     if not acs:
         raise ValueError("需求中没有可识别的验收点")
@@ -391,7 +397,10 @@ def generate_eval_set(
                               git_base=git_base, git_head=git_head,
                               openapi_before=openapi_before, openapi_after=openapi_after)
     source_refs["strategy"] = impact
-    bound = planning.news_plan(pack_slug, combined_req, clients, expand=strategy.extend_news(impact))
+    from app.services.eval import care
+    bound = care.plan(pack_slug, combined_req, clients, source_refs)
+    if not bound:
+        bound = planning.news_plan(pack_slug, combined_req, clients, expand=strategy.extend_news(impact))
     source_refs["requested_clients"] = clients
     source_refs["impact_modules"] = impact_modules
     clean_title = (title or source_refs.get("requirement_title") or acs[0]["text"][:48] or "新需求评测集").strip()
@@ -467,10 +476,13 @@ def generate_eval_set(
 
     if bound:
         acs, raw_items, ambiguities = bound
-        exclusions = [{"dimension": dim, "reason":"本次仅核验明确的资讯验收规则，未测维度不计分"}
+        exclusions = [{"dimension": dim, "reason":"本次仅核验已明确的业务规则，未测维度不计分"}
                       for dim in ALL_7_DIMENSIONS if not any(it["dimension"] == dim for it in raw_items)]
         source_refs["required_stages"] = [a["phase"] for a in acs if a.get("phase")]
-        source_refs["requested_clients"] = raw_items[0]["target_clients"]
+        if "care" in source_refs:
+            exclusions.extend(source_refs["care"]["excluded"])
+        else:
+            source_refs["requested_clients"] = raw_items[0]["target_clients"]
     else:
         planning.normalize(raw_items,acs,clients,ambiguities)
 
@@ -542,13 +554,21 @@ def generate_eval_set(
         )
         quality["auto_remediated"] = True
 
+    if (pack_slug == "cameltv-sports" and "care" not in source_refs
+            and re.search("资讯|新闻",combined_req) and re.search("多站点|其他站点|各站点",combined_req)):
+        from app.services.eval import site_evidence
+        extra=site_evidence.item(pack_slug,f"EV-{len(raw_items)+1:03d}")
+        source_refs["site_matrix"]=extra["item_code"]
+        raw_items.append(extra)
     strategy.apply(impact, raw_items, combined_req)
-    if impact["risks"]:
-        exclusions = [v for v in exclusions if v["dimension"] != "compatibility_blast"]
+    if impact["risks"] or source_refs.get("site_matrix"):
+        exclusions = [v for v in exclusions if v.get("dimension") != "compatibility_blast"]
         quality = score_eval_set_quality(
             raw_items, ac_ids=[a["id"] for a in acs], scope_profile=profile,
             api_catalog_paths=api_paths, expected_impact_modules=impact_modules,
         )
+    if "care" in source_refs:
+        source_refs["care"]["signature"]=care.signature(raw_items)
     source_refs["requirement_sha256"] = hashlib.sha256(combined_req.encode()).hexdigest()
     source_refs["kb_versions"] = [
         {"id": src.id, "version": src.version, "updated_at": str(src.updated_at)}
